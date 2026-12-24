@@ -1,0 +1,6 @@
+{
+  "name": "GradePoint — School Management System",
+  "description": "Multi-teacher school management, grading, and report card portal for Lapasan National High School with Admin, Subject Teacher, Adviser, and Learner/Parent views.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,9 @@
+name = "gradepoint-lnhs"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+# Optional: configure these secrets/variables in Cloudflare Dashboard
+# (Settings -> Environment Variables), never commit real keys here.
+# [vars]
+# VITE_SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+# VITE_SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY"

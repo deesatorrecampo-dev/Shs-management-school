@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized School Administrator account document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "SchoolRecordSlice": {
+      "title": "SchoolRecordSlice",
+      "description": "Persisted live school workspace document slice synchronized across authenticated staff sessions.",
+      "type": "object",
+      "properties": {
+        "sliceKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured native map containing the slice data."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sliceKey", "payload", "updatedBy", "updatedAt"]
+    },
+    "TeacherDirectoryEntry": {
+      "title": "TeacherDirectoryEntry",
+      "description": "Authorized teacher email record allowing Google Sign-In access for school faculty.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "teacherId", "name", "createdBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted administrator registry for role-based access control."
+    },
+    "/teacherEmails/{emailKey}": {
+      "schema": { "$ref": "#/entities/TeacherDirectoryEntry" },
+      "description": "Admin-managed directory mapping faculty Google email addresses to teacher records."
+    },
+    "/schoolData/{sliceKey}": {
+      "schema": { "$ref": "#/entities/SchoolRecordSlice" },
+      "description": "Authenticated school workspace slices (meta, directory, academics, records, schedules, operations, community)."
+    }
+  }
+}

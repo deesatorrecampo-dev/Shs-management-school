@@ -1,0 +1,140 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'deesatorrecampo0518@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function emailDocKey(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isFaculty() {
+      return isAdmin() || (
+        isVerified() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/teacherEmails/$(emailDocKey(request.auth.token.email)))
+      );
+    }
+
+    // Schema Blueprints (Anti-Update-Gap)
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        isValidId(uid) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTeacherEmail(data) {
+      return data.keys().hasAll(['email', 'teacherId', 'name', 'createdBy', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'teacherId', 'name', 'createdBy', 'updatedAt']) &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
+        isValidId(data.teacherId) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 160 &&
+        isValidId(data.createdBy) &&
+        data.createdBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolSlice(data, sliceKey) {
+      return data.keys().hasAll(['sliceKey', 'payload', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['sliceKey', 'payload', 'updatedBy', 'updatedAt']) &&
+        isValidId(sliceKey) &&
+        sliceKey.size() <= 64 &&
+        data.sliceKey == sliceKey &&
+        data.payload is map &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    // Startup connection test doc (read denied safely, avoids crashing offline check)
+    match /test/connection {
+      allow get: if isVerified();
+    }
+
+    // Trusted Admin Registry
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidAdminUser(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidAdminUser(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName']);
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // Faculty Google Email Directory (Admin-managed)
+    match /teacherEmails/{emailKey} {
+      allow get: if isVerified() && isValidId(emailKey) && (
+        isAdmin() ||
+        (request.auth.token.email is string && emailKey == emailDocKey(request.auth.token.email))
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(emailKey) &&
+        isValidTeacherEmail(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(emailKey) &&
+        isValidTeacherEmail(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['teacherId', 'name', 'createdBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(emailKey);
+    }
+
+    // Live School Workspace Slices
+    match /schoolData/{sliceKey} {
+      allow get: if isFaculty() && isValidId(sliceKey);
+      allow list: if isFaculty();
+      allow create: if isFaculty() &&
+        isValidSchoolSlice(incoming(), sliceKey) &&
+        incoming().updatedAt == request.time;
+      allow update: if isFaculty() &&
+        isValidSchoolSlice(incoming(), sliceKey) &&
+        incoming().sliceKey == existing().sliceKey &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(sliceKey);
+    }
+  }
+}
