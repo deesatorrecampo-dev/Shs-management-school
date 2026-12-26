@@ -1,4 +1,5 @@
 import { supabase } from '../../supabase';
+import { FaceAttendance } from '../FaceAttendance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -2199,22 +2200,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowScanModal(true)}
-            className="gp-btn-navy inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
-          >
-            <Camera className="h-3.5 w-3.5" />
-            Scan faces
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowRegisterModal(true)}
-            className="gp-btn-line inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            Register face
-          </button>
+          {!viewOnly && activeAsgn && (
+            <FaceAttendance
+              learners={learners}
+              present={new Set(state.attendance.filter((r) => r.assignmentId === activeAsgn.id && r.date === date && (r.status === 'P' || r.status === 'L')).map((r) => r.learnerId))}
+              onPresent={(id) => {
+                if (!state.attendance.some((r) => r.assignmentId === activeAsgn.id && r.date === date && r.learnerId === id && r.status !== 'A'))
+                  setAttendanceStatus(activeAsgn.id, activeTerm, date, id, 'P', 'Face scan');
+              }}
+            />
+          )}
           <button
             type="button"
             onClick={() => setShowPhotosModal(true)}
