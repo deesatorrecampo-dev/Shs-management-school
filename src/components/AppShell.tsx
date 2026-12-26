@@ -1,3 +1,4 @@
+import { ChangePasswordButton } from './FacultyLoginControls';
 import React, { useEffect, useState } from 'react';
 import { Bell, ChevronDown, ChevronLeft, Lock, LogOut, Menu, X } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -647,6 +648,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
             </div>
 
+            <ChangePasswordButton />
             <button
               type="button"
               onClick={signOut}

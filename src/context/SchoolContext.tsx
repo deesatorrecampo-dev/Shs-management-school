@@ -783,9 +783,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const signInStaffWithEmail = useCallback(
     async (emailInput: string, passwordInput: string) => {
-      const cleanedEmail = emailInput.trim().toLowerCase();
+      const typed = emailInput.trim().toLowerCase();
+      const cleanedEmail = !typed || typed.includes('@') ? typed : `${typed.replace(/\s+/g, '')}@faculty.lnhs.local`;
       if (!cleanedEmail || !passwordInput) {
-        return { ok: false, error: 'Enter both your email address and password.' };
+        return { ok: false, error: 'Enter both your username and password.' };
       }
       if (!isSupabaseConfigured || !supabase) {
         return {

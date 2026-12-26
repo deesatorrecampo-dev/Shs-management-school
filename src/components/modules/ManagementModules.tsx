@@ -1,4 +1,4 @@
-import { FacultyLoginControls } from '../FacultyLoginControls';
+import { FacultyLoginControls, BulkFacultyLogins } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -3226,6 +3226,7 @@ export const UserManagementModule: React.FC<{
       {/* FACULTY ACCOUNTS */}
       {subTab === 'faculty' && (
         <section className="gp-card overflow-hidden">
+          <BulkFacultyLogins teachers={state.teachers} />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>

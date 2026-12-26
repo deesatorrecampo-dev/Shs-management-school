@@ -476,7 +476,7 @@ export const LoginView: React.FC = () => {
                           setTeacherCode(e.target.value);
                           setError('');
                         }}
-                        placeholder="Faculty code or email"
+                        placeholder="Username"
                         autoComplete="username"
                         className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
@@ -523,7 +523,7 @@ export const LoginView: React.FC = () => {
                         onChange={(e) => setRememberTeacher(e.target.checked)}
                         className="h-4 w-4 rounded border-[#cfdceb] text-[#14308f] focus:ring-[#14308f]/30"
                       />
-                      Remember my email on this device
+                      Remember my username on this device
                     </label>
                   )}
 

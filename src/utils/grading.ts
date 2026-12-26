@@ -110,7 +110,12 @@ export function calculateLearnerGrade(
   let totalScored = 0;
 
   for (const cat of categories) {
-    const catItems = assessments.filter((a) => a.category === cat);
+    // Unused automatic columns (no score from anyone) do not count against the grade
+    const catItems = assessments.filter(
+      (a) =>
+        a.category === cat &&
+        (!/^(WW|PT) \d+$/.test(a.title) || scores.some((s) => s.assessmentId === a.id && s.score !== null))
+    );
     const possible = catItems.reduce((sum, a) => sum + a.maxScore, 0);
     let earned = 0;
     let scoredCount = 0;

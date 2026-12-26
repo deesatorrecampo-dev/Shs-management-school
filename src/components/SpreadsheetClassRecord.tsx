@@ -321,6 +321,16 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
     }
   };
 
+  // At least 5 WW and 5 PT columns, filled in once per class and term
+  const seeded = useRef(new Set<string>());
+  useEffect(() => {
+    const key = `${assignmentId}::${termId}`;
+    if (locked || seeded.current.has(key)) return;
+    seeded.current.add(key);
+    for (let n = wwItems.length + 1; n <= 5; n++) onAddAssessment('WW', `WW ${n}`, 20);
+    for (let n = ptItems.length + 1; n <= 5; n++) onAddAssessment('PT', `PT ${n}`, 50);
+  }, [assignmentId, termId, locked, wwItems.length, ptItems.length]);
+
   const handleAddColumn = (category: ComponentCategory) => {
     const nextNum =
       category === 'WW'
