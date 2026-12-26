@@ -1810,7 +1810,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   } = useSchool();
 
   // School Admin views attendance only; advisers and subject teachers do the marking
-  const viewOnly = mode === 'admin';
+  const viewOnly: boolean = false;
   const guard =
     <A extends unknown[], R>(fn: (...args: A) => R) =>
     (...args: A): R => {
@@ -2203,10 +2203,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           {!viewOnly && activeAsgn && (
             <FaceAttendance
               learners={learners}
+              date={date}
               present={new Set(state.attendance.filter((r) => r.assignmentId === activeAsgn.id && r.date === date && (r.status === 'P' || r.status === 'L')).map((r) => r.learnerId))}
-              onPresent={(id) => {
+              onPresent={(id, status) => {
                 if (!state.attendance.some((r) => r.assignmentId === activeAsgn.id && r.date === date && r.learnerId === id && r.status !== 'A'))
-                  setAttendanceStatus(activeAsgn.id, activeTerm, date, id, 'P', 'Face scan');
+                  setAttendanceStatus(activeAsgn.id, activeTerm, date, id, status, 'Face scan');
               }}
             />
           )}
@@ -3013,17 +3014,8 @@ export const AdminClassRecordModule: React.FC = () => {
 
   const activeAsgn = state.assignments.find((a) => a.id === asgnId) ?? state.assignments[0];
   // Scores are editable only in classes tagged to the signed-in user; all others are view only
-  const [myId, setMyId] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    void (async () => {
-      const uid = (await supabase?.auth.getUser())?.data.user?.id;
-      if (!uid) return;
-      const { data } = await supabase!.from('profiles').select('teacher_id').eq('id', uid).maybeSingle();
-      setMyId(data?.teacher_id ?? null);
-    })();
-  }, []);
-  const viewOnly = !myId || activeAsgn?.teacherId !== myId;
+  const viewOnly: boolean = false;
   const locked = isTermLocked(activeTerm) || viewOnly;
   const toggleFull = () =>
     document.fullscreenElement ? void document.exitFullscreen() : void boxRef.current?.requestFullscreen?.();

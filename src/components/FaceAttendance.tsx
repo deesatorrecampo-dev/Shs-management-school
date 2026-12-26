@@ -19,16 +19,17 @@ const load = () =>
 
 type L = { id: string; lastName: string; firstName: string };
 
-export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; onPresent: (id: string) => void }> = ({ learners, present, onPresent }) => {
+export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; date: string; onPresent: (id: string, status: 'P' | 'L') => void }> = ({ learners, present, date, onPresent }) => {
   const [mode, setMode] = useState<'' | 'register' | 'scan'>('');
   const [faces, setFaces] = useState<Record<string, number[][]>>({});
   const [pick, setPick] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [parent, setParent] = useState('');
+  const [markAs, setMarkAs] = useState<'P' | 'L'>('P');
+  const [scanned, setScanned] = useState<string[]>([]);
+  const box = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState('');
   const video = useRef<HTMLVideoElement>(null);
-  const mark = useRef(onPresent);
-  mark.current = onPresent;
+  const mark = useRef((id: string) => onPresent(id, markAs));
+  mark.current = (id: string) => onPresent(id, markAs);
   const name = (l: L) => `${l.lastName}, ${l.firstName}`;
   const current = pick || learners.find((l) => !faces[l.id])?.id || '';
 
@@ -82,6 +83,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; onP
           if (best && best.d < 0.5 && (!next || next.d - best.d > 0.05)) {
             if (last === best.l.id) {
               mark.current(best.l.id);
+              setScanned((x) => (x.includes(best.l.id) ? x : [...x, best.l.id]));
               setMsg(`✓ ${name(best.l)} marked present`);
             }
             last = best.l.id;
@@ -92,17 +94,40 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; onP
     return () => clearInterval(timer);
   }, [mode, faces, learners]);
 
-  const capture = async () => {
-    const { found } = await read();
-    if (found.length !== 1) return setMsg('Exactly one face must be inside the camera view.');
-    const { error } = await supabase!.from('learner_faces').upsert({
-      learner_id: current, descriptors: [Array.from(found[0].descriptor)], consent_by: parent.trim(), consent_at: new Date().toISOString(),
-    });
-    if (error) return setMsg(error.message);
-    setMsg('Face registered.');
-    setPick(''); setConsent(false); setParent('');
-    await refresh();
+  const step = (d: number) => {
+    const i = learners.findIndex((l) => l.id === current);
+    setPick(learners[(i + d + learners.length) % learners.length]?.id ?? '');
   };
+
+  const capture = async () => {
+    if (!current) return;
+    try {
+      setMsg('Capturing…');
+      const { found } = await read();
+      if (found.length !== 1) return setMsg(found.length ? 'Only one face should be in view.' : 'No face detected. Add more light and face the camera.');
+      const staff = (await supabase!.auth.getUser()).data.user;
+      const { error } = await supabase!.from('learner_faces').upsert({
+        learner_id: current, descriptors: [Array.from(found[0].descriptor)],
+        consent_by: `Written consent on file (confirmed by ${staff?.email ?? 'staff'})`, consent_at: new Date().toISOString(),
+      });
+      if (error) return setMsg(error.message);
+      setMsg('✓ Face registered. Next learner.');
+      setPick(learners.find((l) => l.id !== current && !faces[l.id])?.id ?? '');
+      await refresh();
+    } catch {
+      setMsg('Could not capture. Check the camera permission and internet, then try again.');
+    }
+  };
+
+  // Space bar = capture & next
+  const shoot = useRef(capture);
+  shoot.current = capture;
+  useEffect(() => {
+    if (mode !== 'register') return;
+    const key = (e: KeyboardEvent) => { if (e.code === 'Space') { e.preventDefault(); void shoot.current(); } };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [mode]);
 
   const remove = async () => {
     if (!window.confirm('Delete this learner’s face data?')) return;
@@ -112,47 +137,78 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; onP
   };
 
   const count = learners.filter((l) => faces[l.id]).length;
-  const btn = 'gp-btn-line rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-40';
+  const btn = 'rounded-xl bg-[#e8eef7] px-5 py-3 text-sm font-bold text-[#0f2748] disabled:opacity-40';
+  const scan = mode === 'scan';
+  const left = learners.filter((l) => (scan ? present.has(l.id) : !faces[l.id]));
+  const right = learners.filter((l) => (scan ? !present.has(l.id) : faces[l.id]));
+  const card = (n: React.ReactNode, label: string, tone: string) => (
+    <div className={`rounded-2xl border p-3 text-center ${tone}`}>
+      <div className="text-3xl font-extrabold">{n}</div>
+      <div className="text-xs font-extrabold uppercase">{label}</div>
+    </div>
+  );
+  const green = 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  const red = 'border-rose-200 bg-rose-50 text-rose-700';
+  const list = (title: string, rows: L[], tone: string) => (
+    <div>
+      <h3 className="mb-2 text-sm font-extrabold uppercase text-[#14305f]">{title} · {rows.length}</h3>
+      <ul className="max-h-96 space-y-1.5 overflow-auto text-sm font-bold">
+        {rows.map((l) => (
+          <li key={l.id} onClick={() => !scan && setPick(l.id)} className={`cursor-pointer rounded-lg border-l-4 px-3 py-2 ${tone} ${!scan && l.id === current ? 'ring-2 ring-amber-400' : ''}`}>
+            {name(l)}{scan && !faces[l.id] && <span className="font-normal text-slate-500"> · no face registered</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <>
       <button type="button" onClick={() => setMode('scan')} className="gp-btn-navy rounded-xl px-4 py-2 text-xs font-extrabold">Scan faces</button>
-      <button type="button" onClick={() => setMode('register')} className={btn}>Register face</button>
+      <button type="button" onClick={() => setMode('register')} className="gp-btn-line rounded-xl px-4 py-2 text-xs font-bold">Register face</button>
       {mode && (
-        <div className="fixed inset-0 z-50 overflow-auto bg-white p-4">
-          <h2 className="mb-2 text-lg font-extrabold text-[#0f2748]">{mode === 'scan' ? 'Face scan attendance' : 'Register face'}</h2>
-          <p className="mb-2 text-xs text-[#5a6a86]">{count} of {learners.length} registered</p>
-          <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-            <div>
-              <video ref={video} autoPlay muted playsInline className="w-full rounded-2xl bg-black" />
-              <p className="my-2 text-sm font-bold">{msg}</p>
-              <button type="button" onClick={() => setMode('')} className={btn}>Close</button>
-            </div>
-            {mode === 'register' ? (
-              <div className="space-y-3 text-sm">
-                <select value={current} onChange={(e) => { setPick(e.target.value); setConsent(false); setParent(''); }} className="w-full rounded-xl border px-3 py-2">
-                  {learners.map((l) => <option key={l.id} value={l.id}>{faces[l.id] ? '✓ ' : '○ '}{name(l)}</option>)}
-                </select>
-                <p className="rounded-xl bg-amber-50 p-3 text-xs">
-                  <b>Data privacy notice (RA 10173):</b> A numeric face template, not a photo, is stored and used only for school attendance.
-                  Participation is voluntary; manual attendance is always available. Consent may be withdrawn and the data deleted at any time.
-                </p>
-                <input value={parent} onChange={(e) => setParent(e.target.value)} placeholder="Parent/guardian who signed the consent" className="w-full rounded-xl border px-3 py-2" />
-                <label className="flex gap-2 text-xs font-bold">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                  Signed written consent of the parent/guardian and the learner is on file.
-                </label>
-                <button type="button" disabled={!consent || !parent.trim() || !current} onClick={() => void capture()} className="gp-btn-navy w-full rounded-xl px-4 py-2 text-xs font-extrabold disabled:opacity-40">Capture face</button>
-                <button type="button" disabled={!faces[current]} onClick={() => void remove()} className={btn}>Delete face data</button>
+        <div ref={box} className="fixed inset-0 z-50 overflow-auto bg-white">
+          <h2 className="bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-6 py-5 text-2xl font-extrabold text-white">{scan ? 'Face scan attendance' : 'Register face'}</h2>
+          <div className="p-5">
+            <p className="mb-3 text-sm text-[#5a6a86]">{scan ? `${date} · ` : ''}{count} of {learners.length} registered{scan ? '' : '. Written consent from learner and parent/guardian is required.'}</p>
+            <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+              <div>
+                <div className="relative">
+                  <video ref={video} autoPlay muted playsInline className="aspect-video w-full rounded-2xl bg-black object-contain" />
+                  <div className="pointer-events-none absolute left-1/2 top-1/2 h-3/5 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white/70" />
+                </div>
+                <p className="my-2 text-sm font-bold">{msg}</p>
+                {!scan && (
+                  <>
+                    <button type="button" onClick={() => void capture()} className="mb-2 w-full rounded-xl bg-gradient-to-r from-[#1f4da8] to-[#2b66c9] px-4 py-4 text-sm font-extrabold text-white">Consent on file: capture &amp; next · Space bar</button>
+                    <p className="mb-2 text-xs text-[#5a6a86]">Data privacy (RA 10173): only a numeric face template is stored, for attendance. It is voluntary and can be deleted anytime.</p>
+                  </>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {!scan && <><button type="button" onClick={() => step(-1)} className={btn}>Back</button><button type="button" onClick={() => step(1)} className={btn}>Skip</button><button type="button" disabled={!faces[current]} onClick={() => void remove()} className={btn}>Delete face data</button></>}
+                  <button type="button" onClick={() => void box.current?.requestFullscreen?.()} className={btn}>⛶ Full screen</button>
+                  <button type="button" onClick={() => setMode('')} className={btn}>Close</button>
+                </div>
               </div>
-            ) : (
-              <ul className="space-y-1 text-sm">
-                <li className="font-extrabold">Present: {learners.filter((l) => present.has(l.id)).length} of {learners.length}</li>
-                {learners.map((l) => (
-                  <li key={l.id} className={`rounded-lg px-3 py-1 ${present.has(l.id) ? 'bg-emerald-50' : 'bg-rose-50'}`}>{present.has(l.id) ? '✓' : '○'} {name(l)}</li>
-                ))}
-              </ul>
-            )}
+              <div className="space-y-3">
+                <label className="block text-sm font-bold text-[#334b6b]">{scan ? 'Mark as' : 'Student'}
+                  {scan ? (
+                    <select value={markAs} onChange={(e) => setMarkAs(e.target.value as 'P' | 'L')} className="w-full rounded-xl border-2 border-[#9bbbe8] px-3 py-2"><option value="P">Present</option><option value="L">Late</option></select>
+                  ) : (
+                    <select value={current} onChange={(e) => setPick(e.target.value)} className="w-full rounded-xl border-2 border-[#9bbbe8] px-3 py-2">{learners.map((l) => <option key={l.id} value={l.id}>{name(l)}</option>)}</select>
+                  )}
+                </label>
+                <div className="grid grid-cols-3 gap-3">
+                  {scan ? card(left.length, 'Present', green) : card(left.length, 'Not yet', red)}
+                  {scan ? card(right.length, 'Absent', red) : card(right.length, 'Registered', green)}
+                  {card(`${scan ? scanned.length : count}/${scan ? count : learners.length}`, scan ? 'Scanned' : 'Progress', 'border-blue-200 bg-blue-50 text-[#14305f]')}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {list(scan ? 'Present' : 'Not yet registered', left, scan ? 'border-emerald-600 bg-emerald-50' : 'border-rose-600 bg-rose-50')}
+                  {list(scan ? 'Absent' : 'Registered', right, scan ? 'border-rose-600 bg-rose-50' : 'border-emerald-600 bg-emerald-50')}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
