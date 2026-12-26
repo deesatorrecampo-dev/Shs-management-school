@@ -1,3 +1,4 @@
+import { supabase } from '../../supabase';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -3016,7 +3017,21 @@ export const AdminClassRecordModule: React.FC = () => {
   const [wQA, setWQA] = useState(25);
 
   const activeAsgn = state.assignments.find((a) => a.id === asgnId) ?? state.assignments[0];
-  const locked = isTermLocked(activeTerm);
+  // Scores are editable only in classes tagged to the signed-in user; all others are view only
+  const [myId, setMyId] = useState<string | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const uid = (await supabase?.auth.getUser())?.data.user?.id;
+      if (!uid) return;
+      const { data } = await supabase!.from('profiles').select('teacher_id').eq('id', uid).maybeSingle();
+      setMyId(data?.teacher_id ?? null);
+    })();
+  }, []);
+  const viewOnly = !myId || activeAsgn?.teacherId !== myId;
+  const locked = isTermLocked(activeTerm) || viewOnly;
+  const toggleFull = () =>
+    document.fullscreenElement ? void document.exitFullscreen() : void boxRef.current?.requestFullscreen?.();
 
   const learners = useMemo(() => {
     if (!activeAsgn) return [];
@@ -3093,7 +3108,10 @@ export const AdminClassRecordModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div ref={boxRef} className="space-y-5">
+      <button type="button" onClick={toggleFull} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">
+        ⛶ Full screen
+      </button>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#0f2748]">
@@ -3213,7 +3231,7 @@ export const AdminClassRecordModule: React.FC = () => {
       {locked && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs font-bold text-amber-900">
           <Lock className="h-4 w-4 text-amber-700" />
-          {activeTerm} is currently closed. Reopen it under Settings → Term Configuration to edit scores.
+          {viewOnly ? 'View only: this class is tagged to another teacher.' : `${activeTerm} is currently closed. Reopen it under Settings → Term Configuration to edit scores.`}
         </div>
       )}
 

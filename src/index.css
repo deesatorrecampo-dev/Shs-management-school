@@ -322,3 +322,5 @@
 .grid-scroll::-webkit-scrollbar-thumb:hover {
   background: #8ea3c4;
 }
+
+*:fullscreen { overflow: auto; background: #f4f7fb; padding: 16px; }
