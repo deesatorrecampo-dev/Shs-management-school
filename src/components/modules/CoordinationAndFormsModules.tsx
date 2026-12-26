@@ -650,6 +650,11 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
                     {r.complaint} · Requested: <span className="text-[#0f2748]">{r.medicineRequested}</span>
                   </div>
                   {r.notes && <p className="text-xs text-[#5a6a86]">{r.notes}</p>}
+                  {r.status !== 'pending' && (
+                    <p className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800">
+                      ✅ Request completed. Feedback: {r.actionTaken ?? 'Attended'}
+                    </p>
+                  )}
                   <div className="text-[11px] text-[#64748b]">
                     Requested by {r.requestedByName} · {formatDateTime(r.createdAt)}
                     {r.handledByName && ` · Handled by ${r.handledByName}`}
@@ -659,21 +664,21 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      onClick={() => updateMedicalRequestStatus(r.id, 'attended', 'Medicine/rest given')}
+                      onClick={() => { const note = window.prompt('Feedback to the adviser', 'Medicine/rest given'); if (note !== null) updateMedicalRequestStatus(r.id, 'attended', note || 'Medicine/rest given'); }}
                       className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-extrabold text-white hover:bg-emerald-700"
                     >
                       Mark Attended
                     </button>
                     <button
                       type="button"
-                      onClick={() => updateMedicalRequestStatus(r.id, 'sent_home', 'Parent fetched learner')}
+                      onClick={() => { const note = window.prompt('Feedback to the adviser', 'Parent fetched learner'); if (note !== null) updateMedicalRequestStatus(r.id, 'sent_home', note || 'Parent fetched learner'); }}
                       className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-extrabold text-white hover:bg-amber-600"
                     >
                       Sent Home
                     </button>
                     <button
                       type="button"
-                      onClick={() => updateMedicalRequestStatus(r.id, 'referred', 'Referred to barangay/hospital clinic')}
+                      onClick={() => { const note = window.prompt('Feedback to the adviser', 'Referred to barangay/hospital clinic'); if (note !== null) updateMedicalRequestStatus(r.id, 'referred', note || 'Referred to barangay/hospital clinic'); }}
                       className="rounded-full bg-[#0f2748] px-3 py-1 text-[11px] font-extrabold text-white"
                     >
                       Refer
