@@ -7,3 +7,6 @@ pages_build_output_dir = "dist"
 # [vars]
 # VITE_SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
 # VITE_SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
+[vars]
+VITE_SUPABASE_URL = "https://glpzcblwylvxmrybyzrg.supabase.co"
+VITE_SUPABASE_ANON_KEY = "sb_publishable_SCbYi2JgBjlXYkta4yVRfQ_6JRYQYtL"
