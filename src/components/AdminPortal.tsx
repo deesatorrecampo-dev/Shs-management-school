@@ -107,6 +107,12 @@ type AdminTab =
   | 'signatories'
   | 'settings'
   | 'users'
+  | 'accounts'
+  | 'records'
+  | 'monitoring'
+  | 'coordination'
+  | 'communication'
+  | 'system'
   | 'faculty-accounts'
   | 'messages'
   | 'faculty-chat'
@@ -195,16 +201,25 @@ export const AdminPortal: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },
-
-    // CLASS MANAGEMENT
+    {
+      id: 'accounts',
+      label: 'Accounts',
+      icon: UserCog,
+      group: 'ADMIN SETTINGS',
+      children: [
+        { id: 'users', label: 'Learner Accounts' },
+        { id: 'faculty-accounts', label: 'Faculty Accounts' },
+        { id: 'learner-status', label: 'Learner Status' },
+      ],
+    },
     {
       id: 'class-setup',
       label: 'Class Setup',
       icon: Layers,
-      group: 'CLASS MANAGEMENT',
+      group: 'ADMIN SETTINGS',
       children: [
         { id: 'cs-tagging', label: 'Teacher Tagging' },
-        { id: 'cs-subjects', label: 'Subjects Creation' },
+        { id: 'cs-subjects', label: 'Subjects' },
         { id: 'cs-sections', label: 'Sections' },
         { id: 'cs-advisers', label: 'Section Advisers' },
         { id: 'cs-leaders', label: 'Grade Leaders' },
@@ -212,98 +227,74 @@ export const AdminPortal: React.FC = () => {
       ],
     },
     {
-      id: 'accounts',
-      label: 'Accounts',
-      icon: UserCog,
-      group: 'CLASS MANAGEMENT',
+      id: 'records',
+      label: 'Class Records',
+      icon: ClipboardCheck,
+      group: 'ADMIN SETTINGS',
       children: [
-        { id: 'users', label: 'Learner Accounts' },
-        { id: 'faculty-accounts', label: 'Faculty Accounts' },
-        { id: 'learner-status', label: 'Learner Status' },
-        { id: 'messages', label: 'Learner Messages' },
+        { id: 'class-record', label: 'Class Record' },
+        { id: 'assessment-record', label: 'Assessment Record' },
+        { id: 'attendance', label: 'Attendance' },
+        { id: 'schedule', label: 'Class Schedule' },
       ],
     },
-
-    // TEACHING
-    { id: 'schedule', label: 'Class Schedule', icon: CalendarDays, group: 'TEACHING' },
-    { id: 'attendance', label: 'Attendance', icon: UserCheck, group: 'TEACHING' },
-    { id: 'class-record', label: 'Class Record', icon: ClipboardCheck, group: 'TEACHING' },
     {
-      id: 'assessment-record',
-      label: 'Assessment Record',
-      icon: FileSpreadsheet,
-      group: 'TEACHING',
-    },
-
-    // LEARNER MONITORING
-    {
-      id: 'anecdotal',
-      label: 'Anecdotal Records',
-      icon: FileText,
-      badge: openAnecdotalCount > 0 ? openAnecdotalCount : undefined,
-      group: 'LEARNER MONITORING',
-    },
-    {
-      id: 'behavior',
-      label: 'Behavior Monitoring',
+      id: 'monitoring',
+      label: 'Learner Monitoring',
       icon: ShieldAlert,
-      group: 'LEARNER MONITORING',
+      group: 'ADMIN SETTINGS',
+      badge: openAnecdotalCount + pendingMedicalCount || undefined,
+      children: [
+        { id: 'anecdotal', label: 'Anecdotal Records' },
+        { id: 'behavior', label: 'Behavior' },
+        { id: 'guidance', label: 'Guidance Reports' },
+        { id: 'medical', label: 'Medical Requests' },
+      ],
     },
     {
-      id: 'guidance',
-      label: 'Guidance Reports',
-      icon: HeartHandshake,
-      group: 'LEARNER MONITORING',
+      id: 'coordination',
+      label: 'SHS Coordination',
+      icon: Briefcase,
+      group: 'ADMIN SETTINGS',
+      badge: missingDllCount || undefined,
+      children: [
+        { id: 'lead-itl', label: 'Teaching Loads & ITLs' },
+        { id: 'lead-enrollment', label: 'Monthly Enrollment' },
+        { id: 'lead-dll', label: 'DLL Monitoring' },
+        { id: 'lead-jdvp', label: 'JDVP / OJT Monitor' },
+      ],
     },
-
-    // SHS COORDINATION
-    { id: 'lead-itl', label: 'Teaching Loads & ITLs', icon: Send, group: 'SHS COORDINATION' },
-    { id: 'lead-enrollment', label: 'Monthly Enrollment', icon: Users, group: 'SHS COORDINATION' },
     {
-      id: 'lead-dll',
-      label: 'DLL Monitoring',
-      icon: FileSpreadsheet,
-      badge: missingDllCount > 0 ? missingDllCount : undefined,
-      badgeTone: missingDllCount > 0 ? 'alert' : 'default',
-      group: 'SHS COORDINATION',
-    },
-    { id: 'lead-jdvp', label: 'JDVP / OJT Monitor', icon: Briefcase, group: 'SHS COORDINATION' },
-
-    // TOOLS
-    {
-      id: 'faculty-chat',
-      label: 'Faculty Chat',
+      id: 'communication',
+      label: 'Messages & Calendar',
       icon: MessagesSquare,
-      badge: facultyChatCount > 0 ? facultyChatCount : undefined,
-      group: 'TOOLS',
+      group: 'ADMIN SETTINGS',
+      badge: facultyChatCount || undefined,
+      children: [
+        { id: 'messages', label: 'Learner Messages' },
+        { id: 'faculty-chat', label: 'Faculty Chat' },
+        { id: 'calendar', label: 'Calendar' },
+        { id: 'holidays', label: 'PH Holidays' },
+        { id: 'notebook', label: 'My Notebook' },
+      ],
     },
     {
-      id: 'medical',
-      label: 'Medical Requests',
-      icon: HeartPulse,
-      badge: pendingMedicalCount > 0 ? pendingMedicalCount : undefined,
-      badgeTone: pendingMedicalCount > 0 ? 'alert' : 'default',
-      group: 'TOOLS',
+      id: 'system',
+      label: 'System & Reports',
+      icon: FileBarChart2,
+      group: 'ADMIN SETTINGS',
+      children: [
+        { id: 'id-generator', label: 'ID Generator' },
+        { id: 'com-lab', label: 'Com Lab Inventory' },
+        { id: 'reports', label: 'Reports & Export' },
+        { id: 'activity-logs', label: 'Activity Logs' },
+        { id: 'signatories', label: 'Signatories' },
+        { id: 'settings', label: 'Settings' },
+        { id: 'archives', label: 'School Archives' },
+      ],
     },
-    { id: 'calendar', label: 'Calendar', icon: Calendar, group: 'TOOLS' },
-    { id: 'notebook', label: 'My Notebook', icon: NotebookPen, group: 'TOOLS' },
-    { id: 'holidays', label: 'PH Holidays', icon: Flag, group: 'TOOLS' },
-
-    // ADMIN MANAGEMENT
-    { id: 'id-generator', label: 'ID Generator', icon: CreditCard, group: 'MANAGEMENT' },
-    { id: 'com-lab', label: 'Com Lab Inventory', icon: Monitor, group: 'MANAGEMENT' },
-    { id: 'reports', label: 'Reports & Export', icon: FileBarChart2, group: 'MANAGEMENT' },
-    {
-      id: 'activity-logs',
-      label: 'Activity Logs',
-      icon: Activity,
-      badge: state.activityLogs.length,
-      group: 'MANAGEMENT',
-    },
-    { id: 'archives', label: 'School Archives', icon: Archive, group: 'MANAGEMENT' },
-    { id: 'signatories', label: 'Signatories', icon: PenLine, group: 'MANAGEMENT' },
-    { id: 'settings', label: 'Settings', icon: Settings, group: 'MANAGEMENT' },
   ];
+
 
   const metaByTab: Record<AdminTab, { section: string; page: string }> = {
     overview: { section: 'Admin Console', page: 'Overview' },
@@ -335,6 +326,12 @@ export const AdminPortal: React.FC = () => {
     messages: { section: 'CLASS MANAGEMENT', page: 'Learner Messages' },
     'faculty-chat': { section: 'TOOLS', page: 'Faculty Chat Box' },
     medical: { section: 'TOOLS', page: 'Medical & Clinic Requests' },
+    accounts: { section: 'ADMIN SETTINGS', page: 'Accounts' },
+    records: { section: 'ADMIN SETTINGS', page: 'Class Records' },
+    monitoring: { section: 'ADMIN SETTINGS', page: 'Learner Monitoring' },
+    coordination: { section: 'ADMIN SETTINGS', page: 'SHS Coordination' },
+    communication: { section: 'ADMIN SETTINGS', page: 'Messages & Calendar' },
+    system: { section: 'ADMIN SETTINGS', page: 'System & Reports' },
     'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty Accounts' },
     'learner-status': { section: 'CLASS MANAGEMENT', page: 'Learner Status' },
     archives: { section: 'MANAGEMENT', page: 'School Archives' },
@@ -607,6 +604,12 @@ export const AdminPortal: React.FC = () => {
       )}
 
       {/* TEACHING */}
+      {tab === 'accounts' && <UserManagementModule />}
+      {tab === 'records' && <AdminClassRecordModule />}
+      {tab === 'monitoring' && <AnecdotalRecordsModule />}
+      {tab === 'coordination' && <ItlPostingModule />}
+      {tab === 'communication' && <LearnerMessagesModule mode="admin" />}
+      {tab === 'system' && <ReportsExportModule />}
       {tab === 'schedule' && <ClassScheduleModule mode="admin" />}
       {tab === 'attendance' && <AttendanceModule mode="admin" />}
       {tab === 'class-record' && <AdminClassRecordModule />}

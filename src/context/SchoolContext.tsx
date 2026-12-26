@@ -96,7 +96,7 @@ interface SchoolContextValue {
     usernameOrLrn: string,
     passwordOrPin: string,
     audience: 'student' | 'parent'
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   setPortalAudience: (audience: 'student' | 'parent') => void;
   signOut: () => void;
   cloudStatus: 'local' | 'syncing' | 'synced' | 'error';
@@ -478,6 +478,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const lastPushedRef = React.useRef<string>('');
   // User id whose cloud workspace has loaded. No uploads until then, so stale browser data cannot overwrite it.
   const hydratedUserRef = React.useRef<string | null>(null);
+  // Kept in memory only, so a learner's photo can be saved through the portal function.
+  const learnerLoginRef = React.useRef<{ username: string; pin: string } | null>(null);
   // Saves run one at a time.
   const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
 
@@ -783,10 +785,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const signInStaffWithEmail = useCallback(
     async (emailInput: string, passwordInput: string) => {
-      const typed = emailInput.trim().toLowerCase();
-      const cleanedEmail = !typed || typed.includes('@') ? typed : `${typed.replace(/\s+/g, '')}@faculty.lnhs.local`;
+      const cleanedEmail = emailInput.trim().toLowerCase();
       if (!cleanedEmail || !passwordInput) {
-        return { ok: false, error: 'Enter both your username and password.' };
+        return { ok: false, error: 'Enter both your email address and password.' };
       }
       if (!isSupabaseConfigured || !supabase) {
         return {
@@ -927,41 +928,29 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const signInLearnerWithPin = useCallback(
-    (usernameOrLrn: string, passwordOrPin: string, audience: 'student' | 'parent') => {
-      const cleanedId = usernameOrLrn.trim().replace(/\s+/g, '').toLowerCase();
-      const cleanedPin = passwordOrPin.trim().replace(/\s+/g, '').toUpperCase();
-      if (!cleanedId || !cleanedPin) {
-        return { ok: false, error: 'Enter both your portal username and password.' };
+    async (usernameOrLrn: string, passwordOrPin: string, audience: 'student' | 'parent') => {
+      if (!supabase) return { ok: false, error: 'Supabase is not configured yet.' };
+      // A signed-in staff account on this device must not sync the learner's limited copy.
+      await signOutSupabase();
+      setAuthUser(null);
+      const { data, error } = await supabase.functions.invoke('learner-portal', {
+        body: { username: usernameOrLrn, pin: passwordOrPin },
+      });
+      if (error || !data?.learnerId) {
+        return { ok: false, error: data?.error ?? 'Sign-in is unavailable. Try again later.' };
       }
-      const learner = state.learners.find(
-        (l) =>
-          (l.portalUsername.toLowerCase() === cleanedId || l.lrn === cleanedId.replace(/-/g, '')) &&
-          l.portalPin.toUpperCase() === cleanedPin
-      );
-      if (!learner) {
-        return {
-          ok: false,
-          error: 'Username or password did not match. Ask your section adviser for your current login slip.',
-        };
-      }
-      setSession({ role: 'learner', userId: learner.id, portalAudience: audience });
+      // Start from empty lists so nothing cached on this device is shown.
+      const empty = Object.fromEntries(
+        Object.entries(createSeedState()).map(([k, v]) => [k, Array.isArray(v) ? [] : v])
+      ) as unknown as SchoolState;
+      lastPushedRef.current = '';
+      learnerLoginRef.current = { username: usernameOrLrn, pin: passwordOrPin };
+      setState({ ...empty, ...(data.data as Partial<SchoolState>) });
+      setSession({ role: 'learner', userId: data.learnerId, portalAudience: audience });
       setActiveTerm('T1');
-      setState((prev) => ({
-        ...prev,
-        activityLogs: appendLog(prev, {
-          actorId: learner.id,
-          actorName: `${learner.firstName} ${learner.lastName}`,
-          actorRole: 'learner',
-          action: 'Portal Login',
-          category: 'learner',
-          sectionId: learner.sectionId,
-          details: `Signed in via ${audience === 'parent' ? 'Parent' : 'Learner'} view (${learner.portalUsername}).`,
-        }),
-      }));
-      notify(`Signed in to ${learner.firstName} ${learner.lastName}'s ${audience === 'parent' ? 'Parent' : 'Learner'} Portal.`);
       return { ok: true };
     },
-    [state.learners, notify]
+    []
   );
 
   const setPortalAudience = useCallback((audience: 'student' | 'parent') => {
@@ -969,11 +958,13 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const signOut = useCallback(() => {
+    if (session?.role === 'learner') setState(createSeedState());
+    lastPushedRef.current = '';
     setSession(null);
     setAuthUser(null);
     setFirebaseEmail(null);
     void signOutSupabase();
-  }, []);
+  }, [session]);
 
   // Settings & Term Config
   const updateSchoolMeta = useCallback(
@@ -3947,6 +3938,13 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (learnerId: string, avatarDataUrl: string | null) => {
       const learner = state.learners.find((l) => l.id === learnerId);
       const actor = getActorInfo();
+      if (session?.role === 'learner' && supabase && learnerLoginRef.current) {
+        void supabase.functions
+          .invoke('learner-portal', { body: { ...learnerLoginRef.current, avatar: avatarDataUrl } })
+          .then(({ data, error }) => {
+            if (error || data?.error) notify('Photo was not saved. Please sign in again and retry.', 'warning');
+          });
+      }
       setState((prev) => ({
         ...prev,
         learners: prev.learners.map((l) =>
@@ -3964,7 +3962,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify(avatarDataUrl ? 'Profile photo updated & synced!' : 'Profile photo removed.', 'success');
     },
-    [state.learners, getActorInfo, notify]
+    [state.learners, getActorInfo, notify, session]
   );
 
   const updateTeacherAvatar = useCallback(
