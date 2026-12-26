@@ -2,7 +2,7 @@
 
 These starter files are ready for you to transfer GradePoint to **Supabase** (PostgreSQL database + Auth) and **Cloudflare Pages** (global hosting).
 
-> **Note:** The live preview inside AI Studio is currently connected to **Firebase** so nothing breaks. Follow the steps below when you are ready to host your own copy on Supabase and Cloudflare.
+> **Ready for Supabase + Cloudflare:** `src/supabase.ts` and `src/context/SchoolContext.tsx` are wired to **Supabase Auth (Google OAuth)** and **`public.school_data_slices`** (with automatic localStorage fallback if env vars are not set yet).
 
 ## 1. Export the Code
 1. Push this app to your GitHub repository (or download the project zip from AI Studio's export/GitHub menu).

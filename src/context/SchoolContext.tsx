@@ -54,19 +54,15 @@ import {
   generatePortalPin,
   generatePortalUsername,
 } from '../utils/grading';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
-  auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
-  db,
-  emailDocKey,
-  handleFirestoreError,
-  OperationType,
-  signInWithGooglePopup,
-  signOutFirebase,
-  testConnection,
-} from '../firebase';
+  isSupabaseConfigured,
+  resolveStaffAccess,
+  signInWithGoogleSupabase,
+  signOutSupabase,
+  supabase,
+} from '../supabase';
 
 interface ToastMessage {
   id: string;
@@ -467,58 +463,129 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [activeTerm, setActiveTerm] = useState<TermId>('T2');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [cloudStatus, setCloudStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
+  const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
   const [firebaseEmail, setFirebaseEmail] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const skipNextCloudPushRef = React.useRef(false);
   const lastPushedRef = React.useRef<string>('');
 
-  // Startup connectivity check + Firebase Auth listener
+  // Startup Supabase Auth listener + OAuth redirect session restoration
   useEffect(() => {
-    void testConnection();
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
-      setFirebaseEmail(fbUser?.emailVerified ? fbUser.email ?? null : null);
+    if (!isSupabaseConfigured || !supabase) {
       setAuthReady(true);
-    });
-    return unsub;
-  }, []);
-
-  // Subscribe to live Firestore workspace once a verified staff user is authenticated
-  useEffect(() => {
-    if (!authReady || !auth.currentUser || !auth.currentUser.emailVerified) {
       setCloudStatus('local');
       return;
     }
-    const wsPath = 'schoolData/workspace';
-    const wsRef = doc(db, 'schoolData', 'workspace');
-    setCloudStatus('syncing');
-    const unsub = onSnapshot(
-      wsRef,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as { payload?: Partial<SchoolState> };
-          if (data?.payload && typeof data.payload === 'object') {
-            const seed = createSeedState();
-            const merged = { ...seed, ...data.payload } as SchoolState;
-            lastPushedRef.current = JSON.stringify(merged);
-            skipNextCloudPushRef.current = true;
-            setState(merged);
-          }
-        }
-        setCloudStatus('synced');
-      },
-      (err) => {
-        setCloudStatus('error');
+
+    let active = true;
+
+    const applyUser = async (user: SupabaseUser | null) => {
+      if (!active) return;
+      setAuthUser(user);
+      setFirebaseEmail(user?.email ?? null);
+      setAuthReady(true);
+
+      if (user) {
         try {
-          handleFirestoreError(err, OperationType.GET, wsPath);
-        } catch {
-          // already logged structurally
+          const staff = await resolveStaffAccess(user);
+          if (!active) return;
+          if (staff) {
+            setSession((prev) => {
+              if (prev && (prev.role === 'admin' || prev.role === 'teacher' || prev.role === 'adviser')) {
+                return prev;
+              }
+              return {
+                role: staff.role,
+                userId: staff.role === 'admin' ? 'admin' : (staff.teacherId ?? 'admin'),
+              };
+            });
+            setActiveTerm('T2');
+          }
+        } catch (err) {
+          console.error('Supabase staff resolution error:', err);
         }
       }
-    );
-    return unsub;
-  }, [authReady, firebaseEmail]);
+    };
 
-  // Persist to localStorage & debounced Firestore push (never writes on keystrokes)
+    void supabase.auth.getSession().then(({ data }) => {
+      void applyUser(data.session?.user ?? null);
+    });
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      void applyUser(nextSession?.user ?? null);
+    });
+
+    return () => {
+      active = false;
+      authSub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Subscribe to live Supabase workspace once a staff user is authenticated
+  useEffect(() => {
+    const sb = supabase;
+    if (!authReady || !authUser || !sb) {
+      setCloudStatus('local');
+      return;
+    }
+
+    let active = true;
+    setCloudStatus('syncing');
+
+    const applyRemotePayload = (payload: unknown) => {
+      if (!active || !payload || typeof payload !== 'object') return;
+      const seed = createSeedState();
+      const merged = { ...seed, ...(payload as Partial<SchoolState>) } as SchoolState;
+      lastPushedRef.current = JSON.stringify(merged);
+      skipNextCloudPushRef.current = true;
+      setState(merged);
+    };
+
+    void sb
+      .from('school_data_slices')
+      .select('payload')
+      .eq('slice_key', 'workspace')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error('Supabase workspace load error:', error.message);
+          setCloudStatus('error');
+          return;
+        }
+        if (data?.payload) {
+          applyRemotePayload(data.payload);
+        }
+        setCloudStatus('synced');
+      });
+
+    const channel = sb
+      .channel('school-workspace-sync')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'school_data_slices',
+          filter: 'slice_key=eq.workspace',
+        },
+        (payload) => {
+          const row = payload.new as { payload?: unknown; updated_by?: string } | undefined;
+          if (row?.payload && row.updated_by !== authUser.id) {
+            applyRemotePayload(row.payload);
+          }
+          if (active) setCloudStatus('synced');
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void sb.removeChannel(channel);
+    };
+  }, [authReady, authUser]);
+
+  // Persist to localStorage & debounced Supabase upsert (never writes on keystrokes)
   useEffect(() => {
     const serialized = JSON.stringify(state);
     try {
@@ -527,7 +594,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // Ignore quota errors cleanly
     }
 
-    if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+    if (!authUser || !supabase) return;
     if (skipNextCloudPushRef.current) {
       skipNextCloudPushRef.current = false;
       return;
@@ -535,32 +602,33 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (serialized === lastPushedRef.current) return;
 
     const timer = window.setTimeout(() => {
-      const uid = auth.currentUser?.uid;
-      if (!uid) return;
+      if (!supabase || !authUser) return;
       setCloudStatus('syncing');
       const cleanPayload = JSON.parse(serialized) as Record<string, unknown>;
-      setDoc(doc(db, 'schoolData', 'workspace'), {
-        sliceKey: 'workspace',
-        payload: cleanPayload,
-        updatedBy: uid,
-        updatedAt: serverTimestamp(),
-      })
-        .then(() => {
+      void supabase
+        .from('school_data_slices')
+        .upsert(
+          {
+            slice_key: 'workspace',
+            payload: cleanPayload,
+            updated_by: authUser.id,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'slice_key' }
+        )
+        .then(({ error }) => {
+          if (error) {
+            console.error('Supabase workspace sync error:', error.message);
+            setCloudStatus('error');
+            return;
+          }
           lastPushedRef.current = serialized;
           setCloudStatus('synced');
-        })
-        .catch((err) => {
-          setCloudStatus('error');
-          try {
-            handleFirestoreError(err, OperationType.WRITE, 'schoolData/workspace');
-          } catch {
-            // logged
-          }
         });
     }, 1500);
 
     return () => window.clearTimeout(timer);
-  }, [state]);
+  }, [state, authUser]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -638,77 +706,44 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const signInWithGoogle = useCallback(async () => {
-    try {
-      const cred = await signInWithGooglePopup();
-      const user = cred.user;
-      const email = (user.email ?? '').trim().toLowerCase();
-      if (!user.emailVerified || !email) {
-        await signOutFirebase();
-        return { ok: false, error: 'A verified Google account email is required.' };
-      }
+    if (!isSupabaseConfigured || !supabase) {
+      return {
+        ok: false,
+        error:
+          'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Cloudflare Pages environment variables.',
+      };
+    }
 
-      // Check Admin bootstrap OR trusted /admins/{uid}
-      if (email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
-        setSession({ role: 'admin', userId: 'admin' });
+    // If a Supabase session already exists, resolve access immediately
+    const { data: existing } = await supabase.auth.getSession();
+    if (existing.session?.user) {
+      const staff = await resolveStaffAccess(existing.session.user);
+      if (staff) {
+        setSession({
+          role: staff.role,
+          userId: staff.role === 'admin' ? 'admin' : (staff.teacherId ?? 'admin'),
+        });
         setActiveTerm('T2');
-        setState((prev) => ({
-          ...prev,
-          activityLogs: appendLog(prev, {
-            actorId: user.uid,
-            actorName: user.displayName || 'School Admin',
-            actorRole: 'admin',
-            action: 'Signed In',
-            category: 'settings',
-            details: `Authenticated via Google (${email}).`,
-          }),
-        }));
-        notify('Signed in as School Administrator.');
+        notify(
+          staff.role === 'admin'
+            ? 'Signed in as School Administrator.'
+            : `Welcome back, ${existing.session.user.email || 'Teacher'}.`
+        );
         return { ok: true };
       }
-
-      try {
-        const adminDoc = await getDoc(doc(db, 'admins', user.uid));
-        if (adminDoc.exists()) {
-          setSession({ role: 'admin', userId: 'admin' });
-          setActiveTerm('T2');
-          notify('Signed in as School Administrator.');
-          return { ok: true };
-        }
-      } catch {
-        // non-admin cannot read other admin docs
-      }
-
-      // Check Admin-registered teacher email directory
-      try {
-        const key = emailDocKey(email);
-        const teacherDoc = await getDoc(doc(db, 'teacherEmails', key));
-        if (teacherDoc.exists()) {
-          const data = teacherDoc.data() as { teacherId?: string; name?: string };
-          const matchedId = data.teacherId ?? '';
-          if (matchedId) {
-            setSession({ role: 'teacher', userId: matchedId });
-            setActiveTerm('T2');
-            notify(`Welcome back, ${data.name || user.displayName || 'Teacher'}.`);
-            return { ok: true };
-          }
-        }
-      } catch {
-        // not authorized as faculty
-      }
-
-      await signOutFirebase();
+      await signOutSupabase();
       return {
         ok: false,
         error:
           'This Google account is not yet authorized. Ask the School Administrator to add your email under Faculty Directory.',
       };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Google Sign-In failed.';
-      if (message.includes('popup-closed-by-user')) {
-        return { ok: false, error: 'Google Sign-In window was closed.' };
-      }
-      return { ok: false, error: message };
     }
+
+    const { error } = await signInWithGoogleSupabase();
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
   }, [notify]);
 
   const signInTeacherWithCode = useCallback(
@@ -793,7 +828,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const signOut = useCallback(() => {
     setSession(null);
-    void signOutFirebase();
+    setAuthUser(null);
+    setFirebaseEmail(null);
+    void signOutSupabase();
   }, []);
 
   // Settings & Term Config
@@ -1167,25 +1204,29 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }),
       }));
       notify(`Added ${newTeacher.name} to faculty directory.`);
-      if (auth.currentUser && auth.currentUser.emailVerified && newTeacher.email.includes('@')) {
-        const key = emailDocKey(newTeacher.email);
-        void setDoc(doc(db, 'teacherEmails', key), {
-          email: newTeacher.email.trim().toLowerCase(),
-          teacherId: newTeacher.id,
-          name: newTeacher.name,
-          createdBy: auth.currentUser.uid,
-          updatedAt: serverTimestamp(),
-        }).catch((err) => {
-          try {
-            handleFirestoreError(err, OperationType.WRITE, `teacherEmails/${key}`);
-          } catch {
-            // logged
-          }
-        });
+      if (authUser && supabase && newTeacher.email.includes('@')) {
+        void supabase
+          .from('teachers')
+          .upsert(
+            {
+              id: newTeacher.id,
+              name: newTeacher.name,
+              employee_id: newTeacher.employeeId,
+              department: newTeacher.department,
+              email: newTeacher.email.trim().toLowerCase(),
+              grade_leader_level: newTeacher.gradeLeaderLevel ?? null,
+              is_shs_coordinator: Boolean(newTeacher.isShsCoordinator),
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'id' }
+          )
+          .then(({ error }) => {
+            if (error) console.error('Supabase teacher sync error:', error.message);
+          });
       }
       return { ok: true };
     },
-    [state.teachers, getActorInfo, notify]
+    [state.teachers, getActorInfo, notify, authUser]
   );
 
   const addLearner = useCallback(
