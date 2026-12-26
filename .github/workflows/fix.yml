@@ -10,10 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          cp -r lnhs-update-v2/src lnhs-update-v2/supabase .
-          rm -rf lnhs-update-v2 *.zip *.patch
+          cp -r src/src/. src/
+          cp -r src/supabase/. supabase/
+          rm -rf src/src src/supabase update-learner
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add -A
-          git commit -m "Apply update v2"
+          git commit -m "Move uploaded files to the right folders"
           git push
