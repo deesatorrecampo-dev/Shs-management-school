@@ -107,6 +107,7 @@ type AdminTab =
   | 'signatories'
   | 'settings'
   | 'users'
+  | 'faculty-accounts'
   | 'messages'
   | 'faculty-chat'
   | 'medical'
@@ -208,12 +209,20 @@ export const AdminPortal: React.FC = () => {
         { id: 'cs-advisers', label: 'Section Advisers' },
         { id: 'cs-leaders', label: 'Grade Leaders' },
         { id: 'cs-schedule', label: 'Class Schedule & ITL' },
-        { id: 'cs-learners', label: 'Create Learner Accts' },
       ],
     },
-    { id: 'users', label: 'Learner Accounts', icon: UserCog, group: 'CLASS MANAGEMENT' },
-    { id: 'messages', label: 'Learner Messages', icon: MessageSquare, group: 'CLASS MANAGEMENT' },
-    { id: 'learner-status', label: 'Learner Status', icon: UserMinus, group: 'CLASS MANAGEMENT' },
+    {
+      id: 'accounts',
+      label: 'Accounts',
+      icon: UserCog,
+      group: 'CLASS MANAGEMENT',
+      children: [
+        { id: 'users', label: 'Learner Accounts' },
+        { id: 'faculty-accounts', label: 'Faculty Accounts' },
+        { id: 'learner-status', label: 'Learner Status' },
+        { id: 'messages', label: 'Learner Messages' },
+      ],
+    },
 
     // TEACHING
     { id: 'schedule', label: 'Class Schedule', icon: CalendarDays, group: 'TEACHING' },
@@ -326,6 +335,7 @@ export const AdminPortal: React.FC = () => {
     messages: { section: 'CLASS MANAGEMENT', page: 'Learner Messages' },
     'faculty-chat': { section: 'TOOLS', page: 'Faculty Chat Box' },
     medical: { section: 'TOOLS', page: 'Medical & Clinic Requests' },
+    'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty Accounts' },
     'learner-status': { section: 'CLASS MANAGEMENT', page: 'Learner Status' },
     archives: { section: 'MANAGEMENT', page: 'School Archives' },
     'lead-itl': { section: 'SHS COORDINATION', page: 'Teaching Loads & ITLs' },
@@ -630,6 +640,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'signatories' && <SignatoriesModule />}
       {tab === 'settings' && <SettingsModule />}
       {tab === 'users' && <UserManagementModule />}
+      {tab === 'faculty-accounts' && <UserManagementModule initialSubTab="faculty" />}
       {tab === 'messages' && <LearnerMessagesModule mode="admin" />}
       {tab === 'faculty-chat' && <FacultyChatModule mode="admin" />}
       {tab === 'medical' && <MedicalRequestsModule mode="admin" />}

@@ -470,14 +470,14 @@ export const LoginView: React.FC = () => {
                       <UserCheck className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#73849f]" />
                       <input
                         id="teacher-code"
-                        type="email"
+                        type="text"
                         value={teacherCode}
                         onChange={(e) => {
                           setTeacherCode(e.target.value);
                           setError('');
                         }}
-                        placeholder="Enter your registered email"
-                        autoComplete="email"
+                        placeholder="Faculty code or email"
+                        autoComplete="username"
                         className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
                     </div>

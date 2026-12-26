@@ -49,8 +49,10 @@ export async function signInWithEmailPasswordSupabase(email: string, password: s
       ),
     };
   }
+  const id = email.trim().toLowerCase();
   return supabase.auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
+    // A faculty code (no @) maps to the account made by the admin.
+    email: id.includes('@') ? id : `${id}@faculty.lnhs.local`,
     password,
   });
 }

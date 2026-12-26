@@ -1,3 +1,4 @@
+import { FacultyLoginControls } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -3236,6 +3237,7 @@ export const UserManagementModule: React.FC<{
                   <th className="px-4 py-3">Grade Leader</th>
                   <th className="px-4 py-3 text-center">SHS Coord.</th>
                   <th className="px-5 py-3 text-right">Classes</th>
+                  <th className="px-4 py-3">Code Login</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
@@ -3279,6 +3281,9 @@ export const UserManagementModule: React.FC<{
                       </td>
                       <td className="px-5 py-3 text-right font-mono text-xs font-bold text-[#0f2748]">
                         {classes}
+                      </td>
+                      <td className="px-4 py-3">
+                        <FacultyLoginControls teacher={t} />
                       </td>
                     </tr>
                   );
