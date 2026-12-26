@@ -1,0 +1,123 @@
+diff --git a/src/components/LoginView.tsx b/src/components/LoginView.tsx
+index 6e2be71..258ce0e 100644
+--- a/src/components/LoginView.tsx
++++ b/src/components/LoginView.tsx
+@@ -476,7 +476,7 @@ export const LoginView: React.FC = () => {
+                           setTeacherCode(e.target.value);
+                           setError('');
+                         }}
+-                        placeholder="Faculty code or email"
++                        placeholder="Username"
+                         autoComplete="username"
+                         className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                       />
+@@ -523,7 +523,7 @@ export const LoginView: React.FC = () => {
+                         onChange={(e) => setRememberTeacher(e.target.checked)}
+                         className="h-4 w-4 rounded border-[#cfdceb] text-[#14308f] focus:ring-[#14308f]/30"
+                       />
+-                      Remember my email on this device
++                      Remember my username on this device
+                     </label>
+                   )}
+ 
+diff --git a/src/components/SpreadsheetClassRecord.tsx b/src/components/SpreadsheetClassRecord.tsx
+index 73ca753..c9e0e64 100644
+--- a/src/components/SpreadsheetClassRecord.tsx
++++ b/src/components/SpreadsheetClassRecord.tsx
+@@ -321,6 +321,16 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
+     }
+   };
+ 
++  // At least 5 WW and 5 PT columns, filled in once per class and term
++  const seeded = useRef(new Set<string>());
++  useEffect(() => {
++    const key = `${assignmentId}::${termId}`;
++    if (locked || seeded.current.has(key)) return;
++    seeded.current.add(key);
++    for (let n = wwItems.length + 1; n <= 5; n++) onAddAssessment('WW', `WW ${n}`, 20);
++    for (let n = ptItems.length + 1; n <= 5; n++) onAddAssessment('PT', `PT ${n}`, 50);
++  }, [assignmentId, termId, locked, wwItems.length, ptItems.length]);
++
+   const handleAddColumn = (category: ComponentCategory) => {
+     const nextNum =
+       category === 'WW'
+diff --git a/src/context/SchoolContext.tsx b/src/context/SchoolContext.tsx
+index cee63fa..489398a 100644
+--- a/src/context/SchoolContext.tsx
++++ b/src/context/SchoolContext.tsx
+@@ -783,9 +783,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
+ 
+   const signInStaffWithEmail = useCallback(
+     async (emailInput: string, passwordInput: string) => {
+-      const cleanedEmail = emailInput.trim().toLowerCase();
++      const typed = emailInput.trim().toLowerCase();
++      const cleanedEmail = !typed || typed.includes('@') ? typed : `${typed.replace(/\s+/g, '')}@faculty.lnhs.local`;
+       if (!cleanedEmail || !passwordInput) {
+-        return { ok: false, error: 'Enter both your email address and password.' };
++        return { ok: false, error: 'Enter both your username and password.' };
+       }
+       if (!isSupabaseConfigured || !supabase) {
+         return {
+diff --git a/src/utils/grading.ts b/src/utils/grading.ts
+index e80eb75..bb34de4 100644
+--- a/src/utils/grading.ts
++++ b/src/utils/grading.ts
+@@ -110,7 +110,12 @@ export function calculateLearnerGrade(
+   let totalScored = 0;
+ 
+   for (const cat of categories) {
+-    const catItems = assessments.filter((a) => a.category === cat);
++    // Unused automatic columns (no score from anyone) do not count against the grade
++    const catItems = assessments.filter(
++      (a) =>
++        a.category === cat &&
++        (!/^(WW|PT) \d+$/.test(a.title) || scores.some((s) => s.assessmentId === a.id && s.score !== null))
++    );
+     const possible = catItems.reduce((sum, a) => sum + a.maxScore, 0);
+     let earned = 0;
+     let scoredCount = 0;
+diff --git a/supabase/functions/faculty-accounts/index.ts b/supabase/functions/faculty-accounts/index.ts
+index 50812da..6a89549 100644
+--- a/supabase/functions/faculty-accounts/index.ts
++++ b/supabase/functions/faculty-accounts/index.ts
+@@ -24,12 +24,12 @@ Deno.serve(async (req) => {
+ 
+   const { action, teacher } = await req.json();
+   if (!teacher?.id || !teacher?.employeeId) return reply({ error: 'Missing faculty details.' }, 400);
+-  const code = String(teacher.employeeId).toLowerCase().replace(/[^a-z0-9._-]/g, '');
+-  if (!code) return reply({ error: 'Employee ID cannot be used as a login code.' }, 400);
+-  const email = `${code}@faculty.lnhs.local`;
++  const code = String(teacher.name ?? '').normalize('NFD').toLowerCase().replace(/[^a-z0-9._-]/g, '');
++  if (!code) return reply({ error: 'Name cannot be used as a username.' }, 400);
++  let email = `${code}@faculty.lnhs.local`;
+ 
+   const { data: found, error: findError } = await db
+-    .from('profiles').select('id').eq('teacher_id', teacher.id).eq('email', email).maybeSingle();
++    .from('profiles').select('id').eq('teacher_id', teacher.id).like('email', '%@faculty.lnhs.local').maybeSingle();
+   if (findError) return reply({ error: findError.message }, 500);
+ 
+   if (action === 'remove') {
+@@ -53,9 +53,15 @@ Deno.serve(async (req) => {
+     const { error } = await db.auth.admin.updateUserById(userId, { password });
+     if (error) return reply({ error: error.message }, 500);
+   } else {
+-    const { data, error } = await db.auth.admin.createUser({
++    const create = () => db.auth.admin.createUser({
+       email, password, email_confirm: true, user_metadata: { full_name: teacher.name },
+     });
++    let { data, error } = await create();
++    // Same name already taken: add 2, 3, ...
++    for (let n = 2; error && /already/i.test(error.message) && n < 10; n++) {
++      email = `${code}${n}@faculty.lnhs.local`;
++      ({ data, error } = await create());
++    }
+     if (error) return reply({ error: error.message }, 500);
+     userId = data.user.id;
+   }
+@@ -63,5 +69,5 @@ Deno.serve(async (req) => {
+     .from('profiles').update({ role: 'teacher', teacher_id: teacher.id }).eq('id', userId);
+   if (roleError) return reply({ error: roleError.message }, 500);
+ 
+-  return reply({ code, password });
++  return reply({ code: (found ? (await db.auth.admin.getUserById(userId!)).data.user?.email ?? email : email).split('@')[0], password });
+ });
