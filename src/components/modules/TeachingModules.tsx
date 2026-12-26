@@ -1793,19 +1793,34 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     activeTerm,
     getSectionName,
     getSubjectById,
-    setAttendanceStatus,
-    clearAttendanceDay,
-    bulkMarkPresent,
+    setAttendanceStatus: setAttendanceStatusRaw,
+    clearAttendanceDay: clearAttendanceDayRaw,
+    bulkMarkPresent: bulkMarkPresentRaw,
     toggleFaceRegistered,
     recordFaceScan,
     recordGeneratedForm,
     getLearnerStatusForTerm,
     isLearnerExcludedInTerm,
-    setLearnerStatus,
-    submitAttendanceToLis,
+    setLearnerStatus: setLearnerStatusRaw,
+    submitAttendanceToLis: submitAttendanceToLisRaw,
     verifyAttendanceSubmission,
     notify,
   } = useSchool();
+
+  // School Admin views attendance only; advisers and subject teachers do the marking
+  const viewOnly = mode === 'admin';
+  const guard =
+    <A extends unknown[], R>(fn: (...args: A) => R) =>
+    (...args: A): R => {
+      if (!viewOnly) return fn(...args);
+      notify('Admin view only. Attendance is marked by the teacher or adviser.', 'info');
+      return { ok: false, error: 'View only.' } as R;
+    };
+  const setAttendanceStatus = guard(setAttendanceStatusRaw);
+  const clearAttendanceDay = guard(clearAttendanceDayRaw);
+  const bulkMarkPresent = guard(bulkMarkPresentRaw);
+  const setLearnerStatus = guard(setLearnerStatusRaw);
+  const submitAttendanceToLis = guard(submitAttendanceToLisRaw);
 
   const availableAssignments = useMemo(() => {
     if (mode === 'teacher' && teacherId) {
@@ -2162,6 +2177,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   return (
     <div className="space-y-4">
+      {viewOnly && (
+        <div className="rounded-2xl border border-[#cfdceb] bg-white px-4 py-2 text-xs font-bold text-[#14308f]">
+          Admin view only: attendance records cannot be edited here.
+        </div>
+      )}
       {/* Face Biometrics Card (matches screenshot #1) */}
       <section className="gp-card flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] px-5 py-4">
         <div className="flex items-center gap-3.5">
