@@ -1,3 +1,4 @@
+import { merge3, sameData } from '../utils/merge';
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   ActivityLog,
@@ -474,8 +475,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
   const [firebaseEmail, setFirebaseEmail] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const skipNextCloudPushRef = React.useRef(false);
   const lastPushedRef = React.useRef<string>('');
+  // User id whose cloud workspace has loaded. No uploads until then, so stale browser data cannot overwrite it.
+  const hydratedUserRef = React.useRef<string | null>(null);
+  // Saves run one at a time.
+  const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
 
   // Startup Supabase Auth listener + OAuth redirect session restoration
   useEffect(() => {
@@ -533,6 +537,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const sb = supabase;
     if (!authReady || !authUser || !sb) {
+      hydratedUserRef.current = null;
       setCloudStatus('local');
       return;
     }
@@ -542,11 +547,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const applyRemotePayload = (payload: unknown) => {
       if (!active || !payload || typeof payload !== 'object') return;
-      const seed = createSeedState();
-      const merged = { ...seed, ...(payload as Partial<SchoolState>) } as SchoolState;
-      lastPushedRef.current = JSON.stringify(merged);
-      skipNextCloudPushRef.current = true;
-      setState(merged);
+      const remote = { ...createSeedState(), ...(payload as Partial<SchoolState>) } as SchoolState;
+      const firstLoad = hydratedUserRef.current !== authUser.id;
+      const base = lastPushedRef.current ? JSON.parse(lastPushedRef.current) : undefined;
+      lastPushedRef.current = JSON.stringify(remote);
+      setState((current) => (firstLoad ? remote : (merge3(base, current, remote) as SchoolState)));
     };
 
     void sb
@@ -564,6 +569,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (data?.payload) {
           applyRemotePayload(data.payload);
         }
+        if (!data?.payload) lastPushedRef.current = JSON.stringify(createSeedState());
+        hydratedUserRef.current = authUser.id;
         setCloudStatus('synced');
       });
 
@@ -603,36 +610,56 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     if (!authUser || !supabase) return;
-    if (skipNextCloudPushRef.current) {
-      skipNextCloudPushRef.current = false;
-      return;
-    }
-    if (serialized === lastPushedRef.current) return;
+    if (hydratedUserRef.current !== authUser.id) return;
+    if (lastPushedRef.current && sameData(state, JSON.parse(lastPushedRef.current))) return;
+
+    const sb = supabase;
+    const userId = authUser.id;
+    const local = JSON.parse(serialized) as SchoolState;
+
+    const save = async () => {
+      setCloudStatus('syncing');
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { data: row, error: readError } = await sb
+          .from('school_data_slices')
+          .select('payload, updated_at')
+          .eq('slice_key', 'workspace')
+          .maybeSingle();
+        if (readError) break;
+
+        const base = lastPushedRef.current ? JSON.parse(lastPushedRef.current) : undefined;
+        const merged = (row?.payload ? merge3(base, local, row.payload) : local) as SchoolState;
+        const next = {
+          slice_key: 'workspace',
+          payload: merged,
+          updated_by: userId,
+          updated_at: new Date().toISOString(),
+        };
+        // Only write if nobody else saved since we read.
+        const { data: written, error } = row
+          ? await sb
+              .from('school_data_slices')
+              .update(next)
+              .eq('slice_key', 'workspace')
+              .eq('updated_at', row.updated_at)
+              .select('slice_key')
+          : await sb.from('school_data_slices').insert(next).select('slice_key');
+
+        if (!error && written?.length) {
+          lastPushedRef.current = JSON.stringify(merged);
+          if (!sameData(merged, local)) {
+            setState((current) => merge3(local, current, merged) as SchoolState);
+          }
+          setCloudStatus('synced');
+          return;
+        }
+      }
+      console.error('Supabase workspace sync failed.');
+      setCloudStatus('error');
+    };
 
     const timer = window.setTimeout(() => {
-      if (!supabase || !authUser) return;
-      setCloudStatus('syncing');
-      const cleanPayload = JSON.parse(serialized) as Record<string, unknown>;
-      void supabase
-        .from('school_data_slices')
-        .upsert(
-          {
-            slice_key: 'workspace',
-            payload: cleanPayload,
-            updated_by: authUser.id,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'slice_key' }
-        )
-        .then(({ error }) => {
-          if (error) {
-            console.error('Supabase workspace sync error:', error.message);
-            setCloudStatus('error');
-            return;
-          }
-          lastPushedRef.current = serialized;
-          setCloudStatus('synced');
-        });
+      saveQueueRef.current = saveQueueRef.current.then(save).catch(() => setCloudStatus('error'));
     }, 1500);
 
     return () => window.clearTimeout(timer);
