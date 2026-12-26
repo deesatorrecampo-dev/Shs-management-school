@@ -24,8 +24,11 @@ const REMEMBER_LEARNER_KEY = 'gp_remember_learner_code';
 const REMEMBER_TEACHER_KEY = 'gp_remember_teacher_code';
 
 export const LoginView: React.FC = () => {
-  const { state, signInLearnerWithPin, signInTeacherWithCode, signInWithGoogle } = useSchool();
-  const [googleBusy, setGoogleBusy] = useState(false);
+  const { state, signInLearnerWithPin, signInStaffWithEmail, registerStaffWithEmail } = useSchool();
+  const [staffBusy, setStaffBusy] = useState(false);
+  const [staffMode, setStaffMode] = useState<'signin' | 'register'>('signin');
+  const [staffFullName, setStaffFullName] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
 
   const [step, setStep] = useState<'welcome' | 'login'>('welcome');
   const [role, setRole] = useState<LoginRole>('learner');
@@ -111,41 +114,47 @@ export const LoginView: React.FC = () => {
     }
   };
 
-  const handleTeacherSubmit = (e: React.FormEvent) => {
+  const handleTeacherSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = signInTeacherWithCode(teacherCode, password);
-    if (!res.ok) {
-      setError(res.error ?? 'Sign-in failed.');
-      return;
-    }
+    setInfoMsg('');
+    setStaffBusy(true);
     try {
-      if (rememberTeacher) {
-        localStorage.setItem(REMEMBER_TEACHER_KEY, teacherCode.trim());
+      if (staffMode === 'register') {
+        const res = await registerStaffWithEmail(teacherCode, password, staffFullName);
+        if (!res.ok) {
+          setError(res.error ?? 'Registration failed.');
+          return;
+        }
+        if (res.needsConfirmation) {
+          setInfoMsg('Account created! Please check your email to confirm, then sign in.');
+          setStaffMode('signin');
+        }
       } else {
-        localStorage.removeItem(REMEMBER_TEACHER_KEY);
+        const res = await signInStaffWithEmail(teacherCode, password);
+        if (!res.ok) {
+          setError(res.error ?? 'Sign-in failed.');
+          return;
+        }
       }
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setError('');
-    setGoogleBusy(true);
-    try {
-      const res = await signInWithGoogle();
-      if (!res.ok) {
-        setError(res.error ?? 'Google Sign-In failed.');
+      try {
+        if (rememberTeacher) {
+          localStorage.setItem(REMEMBER_TEACHER_KEY, teacherCode.trim());
+        } else {
+          localStorage.removeItem(REMEMBER_TEACHER_KEY);
+        }
+      } catch {
+        // ignore storage errors
       }
     } finally {
-      setGoogleBusy(false);
+      setStaffBusy(false);
     }
   };
 
   const switchRole = (next: LoginRole) => {
     setRole(next);
     setError('');
+    setInfoMsg('');
   };
 
   // STEP 1: Official Welcome Splash (exact match to Lapasan National High School screenshot)
@@ -417,60 +426,59 @@ export const LoginView: React.FC = () => {
               </form>
             )}
 
-            {/* TEACHER / ADMIN LOGIN FORM (Verified Google Sign-In) */}
+            {/* TEACHER / ADMIN LOGIN FORM (Email & Password via Supabase Auth) */}
             {role === 'teacher' && (
               <div className="mt-3.5 space-y-3.5">
-                <div className="rounded-2xl border border-[#cfdceb] bg-[#f8fbff] p-4 text-center">
-                  <div className="text-xs font-extrabold text-[#0f2748]">
-                    School Admin &amp; Registered Faculty Sign-In
+                {infoMsg && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                    {infoMsg}
                   </div>
-                  <p className="mt-1 text-[11.5px] text-[#5a6a86]">
-                    Sign in securely with your verified Google account to access live school
-                    records synced across devices.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={googleBusy}
-                    onClick={handleGoogleSignIn}
-                    className="gp-btn-navy mt-3 flex w-full items-center justify-center gap-2.5 rounded-full py-3 text-sm font-extrabold disabled:opacity-60"
-                  >
-                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#EA4335"
-                        d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                      />
-                    </svg>
-                    {googleBusy ? 'Signing in...' : 'Sign in with Google'}
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                  <span className="h-px flex-1 bg-[#e3eaf4]" />
-                  or check access code
-                  <span className="h-px flex-1 bg-[#e3eaf4]" />
-                </div>
+                )}
 
                 <form onSubmit={handleTeacherSubmit} className="space-y-3">
+                  {staffMode === 'register' && (
+                    <div>
+                      <label
+                        htmlFor="staff-fullname"
+                        className="mb-1.5 block text-xs font-bold text-[#14305a]"
+                      >
+                        Full Name
+                      </label>
+                      <input
+                        id="staff-fullname"
+                        type="text"
+                        value={staffFullName}
+                        onChange={(e) => {
+                          setStaffFullName(e.target.value);
+                          setError('');
+                        }}
+                        placeholder="e.g., Deesa M. Torrecampo"
+                        autoComplete="name"
+                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <label
                       htmlFor="teacher-code"
                       className="mb-1.5 block text-xs font-bold text-[#14305a]"
                     >
-                      Teacher Access Code or School Email
+                      School Admin / Faculty Email
                     </label>
                     <div className="relative">
                       <UserCheck className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#73849f]" />
                       <input
                         id="teacher-code"
-                        type="text"
+                        type="email"
                         value={teacherCode}
                         onChange={(e) => {
                           setTeacherCode(e.target.value);
                           setError('');
                         }}
-                        placeholder="Enter registered email or code"
-                        autoComplete="username"
-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 font-mono text-sm font-semibold text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                        placeholder="Enter your registered email"
+                        autoComplete="email"
+                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
                     </div>
                   </div>
@@ -492,8 +500,8 @@ export const LoginView: React.FC = () => {
                           setPassword(e.target.value);
                           setError('');
                         }}
-                        placeholder="Enter your password"
-                        autoComplete="current-password"
+                        placeholder={staffMode === 'register' ? 'Minimum 6 characters' : 'Enter your password'}
+                        autoComplete={staffMode === 'register' ? 'new-password' : 'current-password'}
                         className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
                       <button
@@ -507,24 +515,47 @@ export const LoginView: React.FC = () => {
                     </div>
                   </div>
 
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4d6282] select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberTeacher}
-                      onChange={(e) => setRememberTeacher(e.target.checked)}
-                      className="h-4 w-4 rounded border-[#cfdceb] text-[#14308f] focus:ring-[#14308f]/30"
-                    />
-                    Remember my code on this device
-                  </label>
+                  {staffMode === 'signin' && (
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4d6282] select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberTeacher}
+                        onChange={(e) => setRememberTeacher(e.target.checked)}
+                        className="h-4 w-4 rounded border-[#cfdceb] text-[#14308f] focus:ring-[#14308f]/30"
+                      />
+                      Remember my email on this device
+                    </label>
+                  )}
 
                   <button
                     type="submit"
-                    className="gp-btn-line flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-extrabold"
+                    disabled={staffBusy}
+                    className="gp-btn-navy flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold disabled:opacity-60"
                   >
-                    Continue with code
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    {staffBusy
+                      ? 'Please wait...'
+                      : staffMode === 'register'
+                      ? 'Create Admin / Faculty Account'
+                      : 'Sign in'}
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 </form>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStaffMode((m) => (m === 'signin' ? 'register' : 'signin'));
+                      setError('');
+                      setInfoMsg('');
+                    }}
+                    className="text-xs font-bold text-[#14308f] hover:underline"
+                  >
+                    {staffMode === 'signin'
+                      ? 'First time here? Register your Admin / Faculty email'
+                      : 'Already registered? Back to Sign in'}
+                  </button>
+                </div>
 
                 {/* Collapsible Help (zero demo credentials) */}
                 <div className="rounded-2xl border border-[#e3eaf4] bg-[#f7f9fd]">
@@ -545,9 +576,9 @@ export const LoginView: React.FC = () => {
                   </button>
                   {teacherHelpOpen && (
                     <div className="border-t border-[#e3eaf4] px-4 py-3 text-xs leading-relaxed text-[#4d6282]">
-                      Use <strong>Sign in with Google</strong> with your registered school account.
-                      If you are a new teacher or adviser, ask the School Administrator to add your
-                      Google email address inside the Faculty Directory.
+                      Sign in with your registered email and password. The configured School Admin
+                      email is automatically granted Administrator access. Faculty members must have
+                      their email added by the School Admin in the Faculty Directory.
                     </div>
                   )}
                 </div>

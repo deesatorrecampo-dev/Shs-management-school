@@ -59,8 +59,10 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   isSupabaseConfigured,
   resolveStaffAccess,
+  signInWithEmailPasswordSupabase,
   signInWithGoogleSupabase,
   signOutSupabase,
+  signUpWithEmailPasswordSupabase,
   supabase,
 } from '../supabase';
 
@@ -82,6 +84,12 @@ interface SchoolContextValue {
   // Auth / Session
   signInAsRole: (role: Role, userId: string, portalAudience?: 'student' | 'parent') => void;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  signInStaffWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  registerStaffWithEmail: (
+    email: string,
+    password: string,
+    fullName?: string
+  ) => Promise<{ ok: boolean; needsConfirmation?: boolean; error?: string }>;
   signInTeacherWithCode: (code: string, password: string) => { ok: boolean; error?: string };
   signInLearnerWithPin: (
     usernameOrLrn: string,
@@ -745,6 +753,112 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     return { ok: true };
   }, [notify]);
+
+  const signInStaffWithEmail = useCallback(
+    async (emailInput: string, passwordInput: string) => {
+      const cleanedEmail = emailInput.trim().toLowerCase();
+      if (!cleanedEmail || !passwordInput) {
+        return { ok: false, error: 'Enter both your email address and password.' };
+      }
+      if (!isSupabaseConfigured || !supabase) {
+        return {
+          ok: false,
+          error:
+            'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment variables.',
+        };
+      }
+
+      const { data, error } = await signInWithEmailPasswordSupabase(cleanedEmail, passwordInput);
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      const user = data?.user;
+      if (!user) {
+        return { ok: false, error: 'Unable to sign in. Please check your credentials.' };
+      }
+
+      const staff = await resolveStaffAccess(user);
+      if (!staff) {
+        await signOutSupabase();
+        return {
+          ok: false,
+          error:
+            'This email is not yet authorized as School Admin or Faculty. Ask the School Administrator to add your email under Faculty Directory.',
+        };
+      }
+
+      setSession({
+        role: staff.role,
+        userId: staff.role === 'admin' ? 'admin' : (staff.teacherId ?? 'admin'),
+      });
+      setActiveTerm('T2');
+      notify(
+        staff.role === 'admin'
+          ? 'Signed in as School Administrator.'
+          : `Welcome back, ${user.email || 'Teacher'}.`
+      );
+      return { ok: true };
+    },
+    [notify]
+  );
+
+  const registerStaffWithEmail = useCallback(
+    async (emailInput: string, passwordInput: string, fullName?: string) => {
+      const cleanedEmail = emailInput.trim().toLowerCase();
+      if (!cleanedEmail || !cleanedEmail.includes('@')) {
+        return { ok: false, error: 'Enter a valid email address.' };
+      }
+      if (!passwordInput || passwordInput.length < 6) {
+        return { ok: false, error: 'Password must be at least 6 characters.' };
+      }
+      if (!isSupabaseConfigured || !supabase) {
+        return {
+          ok: false,
+          error:
+            'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment variables.',
+        };
+      }
+
+      const { data, error } = await signUpWithEmailPasswordSupabase(
+        cleanedEmail,
+        passwordInput,
+        fullName
+      );
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+
+      const user = data?.user;
+      const hasSession = Boolean(data?.session && user);
+      if (!hasSession) {
+        notify('Account created! Check your email to confirm, then sign in.', 'info');
+        return { ok: true, needsConfirmation: true };
+      }
+
+      const staff = user ? await resolveStaffAccess(user) : null;
+      if (!staff) {
+        await signOutSupabase();
+        return {
+          ok: false,
+          error:
+            'Account registered, but this email is not yet authorized in Faculty Directory. Ask the School Administrator to add it.',
+        };
+      }
+
+      setSession({
+        role: staff.role,
+        userId: staff.role === 'admin' ? 'admin' : (staff.teacherId ?? 'admin'),
+      });
+      setActiveTerm('T2');
+      notify(
+        staff.role === 'admin'
+          ? 'Admin account registered and signed in!'
+          : 'Faculty account registered and signed in!'
+      );
+      return { ok: true };
+    },
+    [notify]
+  );
 
   const signInTeacherWithCode = useCallback(
     (code: string, password: string) => {
@@ -4145,6 +4259,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         notify,
         signInAsRole,
         signInWithGoogle,
+        signInStaffWithEmail,
+        registerStaffWithEmail,
         signInTeacherWithCode,
         signInLearnerWithPin,
         setPortalAudience,

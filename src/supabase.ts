@@ -40,6 +40,46 @@ export async function signOutSupabase() {
   await supabase.auth.signOut();
 }
 
+export async function signInWithEmailPasswordSupabase(email: string, password: string) {
+  if (!supabase) {
+    return {
+      data: null,
+      error: new Error(
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment variables.'
+      ),
+    };
+  }
+  return supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+}
+
+export async function signUpWithEmailPasswordSupabase(
+  email: string,
+  password: string,
+  fullName?: string
+) {
+  if (!supabase) {
+    return {
+      data: null,
+      error: new Error(
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment variables.'
+      ),
+    };
+  }
+  return supabase.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: {
+      emailRedirectTo: window.location.origin,
+      data: {
+        full_name: fullName?.trim() || '',
+      },
+    },
+  });
+}
+
 export interface StaffResolution {
   role: 'admin' | 'teacher' | 'adviser';
   teacherId: string | null;
