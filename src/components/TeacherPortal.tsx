@@ -1,3 +1,4 @@
+import { BirthdayBanner } from './BirthdayBanner';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -1067,7 +1068,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             )}
           </section>
 
+          <>
+          <BirthdayBanner />
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
+          </>
 
           <div className="gp-card grid grid-cols-2 divide-y divide-[#e9eef6] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             <div className="px-5 py-4">

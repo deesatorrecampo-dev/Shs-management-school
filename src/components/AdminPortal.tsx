@@ -1,3 +1,4 @@
+import { BirthdayBanner } from './BirthdayBanner';
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
@@ -356,7 +357,10 @@ export const AdminPortal: React.FC = () => {
     >
       {tab === 'overview' && (
         <div className="space-y-6">
+          <>
+          <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
+          </>
 
           <WelcomeBanner
             name="Deesa M. Torrecampo"

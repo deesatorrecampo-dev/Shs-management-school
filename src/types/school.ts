@@ -58,6 +58,7 @@ export interface Teacher {
   id: string;
   name: string;
   employeeId: string;
+  birthDate?: string; // YYYY-MM-DD
   department: string;
   email: string;
   gradeLeaderLevel?: string; // e.g. 'Grade 11' | 'Grade 12'

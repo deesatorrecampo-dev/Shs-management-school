@@ -7,9 +7,16 @@ const cors = {
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const newPassword = () => {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  return Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => chars[n % chars.length]).join('');
+const newPassword = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+
+// Username is the surname, e.g. "Torrecampo" or "delacruz"
+const surname = (name: string) => {
+  const comma = name.includes(',');
+  const words = name.split(',')[0].trim().split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
+  if (comma) return words.join('');
+  let i = words.length - 1;
+  while (i > 1 && /^(de|del|dela|la|san|sta|santa|delos)$/i.test(words[i - 1])) i--;
+  return words.slice(i).join('');
 };
 
 // Passwords are stored encrypted (AES-GCM) with a server-only key (CRED_KEY if set)
@@ -39,7 +46,7 @@ Deno.serve(async (req) => {
 
   if (body.action === 'change') {
     const password = String(body.password ?? '');
-    if (password.length < 8 || !caller.user.email?.endsWith('@faculty.lnhs.local')) return reply({ error: 'Not allowed.' }, 400);
+    if (password.length < 6 || !caller.user.email?.endsWith('@faculty.lnhs.local')) return reply({ error: 'Not allowed.' }, 400);
     const { error } = await db.auth.admin.updateUserById(caller.user.id, { password });
     if (error) return reply({ error: error.message }, 500);
     const { error: saveError } = await save(caller.user.id, password);
@@ -51,7 +58,7 @@ Deno.serve(async (req) => {
 
   const { action, teacher } = body;
   if (!teacher?.id || !teacher?.employeeId) return reply({ error: 'Missing faculty details.' }, 400);
-  const code = String(teacher.name ?? '').normalize('NFD').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  const code = surname(String(teacher.name ?? '')).normalize('NFD').toLowerCase().replace(/[^a-z0-9._-]/g, '');
   if (!code) return reply({ error: 'Name cannot be used as a username.' }, 400);
   let email = `${code}@faculty.lnhs.local`;
 

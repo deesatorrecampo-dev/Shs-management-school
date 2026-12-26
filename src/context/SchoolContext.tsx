@@ -133,6 +133,7 @@ interface SchoolContextValue {
   addTeacher: (payload: {
     name: string;
     employeeId: string;
+    birthDate?: string;
     department: string;
     email: string;
     gradeLeaderLevel?: string;
@@ -1301,13 +1302,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (payload: {
       name: string;
       employeeId: string;
+      birthDate?: string;
       department: string;
       email: string;
       gradeLeaderLevel?: string;
       isShsCoordinator?: boolean;
     }) => {
-      if (!payload.name.trim() || !payload.employeeId.trim()) {
-        return { ok: false, error: 'Teacher name and employee ID are required.' };
+      if (!payload.name.trim()) {
+        return { ok: false, error: 'Teacher name is required.' };
       }
       if (
         state.teachers.some(
@@ -1316,12 +1318,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ) {
         return { ok: false, error: 'An employee with this ID already exists.' };
       }
+      const employeeId = payload.employeeId.trim().toUpperCase() || `LNHS-${Date.now()}`;
       const newTeacher = {
+        birthDate: payload.birthDate || undefined,
         id: `t-${Date.now()}`,
         name: payload.name.trim(),
-        employeeId: payload.employeeId.trim().toUpperCase(),
+        employeeId,
         department: payload.department.trim() || 'Senior High School',
-        email: payload.email.trim() || `${payload.employeeId.trim().toLowerCase()}@lnhs.edu.ph`,
+        email: payload.email.trim() || `${employeeId.toLowerCase()}@lnhs.edu.ph`,
         gradeLeaderLevel: payload.gradeLeaderLevel?.trim() || undefined,
         isShsCoordinator: payload.isShsCoordinator || undefined,
       };

@@ -4,6 +4,7 @@ import type { Teacher } from '../types/school';
 
 export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }) => {
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
   const [login, setLogin] = useState<{ code: string; password: string } | null>(null);
   const [message, setMessage] = useState('');
 
@@ -43,7 +44,9 @@ export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }
         <div className="font-mono text-xs text-[#0f2748]">
           Code: {login.code}
           <br />
-          Password: {login.password}
+          Password: {show ? login.password : '••••••'}{' '}
+          <button type="button" className="underline" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>{' '}
+          <button type="button" className="underline" onClick={() => void navigator.clipboard.writeText(`${login.code} / ${login.password}`)}>Copy</button>
           <br />
           <span className="font-sans text-[#5a6a86]">You can view this again anytime.</span>
         </div>
@@ -93,10 +96,10 @@ export const ChangePasswordButton: React.FC = () => {
   }, []);
   const run = async () => {
     if (!supabase) return;
-    const password = window.prompt('New password (at least 8 characters)');
+    const password = window.prompt('New password (at least 6 characters)');
     if (!password) return;
     const { error } = await supabase.functions.invoke('faculty-accounts', { body: { action: 'change', password } });
-    window.alert(error ? 'Password was not changed. Use at least 8 characters and a username login.' : 'Password changed.');
+    window.alert(error ? 'Password was not changed. Use at least 6 characters and a username login.' : 'Password changed.');
   };
   if (!show) return null;
   return (

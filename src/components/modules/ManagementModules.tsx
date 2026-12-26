@@ -209,7 +209,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     e.preventDefault();
     const res = addTeacher({
       name: tName,
-      employeeId: tEmpId,
+      employeeId: '',
+              birthDate: tEmpId,
       department: tDept,
       email: tEmail,
       gradeLeaderLevel: tLeader || undefined,
@@ -953,15 +954,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#334b6b]">Employee ID</label>
-              <input
-                type="text"
-                required
-                value={tEmpId}
-                onChange={(e) => setTEmpId(e.target.value)}
-                placeholder="e.g. LNHS-1099"
-                className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm text-[#0f2748]"
-              />
+              <label className="mb-1 block text-xs font-bold text-[#334b6b]">Birthday</label>
+              <input type="date" required value={tEmpId} onChange={(e) => setTEmpId(e.target.value)} className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm" />
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -3477,7 +3471,8 @@ export const UserManagementModule: React.FC<{
             e.preventDefault();
             const res = addTeacher({
               name: tName,
-              employeeId: tEmpId,
+              employeeId: '',
+              birthDate: tEmpId,
               department: tDept,
               email: tEmail,
             });
@@ -3504,13 +3499,8 @@ export const UserManagementModule: React.FC<{
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#334b6b]">Employee ID</label>
-              <input
-                required
-                value={tEmpId}
-                onChange={(e) => setTEmpId(e.target.value)}
-                className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm"
-              />
+              <label className="mb-1 block text-xs font-bold text-[#334b6b]">Birthday</label>
+              <input type="date" required value={tEmpId} onChange={(e) => setTEmpId(e.target.value)} className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">Department</label>
@@ -3520,15 +3510,6 @@ export const UserManagementModule: React.FC<{
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
               />
             </div>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Email</label>
-            <input
-              type="email"
-              value={tEmail}
-              onChange={(e) => setTEmail(e.target.value)}
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
-            />
           </div>
           {tErr && <p className="text-xs font-bold text-rose-700">{tErr}</p>}
           <div className="flex justify-end gap-2">
