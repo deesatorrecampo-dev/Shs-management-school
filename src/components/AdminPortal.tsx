@@ -210,7 +210,6 @@ export const AdminPortal: React.FC = () => {
       children: [
         { id: 'users', label: 'Learner Accounts' },
         { id: 'faculty-accounts', label: 'Faculty Accounts' },
-        { id: 'learner-status', label: 'Learner Status' },
       ],
     },
     {
@@ -219,12 +218,13 @@ export const AdminPortal: React.FC = () => {
       icon: Layers,
       group: 'ADMIN SETTINGS',
       children: [
+        { id: 'learner-status', label: 'Learner Status' },
         { id: 'cs-tagging', label: 'Teacher Tagging' },
         { id: 'cs-subjects', label: 'Subjects' },
         { id: 'cs-sections', label: 'Sections' },
         { id: 'cs-advisers', label: 'Section Advisers' },
         { id: 'cs-leaders', label: 'Grade Leaders' },
-        { id: 'cs-schedule', label: 'Class Schedule & ITL' },
+        { id: 'cs-schedule', label: 'Scheduler & ITL' },
       ],
     },
     {
@@ -236,7 +236,7 @@ export const AdminPortal: React.FC = () => {
         { id: 'class-record', label: 'Class Record' },
         { id: 'assessment-record', label: 'Assessment Record' },
         { id: 'attendance', label: 'Attendance' },
-        { id: 'schedule', label: 'Class Schedule' },
+        { id: 'schedule', label: 'Scheduler' },
       ],
     },
     {

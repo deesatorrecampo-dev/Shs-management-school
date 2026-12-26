@@ -2008,7 +2008,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           details: `Added ${payload.day} ${payload.startTime}–${payload.endTime} (${payload.room}).`,
         }),
       }));
-      notify('Schedule slot added and synced to teacher account.');
+      notify('Plotting successful! Schedule saved and synced to the teacher account.');
     },
     [getActorInfo, notify]
   );

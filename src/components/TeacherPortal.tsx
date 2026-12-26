@@ -480,7 +480,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     },
     {
       id: 'schedule',
-      label: 'My Class Schedule',
+      label: 'My Scheduler',
       icon: CalendarDays,
       group: 'Teaching & Assessment',
     },

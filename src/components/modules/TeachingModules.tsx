@@ -520,7 +520,13 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       return;
     }
     if (detectedConflicts.length > 0 && !overrideConflict) {
-      notify('Schedule conflict detected across Grade 11/12. Tick Override to save anyway.', 'warning');
+      const lines = detectedConflicts.map(({ kind, entry, overlapDays }) => {
+        const who = state.teachers.find((x) => x.id === entry.teacherId)?.name ?? 'another teacher';
+        const where = state.sections.find((x) => x.id === entry.sectionId)?.name ?? 'a section';
+        return `• ${kind === 'teacher' ? 'Teacher already has a class' : 'Section is taken'}: ${who}, ${where}, ${overlapDays.join(', ')} ${entry.startTime}-${entry.endTime}`;
+      });
+      window.alert(`SCHEDULE CONFLICT\n\n${lines.join('\n')}\n\nTo resolve: change the time or day, or tick Override (leaders/admin only).`);
+      notify('Schedule not saved because of a conflict.', 'warning');
       return;
     }
     const sec = state.sections.find((s) => s.id === secId);
