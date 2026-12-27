@@ -22,23 +22,36 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
   const [text, setText] = useState('');
   const [pick, setPick] = useState('');
   const [result, setResult] = useState('');
+  const [sexDefault, setSexDefault] = useState<'Male' | 'Female'>('Male');
   const sectionId = pick || sectionIds[0] || '';
-  const rows = text.split('\n').filter((l) => l.trim()).map((l) => {
-    const [lrn = '', lastName = '', firstName = '', middleInitial = '', sex = ''] = l.split(l.includes('\t') ? '\t' : ',').map((x) => x.trim());
-    return { lrn: lrn.replace(/\s/g, ''), lastName, firstName, middleInitial, gender: (/^f/i.test(sex) ? 'Female' : 'Male') as 'Female' | 'Male' };
+  // A line reading MALE or FEMALE sets the sex for the lines under it.
+  let group: 'Male' | 'Female' | null = null;
+  const lineNo: number[] = [];
+  const rows = text.split('\n').filter((l) => l.trim()).flatMap((l, i) => {
+    const head = /^\s*(fe)?male\s*:?\s*$/i.exec(l);
+    if (head) { group = head[1] ? 'Female' : 'Male'; return []; }
+    const p = l.split(l.includes('\t') ? '\t' : ',').map((x) => x.trim());
+    const [lrn = '', lastName = '', firstName = '', middleInitial = ''] = p;
+    const sex = /^(m|f|male|female)$/i.test(p[p.length - 1]) && p.length > 3 ? p[p.length - 1] : '';
+    lineNo.push(i);
+    const gender: 'Male' | 'Female' = sex ? (/^f/i.test(sex) ? 'Female' : 'Male') : group ?? sexDefault;
+    return [{ lrn: lrn.replace(/\s/g, ''), lastName, firstName, middleInitial: middleInitial === sex ? '' : middleInitial, gender }];
   });
   return (
     <details className="gp-card p-4">
       <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add learners in bulk (copy and paste)</summary>
-      <p className="my-2 text-xs text-[#506581]">One learner per line, copied from Excel: LRN, Last name, First name, Middle initial, Sex (M/F).</p>
+      <p className="my-2 text-xs text-[#506581]">One learner per line, copied from Excel: LRN, Last name, First name, then optional Middle initial and Sex (M/F). For bulk sex, type MALE or FEMALE on its own line above each group.</p>
       <select aria-label="Section" value={sectionId} onChange={(e) => setPick(e.target.value)} className="mb-2 rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
         {state.sections.filter((s) => sectionIds.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
+      <label className="mb-2 ml-2 text-xs font-bold">If no sex is given:{' '}
+        <select value={sexDefault} onChange={(e) => setSexDefault(e.target.value as 'Male' | 'Female')} className="rounded-lg border border-[#a9b8cf] bg-white px-2 py-1.5"><option>Male</option><option>Female</option></select>
+      </label>
       <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="Learner list" className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs" />
       <button type="button" disabled={!rows.length || !sectionId} onClick={() => {
         const r = addLearnersBulk(rows, sectionId);
         setResult(`${r.added} account(s) created. ${r.skipped.length ? `Skipped lines: ${r.skipped.join(', ')}` : ''}`);
-        setText(text.split('\n').filter((l) => l.trim()).filter((_, i) => r.skipped.includes(i + 1)).join('\n'));
+        setText(text.split('\n').filter((l) => l.trim()).filter((_, i) => r.skipped.includes(lineNo.indexOf(i) + 1)).join('\n'));
       }} className="gp-btn-navy mt-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">Create {rows.length} account(s)</button>
       {result && <p role="status" className="mt-2 text-sm font-bold text-[#0f2748]">{result}</p>}
     </details>

@@ -14,3 +14,19 @@ drop policy if exists parent_confirmations_admin_read on public.parent_confirmat
 create policy parent_confirmations_admin_read on public.parent_confirmations for select to authenticated using (public.is_admin());
 drop policy if exists parent_confirmations_admin_delete on public.parent_confirmations;
 create policy parent_confirmations_admin_delete on public.parent_confirmations for delete to authenticated using (public.is_admin());
+
+-- Advisers can read confirmations of learners in their own advisory section only.
+drop policy if exists parent_confirmations_adviser_read on public.parent_confirmations;
+create policy parent_confirmations_adviser_read on public.parent_confirmations for select to authenticated using (
+  public.is_faculty() and exists (
+    select 1 from public.school_data_slices s,
+      jsonb_array_elements(s.payload->'teachers') t,
+      jsonb_array_elements(s.payload->'advisers') a,
+      jsonb_array_elements(s.payload->'learners') l
+    where s.slice_key = 'workspace'
+      and lower(t->>'email') = lower(auth.jwt()->>'email')
+      and a->>'teacherId' = t->>'id'
+      and l->>'sectionId' = a->>'sectionId'
+      and l->>'id' = parent_confirmations.learner_id::text
+  )
+);

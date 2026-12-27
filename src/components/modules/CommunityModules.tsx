@@ -1050,6 +1050,7 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
   const startMonth = (r: { effectiveMonth?: string; updatedAt: string }) => r.effectiveMonth ?? r.updatedAt.slice(0, 7);
   const [customReasonDrafts, setCustomReasonDrafts] = useState<Record<string, string>>({});
 
+  const [query, setQuery] = useState('');
   const effectiveSectionId = sections.some((s) => s.id === selectedSectionId)
     ? selectedSectionId
     : sections[0]?.id ?? '';
@@ -1095,8 +1096,10 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
         </span>
       </div>
 
+      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search learner by name" aria-label="Search learner by name" className="w-full rounded-xl border border-[#a9b8cf] bg-white px-4 py-3 text-base text-[#0f2748]" />
+
       <div className="divide-y divide-[#e9eef6]">
-        {learners.map((learner) => {
+        {learners.filter((l) => query.toLowerCase().split(/[\s,]+/).every((w) => `${l.firstName} ${l.lastName}`.toLowerCase().includes(w))).map((learner) => {
           const rec = state.learnerStatuses?.[learner.id];
           const val = getStatusForControl(learner);
           const reasonsList = val === 'dropped' ? DROP_REASONS : TRANSFER_REASONS;

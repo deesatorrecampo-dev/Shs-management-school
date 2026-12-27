@@ -307,6 +307,13 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
         </button>
       </div>
       {tab === 'report-card' && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center overflow-hidden print:z-[9999]">
+          <div className="-rotate-[30deg] text-center text-2xl font-extrabold uppercase text-rose-700/20 sm:text-4xl" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
+            Not a certified true copy<br />Not valid for official use<br />Do not reproduce
+          </div>
+        </div>
+      )}
+      {tab === 'report-card' && (
         <button
           type="button"
           onClick={() => {
