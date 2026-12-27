@@ -1,3 +1,4 @@
+import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
 import { ParentProofs } from './ParentConfirmations';
 import { ChatBubble } from './ChatBubble';
@@ -165,7 +166,7 @@ export const AdminPortal: React.FC = () => {
 
   const pendingMedicalCount = (state.medicalRequests ?? []).filter((r) => r.status === 'pending').length;
   const pendingAttendanceCount = (state.attendanceSubmissions ?? []).filter((s) => s.status === 'submitted').length;
-  const activeWeek = state.meta.currentWeekNumber ?? 6;
+  const activeWeek = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd).week;
   const missingDllCount = state.teachers.filter(
     (t) =>
       !(state.dllSubmissions ?? []).some(
@@ -208,7 +209,7 @@ export const AdminPortal: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },
-    { id: 'top', label: 'Top Performers', icon: Home, group: 'Home' },
+    { id: 'top', label: 'Top Performing Students', icon: Home, group: 'Home' },
     { id: 'proofs', label: 'Parent Confirmations', icon: Home, group: 'Home' },
     {
       id: 'accounts',
@@ -342,7 +343,7 @@ export const AdminPortal: React.FC = () => {
     communication: { section: 'ADMIN SETTINGS', page: 'Messages & Calendar' },
     system: { section: 'ADMIN SETTINGS', page: 'System & Reports' },
     'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty Accounts' },
-    top: { section: 'HOME', page: 'Top Performers' },
+    top: { section: 'HOME', page: 'Top Performing Students' },
     proofs: { section: 'HOME', page: 'Parent Confirmations' },
     'learner-status': { section: 'CLASS MANAGEMENT', page: 'Learner Status' },
     archives: { section: 'MANAGEMENT', page: 'School Archives' },

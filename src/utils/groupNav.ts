@@ -12,11 +12,11 @@ const FOLDERS = [
 export function groupNav(items: NavItem[]): NavItem[] {
   const out = [...items];
   for (const f of FOLDERS) {
-    const found = out.filter((i) => f.ids.includes(i.id));
+    const found = out.filter((i) => f.ids.includes(i.id)).sort((a, b) => f.ids.indexOf(a.id) - f.ids.indexOf(b.id));
     if (found.length < 2) continue;
     const alerts = found.reduce((n, i) => n + (i.badgeTone === 'alert' ? Number(i.badge) || 0 : 0), 0);
     const host = found.find((i) => i.group?.startsWith('My advisory')) ?? found[0];
-    out.splice(out.indexOf(found[0]), 0, {
+    out.splice(Math.min(...found.map((i) => out.indexOf(i))), 0, {
       id: f.id, label: f.label, icon: f.icon, group: host.group,
       badge: alerts || undefined, badgeTone: alerts ? 'alert' : 'default',
       children: found.map((i) => ({ id: i.id, label: i.label, badge: i.badge, badgeTone: i.badgeTone })),

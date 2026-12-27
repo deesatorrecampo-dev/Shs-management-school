@@ -72,6 +72,19 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
     if (!sections.some((s) => s.id === l.sectionId) || (term && g.termId !== term) || (sec && l.sectionId !== sec) || (sub && a.subjectId !== sub)) return [];
     return [{ key: `${g.assignmentId}${g.termId}${l.id}`, last: l.lastName, name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), subject: getSubjectById(a.subjectId)?.title ?? '', term: g.termId, grade }];
   }).sort((a, b) => b.grade - a.grade || a.name.localeCompare(b.name));
+  const [view, setView] = useState<'subject' | 'overall'>('subject');
+  // Overall: general average of each learner's posted grades (all subjects) for the chosen term.
+  const sums = new Map<string, number[]>();
+  state.postedGrades.forEach((g) => {
+    if (g.finalGrade == null || (term && g.termId !== term)) return;
+    sums.set(g.learnerId, [...(sums.get(g.learnerId) ?? []), g.finalGrade]);
+  });
+  const overall = state.learners
+    .filter((l) => sums.has(l.id) && sections.some((s) => s.id === l.sectionId) && (!sec || l.sectionId === sec))
+    .map((l) => ({ id: l.id, name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), count: sums.get(l.id)!.length, avg: sums.get(l.id)!.reduce((a, b) => a + b, 0) / sums.get(l.id)!.length }))
+    .filter((x) => x.avg >= 89)
+    .sort((a, b) => b.avg - a.avg || a.name.localeCompare(b.name));
+  const subjects = [...new Set(rows.map((r) => r.subject))].sort();
   const copy = async (v: string[]) => {
     try { await navigator.clipboard.writeText([...new Set(v)].join('\n')); notify('Copied.'); } catch { notify('Could not copy.', 'warning'); }
   };
@@ -85,7 +98,7 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
   const sel = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
   return (
     <section className="gp-card p-5">
-      <h2 className="text-lg font-extrabold text-[#0f2748]">Top Performers</h2>
+      <h2 className="text-lg font-extrabold text-[#0f2748]">Top Performing Students</h2>
       <p className="text-sm text-[#506581]">Posted term grades of 89 to 100.</p>
       <div className="my-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => void copy(rows.map((r) => r.name))} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-bold">Copy names</button>
@@ -95,15 +108,31 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
         <select aria-label="Section" className={sel} value={sec} onChange={(e) => setSec(e.target.value)}><option value="">All sections</option>{sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <select aria-label="Subject" className={sel} value={sub} onChange={(e) => setSub(e.target.value)}><option value="">All subjects</option><SubjectOptions subjects={state.subjects} /></select>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead><tr className="bg-[#f1f5fb]">{['Learner', 'Section', 'Subject', 'Term', 'Grade'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((r) => <tr key={r.key} className="border-t border-[#eef2f8]"><td className="px-3 py-2 font-bold">{r.name}</td><td className="px-3">{r.section}</td><td className="px-3">{r.subject}</td><td className="px-3">{r.term}</td><td className="px-3 font-extrabold">{r.grade}<Desc grade={r.grade} /></td></tr>)}
-          </tbody>
-        </table>
-        {!rows.length && <p className="p-4 text-center text-sm text-[#506581]">No posted grades of 89 or higher for this filter.</p>}
+      <div className="mb-3 flex gap-2">
+        {(['subject', 'overall'] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`rounded-full px-4 py-2 text-sm font-bold ${view === v ? 'bg-[#0f2748] text-white' : 'bg-[#eef3fa] text-[#0f2748]'}`}>{v === 'subject' ? 'By subject' : 'Overall ranking'}</button>
+        ))}
       </div>
+      {view === 'subject' ? subjects.map((name) => (
+        <div key={name} className="mb-4">
+          <h3 className="rounded-lg bg-[#f1f5fb] px-3 py-2 text-sm font-extrabold text-[#0f2748]">{name}</h3>
+          <ol>
+            {rows.filter((r) => r.subject === name).map((r, i) => (
+              <li key={r.key} className="flex gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm"><span className="w-6 font-bold">{i + 1}</span><span className="flex-1 font-bold">{r.name}<span className="font-normal text-[#506581]"> ({r.section}, {r.term})</span></span><strong>{r.grade}</strong></li>
+            ))}
+          </ol>
+        </div>
+      )) : (
+        <>
+          <p className="mb-2 text-xs text-[#506581]">General average of posted grades. The subject filter does not apply here.</p>
+          <ol>
+            {overall.map((x, i) => (
+              <li key={x.id} className="flex gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm"><span className="w-6 font-bold">{i + 1}</span><span className="flex-1 font-bold">{x.name}<span className="font-normal text-[#506581]"> ({x.section}, {x.count} posted)</span></span><strong>{x.avg.toFixed(2)}</strong></li>
+            ))}
+          </ol>
+        </>
+      )}
+      {(view === 'subject' ? !rows.length : !overall.length) && <p className="p-4 text-center text-sm text-[#506581]">No learner with 89 or higher for this filter.</p>}
     </section>
   );
 };

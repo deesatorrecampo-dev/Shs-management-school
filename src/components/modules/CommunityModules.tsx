@@ -1721,7 +1721,7 @@ export const AdviserClassProgramModule: React.FC<{ teacherId: string }> = ({ tea
         </button>
       </div>
 
-      <section className="print-surface gp-card overflow-hidden">
+      <section className="gp-clean print-surface gp-card overflow-hidden">
         <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#0f2748] to-[#1a3f75] px-6 py-4 text-white">
           <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#fae28c]">
             {state.meta.name} · Official Section Schedule

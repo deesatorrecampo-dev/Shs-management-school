@@ -1,3 +1,4 @@
+import { schoolWeek } from '../../utils/schoolWeek';
 import { DLL_LABEL } from '../DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -37,7 +38,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
     notify,
   } = useSchool();
 
-  const defaultWeek = state.meta.currentWeekNumber ?? 6;
+  const { week: defaultWeek, total: totalWeeks } = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd);
   const [term, setTerm] = useState<TermId>(activeTerm);
   const [weekNumber, setWeekNumber] = useState<number>(defaultWeek);
   const [copied, setCopied] = useState(false);
@@ -145,7 +146,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
             aria-label="Select Week Number"
             className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-extrabold text-[#0f2748]"
           >
-            {Array.from({ length: 12 }, (_, idx) => idx + 1).map((w) => (
+            {Array.from({ length: totalWeeks }, (_, idx) => idx + 1).map((w) => (
               <option key={w} value={w}>
                 Week #{w}
               </option>
@@ -153,6 +154,10 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
           </select>
         </div>
       </div>
+
+      <p className="text-sm font-bold text-[#0f2748]">
+        Today: {new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · School week {defaultWeek} of {totalWeeks}
+      </p>
 
       {/* Lacking DLL Reminders Alert for Teachers */}
       {!isMonitorView && myReminders.length > 0 && (
@@ -354,6 +359,11 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
           </section>
         </>
       )}
+      <div className="pt-6 text-sm text-[#0f2748]">
+        Checked by:
+        <div className="mt-6 font-extrabold uppercase">Maryknoll C. Gaylawan</div>
+        <div>SHS Coordinator</div>
+      </div>
     </div>
   );
 };

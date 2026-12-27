@@ -1,3 +1,4 @@
+import { schoolWeek } from '../utils/schoolWeek';
 import React from 'react';
 import { Megaphone } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -39,7 +40,7 @@ export const AnnouncementSpotlight: React.FC<{ audience: 'faculty' | 'learner'; 
 
 export const DllStatusCard: React.FC<{ teacherId: string; onOpen: () => void }> = ({ teacherId, onOpen }) => {
   const { state, activeTerm } = useSchool();
-  const week = state.meta.currentWeekNumber ?? 6;
+  const week = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd).week;
   const sub = state.dllSubmissions?.find((d) => d.teacherId === teacherId && d.termId === activeTerm && d.weekNumber === week);
   const tone = !sub || sub.status === 'returned' ? 'border-l-rose-600' : sub.status === 'reviewed' ? 'border-l-emerald-600' : 'border-l-blue-600';
   return (
