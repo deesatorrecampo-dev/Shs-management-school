@@ -19,7 +19,7 @@ export const loadFaceApi = () =>
 
 type L = { id: string; lastName: string; firstName: string };
 
-export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; date: string; onPresent: (id: string, status: 'P' | 'L') => void }> = ({ learners, present, date, onPresent }) => {
+export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; date: string; onPresent: (id: string, status: 'P' | 'L', photo?: string) => void }> = ({ learners, present, date, onPresent }) => {
   const [mode, setMode] = useState<'' | 'register' | 'scan'>('');
   const [faces, setFaces] = useState<Record<string, number[][]>>({});
   const [pick, setPick] = useState('');
@@ -43,8 +43,17 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     o.start();
     o.stop(a.currentTime + 0.18);
   };
-  const mark = useRef((id: string) => onPresent(id, markAs));
-  mark.current = (id: string) => onPresent(id, markAs);
+  const snap = () => {
+    const v = video.current;
+    if (!v?.videoWidth) return undefined;
+    const c = document.createElement('canvas');
+    c.width = 240;
+    c.height = Math.round((240 * v.videoHeight) / v.videoWidth);
+    c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.65);
+  };
+  const mark = useRef((id: string, photo?: string) => onPresent(id, markAs, photo));
+  mark.current = (id: string, photo?: string) => onPresent(id, markAs, photo);
   const name = (l: L) => `${l.lastName}, ${l.firstName}`;
   const current = pick || learners.find((l) => !faces[l.id])?.id || '';
 
@@ -97,8 +106,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
           const [best, next] = ranked;
           if (best && best.d < 0.5 && (!next || next.d - best.d > 0.05)) {
             if (last === best.l.id) {
-              if (!announced.current.has(best.l.id)) { announced.current.add(best.l.id); announce(name(best.l)); }
-              mark.current(best.l.id);
+              if (!announced.current.has(best.l.id)) { announced.current.add(best.l.id); announce(name(best.l)); mark.current(best.l.id, snap()); }
               setScanned((x) => (x.includes(best.l.id) ? x : [...x, best.l.id]));
               setMsg(`✓ ${name(best.l)} marked present`);
             }
@@ -184,6 +192,15 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       <button type="button" onClick={() => setMode('register')} className="gp-btn-line rounded-xl px-4 py-2 text-xs font-bold">Register face</button>
       {mode && (
         <div ref={box} className="fixed inset-0 z-50 overflow-auto bg-white">
+          {flash && (
+            <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-6">
+              <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl">
+                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-5xl text-white">✓</div>
+                <div className="mt-3 text-xl font-extrabold text-[#0f2748]">{flash}</div>
+                <div className="text-base font-bold text-emerald-700">{markAs === 'L' ? 'Late' : 'Present'}</div>
+              </div>
+            </div>
+          )}
           <h2 className="bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-6 py-5 text-2xl font-extrabold text-white">{scan ? 'Face scan attendance' : 'Register face'}</h2>
           <div className="p-5">
             <p className="mb-3 text-sm text-[#5a6a86]">{scan ? `${date} · ` : ''}{count} of {learners.length} registered{scan ? '' : '. Written consent from learner and parent/guardian is required.'}</p>
@@ -192,13 +209,13 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 <div className="relative">
                   <video ref={video} autoPlay muted playsInline className="aspect-video w-full rounded-2xl bg-black object-contain" />
                   {['left-[32%] top-[12%] border-l-4 border-t-4', 'right-[32%] top-[12%] border-r-4 border-t-4', 'bottom-[12%] left-[32%] border-b-4 border-l-4', 'bottom-[12%] right-[32%] border-b-4 border-r-4'].map((c) => <span key={c} className={`pointer-events-none absolute h-10 w-10 ${flash ? 'border-emerald-400' : 'border-white'} ${c}`} />)}
-                  {flash && <div role="status" className="absolute inset-x-4 bottom-4 rounded-xl bg-emerald-600 p-3 text-center text-lg font-extrabold text-white">✓ {flash}</div>}
+                  
                 </div>
                 <p className="my-2 text-sm font-bold">{msg}</p>
                 {!scan && (
                   <>
                     <button type="button" onClick={() => void capture()} className="mb-2 w-full rounded-xl bg-gradient-to-r from-[#1f4da8] to-[#2b66c9] px-4 py-4 text-sm font-extrabold text-white">Consent on file: capture &amp; next · Space bar</button>
-                    <p className="mb-2 text-xs text-[#5a6a86]">Data privacy (RA 10173): only a numeric face template is stored, for attendance. It is voluntary and can be deleted anytime.</p>
+                    <p className="mb-2 text-xs text-[#5a6a86]">Data privacy (RA 10173): a numeric face template is stored, plus a photo of each attendance scan. It is voluntary and can be deleted anytime.</p>
                   </>
                 )}
                 <div className="flex flex-wrap gap-2">

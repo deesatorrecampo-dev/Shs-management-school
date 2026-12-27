@@ -107,7 +107,7 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
   );
 };
 
-export const ParentProofs: React.FC = () => {
+export const ParentProofs: React.FC<{ sectionId?: string }> = ({ sectionId }) => {
   const { state } = useSchool();
   const learnerName = (id: string) => {
     const l = state.learners.find((x) => x.id === id);
@@ -116,9 +116,11 @@ export const ParentProofs: React.FC = () => {
   const [rows, setRows] = useState<any[]>([]);
   const [msg, setMsg] = useState('Loading…');
   useEffect(() => {
-    void supabase?.from('parent_confirmations').select('*').order('confirmed_at', { ascending: false }).limit(100)
+    let q = supabase?.from('parent_confirmations').select('*');
+    if (sectionId) q = q?.in('learner_id', state.learners.filter((l) => l.sectionId === sectionId).map((l) => l.id));
+    void q?.order('confirmed_at', { ascending: false }).limit(100)
       .then(({ data, error }) => { setRows(data ?? []); setMsg(error ? 'Could not load the confirmations.' : data?.length ? '' : 'No confirmations yet.'); });
-  }, []);
+  }, [sectionId]);
   return (
     <section className="gp-card p-5">
       <h2 className="text-lg font-extrabold text-[#0f2748]">Parent Confirmations</h2>

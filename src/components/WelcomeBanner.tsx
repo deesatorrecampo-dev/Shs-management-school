@@ -30,6 +30,11 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
 
   return (
     <section className="gp-banner no-print relative overflow-hidden px-6 py-6 text-white sm:px-8 sm:py-7">
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-4 hidden w-64 sm:block">
+        {['📓', '✏️', '🎓'].map((e, n) => (
+          <span key={e} className="gp-float absolute text-5xl" style={{ right: n * 80, top: `${18 + (n % 2) * 36}%`, animationDelay: `${n * -1.6}s` }}>{e}</span>
+        ))}
+      </div>
       <div className="relative">
         <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-[32px] sm:leading-tight">
           {ph.greeting}, {name}!

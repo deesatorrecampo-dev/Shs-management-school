@@ -169,7 +169,7 @@ export const LoginView: React.FC = () => {
         <div className="relative z-10 flex w-full max-w-4xl flex-col items-center">
           <SchoolSeals order="welcome" size="lg" onDark className="mb-6 scale-90 sm:scale-100" />
 
-          <div className="text-[11px] font-extrabold tracking-[0.22em] uppercase text-[#e6c45c] drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-xs">
+          <div className="text-xs font-extrabold tracking-[0.22em] uppercase text-[#e6c45c] drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-xs">
             Assessment &amp; Student Record System
           </div>
 
@@ -189,14 +189,14 @@ export const LoginView: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep('login')}
-              className="inline-flex items-center gap-2.5 rounded-[16px] bg-gradient-to-b from-[#f3d46d] to-[#e4b946] px-8 py-3 text-sm font-extrabold tracking-tight text-[#101c2d] shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-all hover:brightness-105 active:translate-y-0.5 sm:text-base"
+              className="inline-flex items-center gap-2.5 gp-depth rounded-full bg-gradient-to-b from-[#f3d46d] to-[#e4b946] px-8 py-3.5 text-sm font-extrabold tracking-tight text-[#101c2d] hover:brightness-105 sm:text-base"
             >
               Enter the system
               <ArrowRight className="h-5 w-5" />
             </button>
           </div>
 
-          <footer className="mt-7 text-[11px] font-medium text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] sm:text-xs">
+          <footer className="mt-7 text-xs font-medium text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] sm:text-xs">
             Department of Education · {state.meta.region} · Division of {state.meta.division}
           </footer>
         </div>
@@ -232,14 +232,14 @@ export const LoginView: React.FC = () => {
             <div className="mt-2 font-display text-lg font-extrabold tracking-tight text-[#14308f]">
               GRADE POINT
             </div>
-            <div className="text-[10.5px] font-semibold italic text-[#5a6a86]">
+            <div className="text-xs font-semibold italic text-[#5a6a86]">
               By Deesa M. Torrecampo
             </div>
-            <div className="mt-0.5 text-[11px] font-bold text-[#0f2748]">
+            <div className="mt-0.5 text-xs font-bold text-[#0f2748]">
               {state.meta.name} · S.Y. {state.meta.schoolYear}
             </div>
-            <div className="mt-1.5 text-[11.5px] font-medium text-[#5a6a86]">
-              {ph.greeting}! Sign in with your <strong className="text-[#0f2748]">Learner</strong> or{' '}
+            <div className="mt-1.5 text-[13px] font-medium text-[#5a6a86]">
+              {ph.greeting}. Sign in with your <strong className="text-[#0f2748]">Learner</strong> or{' '}
               <strong className="text-[#0f2748]">Teacher</strong> account.
             </div>
           </div>
@@ -300,7 +300,7 @@ export const LoginView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setLearnerAudience('student')}
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
                         learnerAudience === 'student'
                           ? 'bg-[#0f2748] text-white'
                           : 'text-[#5a6a86] hover:text-[#0f2748]'
@@ -311,7 +311,7 @@ export const LoginView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setLearnerAudience('parent')}
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
                         learnerAudience === 'parent'
                           ? 'bg-[#0f2748] text-white'
                           : 'text-[#5a6a86] hover:text-[#0f2748]'
@@ -334,12 +334,12 @@ export const LoginView: React.FC = () => {
                     type="text"
                     value={lrn}
                     onChange={(e) => handleLearnerCodeChange(e.target.value)}
-                    placeholder="e.g. andrea.alc21 (or paste slip text)"
+                    placeholder="Username or LRN"
                     autoComplete="username"
-                    className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                    className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 font-mono text-base font-semibold text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                   />
-                  <p className="mt-1 text-[10.5px] text-[#5a6a86]">
-                    Use your auto-generated username from your adviser (LRN also accepted).
+                  <p className="mt-1 text-xs text-[#5a6a86]">
+                    Enter the username issued by your adviser, or your LRN.
                   </p>
                 </div>
 
@@ -351,7 +351,7 @@ export const LoginView: React.FC = () => {
                     >
                       Password
                     </label>
-                    <span className="font-mono text-[11px] font-semibold text-[#5a6a86] tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-[#5a6a86] tabular-nums">
                       {pin.length}/6
                     </span>
                   </div>
@@ -365,10 +365,10 @@ export const LoginView: React.FC = () => {
                         setPin(e.target.value.toUpperCase());
                         setError('');
                       }}
-                      placeholder="Auto-generated password"
+                      placeholder="Enter your password"
                       maxLength={10}
                       autoComplete="current-password"
-                      className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 font-mono text-sm font-bold tracking-[0.14em] uppercase text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                      className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 font-mono text-base font-bold tracking-[0.14em] uppercase text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                     />
                     <button
                       type="button"
@@ -393,7 +393,7 @@ export const LoginView: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="gp-btn-gold flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold"
+                  className="gp-depth bg-gradient-to-b from-[#f3d46d] to-[#dcab2e] text-[#0f2748] flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold"
                 >
                   Sign in as {learnerAudience === 'parent' ? 'Parent' : 'Learner'}
                   <ArrowRight className="h-4 w-4" />
@@ -454,7 +454,7 @@ export const LoginView: React.FC = () => {
                         }}
                         placeholder="e.g., Deesa M. Torrecampo"
                         autoComplete="name"
-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 text-base font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
                     </div>
                   )}
@@ -478,7 +478,7 @@ export const LoginView: React.FC = () => {
                         }}
                         placeholder="Faculty code or email"
                         autoComplete="username"
-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-base font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
                     </div>
                   </div>
@@ -502,7 +502,7 @@ export const LoginView: React.FC = () => {
                         }}
                         placeholder={staffMode === 'register' ? 'Minimum 6 characters' : 'Enter your password'}
                         autoComplete={staffMode === 'register' ? 'new-password' : 'current-password'}
-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 text-base font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                       />
                       <button
                         type="button"
@@ -530,7 +530,7 @@ export const LoginView: React.FC = () => {
                   <button
                     type="submit"
                     disabled={staffBusy}
-                    className="gp-btn-navy flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold disabled:opacity-60"
+                    className="gp-depth bg-gradient-to-b from-[#234a82] to-[#14305a] text-white flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold disabled:opacity-60"
                   >
                     {staffBusy
                       ? 'Please wait...'
@@ -552,7 +552,7 @@ export const LoginView: React.FC = () => {
                     className="text-xs font-bold text-[#14308f] hover:underline"
                   >
                     {staffMode === 'signin'
-                      ? 'First time here? Register your Admin / Faculty email'
+                      ? 'Register an admin or faculty account'
                       : 'Already registered? Back to Sign in'}
                   </button>
                 </div>
@@ -587,7 +587,7 @@ export const LoginView: React.FC = () => {
           </div>
         </div>
 
-        <p className="mt-3 text-center text-[10.5px] text-blue-200/75">
+        <p className="mt-3 text-center text-xs text-blue-200/75">
           Department of Education · {state.meta.division} · School ID {state.meta.schoolId}
         </p>
       </div>

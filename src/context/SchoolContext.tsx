@@ -2347,7 +2347,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
             learnerId,
             learnerName: `${learner.lastName}, ${learner.firstName}`,
-            date: now.toISOString().slice(0, 10),
+            date: now.toLocaleDateString('en-CA'),
             time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
             sectionName,
             photoDataUrl,

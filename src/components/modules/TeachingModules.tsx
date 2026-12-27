@@ -2216,7 +2216,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               learners={learners}
               date={date}
               present={new Set(state.attendance.filter((r) => r.assignmentId === activeAsgn.id && r.date === date && (r.status === 'P' || r.status === 'L')).map((r) => r.learnerId))}
-              onPresent={(id, status) => {
+              onPresent={(id, status, photo) => {
+                const who = learners.find((l) => l.id === id);
+                recordFaceScan(id, who ? getSectionName(who.sectionId) : sectionLabel, photo);
                 if (!state.attendance.some((r) => r.assignmentId === activeAsgn.id && r.date === date && r.learnerId === id && r.status !== 'A'))
                   setAttendanceStatus(activeAsgn.id, activeTerm, date, id, status, 'Face scan');
               }}

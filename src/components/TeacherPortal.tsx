@@ -1,3 +1,4 @@
+import { ParentProofs } from './ParentConfirm';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
@@ -618,11 +619,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           },
           {
             id: 'adv-summary',
-            label: 'Received Grades',
+            label: 'Subject Grades',
             icon: Table2,
             badge: pendingGradeApprovalsCount > 0 ? pendingGradeApprovalsCount : undefined,
             badgeTone: (pendingGradeApprovalsCount > 0 ? 'alert' : 'default') as 'alert' | 'default',
-            group: `My advisory: ${advisorySection.name}`,
+            group: 'My teaching',
           },
           {
             id: 'adv-pins',
@@ -1082,6 +1083,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'adv-setup' && advisorySection && (
         <AdviserClassSetupModule teacherId={teacherId} />
       )}
+      {tab === 'adv-pins' && advisorySection && <ParentProofs sectionId={advisorySection.id} />}
+
       {(tab === 'adv-summary' || tab === 'adv-pins') && (
         <AdviserSectionView
           teacherId={teacherId}
