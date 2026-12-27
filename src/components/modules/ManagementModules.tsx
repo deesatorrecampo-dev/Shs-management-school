@@ -1,6 +1,7 @@
 import { BulkFaculty, BulkLearners, SubjectOptions } from '../Extras';
 import { schoolWeek } from '../../utils/schoolWeek';
 import { BulkLrn } from '../BulkLrn';
+import { SubjectActions, SectionActions } from '../ClassSetupActions';
 import { scheduleLabel } from '../../utils/scheduleLabel';
 import { FacultyLoginControls, BulkFacultyLogins } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -90,6 +91,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     state,
     addAssignment,
     reassignTeacher,
+    removeAssignment,
     addTeacher,
     addSubject,
     addSection,
@@ -391,6 +393,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                   <th className="px-4 py-3">Schedule</th>
                   <th className="px-4 py-3">Weights</th>
                   <th className="px-5 py-3">Assigned Teacher (Reassign inline)</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
@@ -426,6 +429,13 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                           ))}
                         </select>
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button"
+                          onClick={() => window.confirm(`Remove ${sub?.code} from ${getSectionName(asgn.sectionId)}? Saved scores are kept.`) && removeAssignment(asgn.id)}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">
+                          Remove
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -447,6 +457,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Default Weights (WW / PT / QA)</th>
                   <th className="px-5 py-3 text-right">Tagged Classes</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
@@ -471,6 +482,9 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       </td>
                       <td className="px-5 py-3 text-right font-mono text-xs font-bold text-[#0f2748] tabular-nums">
                         {classCount}
+                      </td>
+                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                        <SubjectActions subject={sub} />
                       </td>
                     </tr>
                   );
@@ -609,6 +623,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       </strong>
                     </div>
                   </div>
+                  <div className="mt-3 flex justify-end"><SectionActions section={sec} /></div>
                 </div>
               );
             })}
@@ -2992,6 +3007,18 @@ export const UserManagementModule: React.FC<{
     window.print();
   };
 
+  const [facultyGroup, setFacultyGroup] = useState('All');
+  const inGroup = (teacherId: string, group: string) => {
+    if (group === 'All') return true;
+    const advised = state.advisers.filter((a) => a.teacherId === teacherId).map((a) => a.sectionId);
+    const taught = state.assignments.filter((a) => a.teacherId === teacherId && a.active).map((a) => a.sectionId);
+    if (group === 'Subject Teachers') return taught.length > 0 && advised.length === 0;
+    const leader = state.teachers.find((t) => t.id === teacherId)?.gradeLeaderLevel;
+    const levels = state.sections.filter((s) => advised.includes(s.id) || taught.includes(s.id)).map((s) => s.gradeLevel);
+    if (group === 'No Class Yet') return !leader && levels.length === 0;
+    return leader === group || levels.includes(group);
+  };
+
   return (
     <div className="space-y-5">
       <div className="no-print flex flex-wrap items-end justify-between gap-3">
@@ -3141,7 +3168,7 @@ export const UserManagementModule: React.FC<{
                 <tbody className="divide-y divide-[#eef2f8]">
                   {filteredLearners.map((l) => {
                     const visible = showAllPasswords || Boolean(revealedIds[l.id]);
-                    return (
+  return (
                       <tr key={l.id} className="hover:bg-[#f7faff]">
                         <td className="px-5 py-3">
                           <div className="font-bold text-[#0f2748]">
@@ -3246,6 +3273,14 @@ export const UserManagementModule: React.FC<{
         <section className="gp-card overflow-hidden">
           <BulkFaculty />
           <BulkFacultyLogins teachers={state.teachers} />
+          <div className="flex flex-wrap gap-2 border-b border-[#e5ecf5] px-5 py-3">
+            {['All', 'Grade 11', 'Grade 12', 'Subject Teachers', 'No Class Yet'].map((g) => (
+              <button key={g} type="button" aria-pressed={facultyGroup === g} onClick={() => setFacultyGroup(g)}
+                className={`rounded-full px-4 py-2 text-xs font-extrabold ${facultyGroup === g ? 'bg-[#14308f] text-white' : 'bg-[#eef4ff] text-[#14308f] hover:bg-[#dbe8fb]'}`}>
+                {g} · {state.teachers.filter((t) => inGroup(t.id, g)).length}
+              </button>
+            ))}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -3261,7 +3296,7 @@ export const UserManagementModule: React.FC<{
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
-                {state.teachers.map((t) => {
+                {state.teachers.filter((t) => inGroup(t.id, facultyGroup)).map((t) => {
                   const adv = state.advisers.find((a) => a.teacherId === t.id);
                   const classes = state.assignments.filter(
                     (a) => a.teacherId === t.id && a.active

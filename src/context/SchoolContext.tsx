@@ -116,6 +116,11 @@ interface SchoolContextValue {
   // Class Setup (Sections, Subjects, Tagging, Advisers, Grade Leaders)
   addSection: (payload: Omit<Section, 'id'>) => { ok: boolean; error?: string };
   addSubject: (payload: Omit<Subject, 'id'>) => { ok: boolean; error?: string };
+  updateSubject: (subject: Subject) => boolean;
+  deleteSubject: (id: string) => void;
+  updateSection: (section: Section) => boolean;
+  deleteSection: (id: string) => void;
+  removeAssignment: (id: string) => void;
   addAssignment: (payload: {
     sectionId: string;
     subjectId: string;
@@ -1200,6 +1205,58 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [state.subjects, getActorInfo, notify]
   );
+
+  const updateSubject = useCallback((subject: Subject) => {
+    const code = subject.code.trim().toUpperCase();
+    const title = subject.title.trim();
+    const { WW, PT, QA } = subject.defaultWeights;
+    const error = !code || !title ? 'Subject code and title are required.'
+      : WW + PT + QA !== 100 ? 'Default weights must total 100%.'
+      : state.subjects.some((s) => s.id !== subject.id && s.code.toUpperCase() === code) ? 'A subject with that code already exists.'
+      : '';
+    if (error) { notify(error, 'warning'); return false; }
+    setState((prev) => ({ ...prev, subjects: prev.subjects.map((s) => (s.id === subject.id ? { ...subject, code, title } : s)) }));
+    notify(`Updated subject ${code}.`);
+    return true;
+  }, [state.subjects, notify]);
+
+  const updateSection = useCallback((section: Section) => {
+    const name = section.name.trim();
+    if (!name) { notify('Enter a section name.', 'warning'); return false; }
+    setState((prev) => ({ ...prev, sections: prev.sections.map((s) => (s.id === section.id ? { ...section, name } : s)) }));
+    notify(`Updated section ${name}.`);
+    return true;
+  }, [notify]);
+
+  // Classes that are still tagged, or that already hold scores or grades, must not be orphaned.
+  const inUse = useCallback((match: (a: Assignment) => boolean) =>
+    state.assignments.some((a) => match(a) && (a.active
+      || state.assessments.some((x) => x.assignmentId === a.id)
+      || state.postedGrades.some((x) => x.assignmentId === a.id))), [state.assignments, state.assessments, state.postedGrades]);
+
+  const deleteSubject = useCallback((id: string) => {
+    if (inUse((a) => a.subjectId === id))
+      return notify('Cannot delete: this subject has tagged classes or saved grades.', 'warning');
+    setState((prev) => ({ ...prev, subjects: prev.subjects.filter((s) => s.id !== id) }));
+    notify('Subject deleted.');
+  }, [inUse, notify]);
+
+  const deleteSection = useCallback((id: string) => {
+    if (state.learners.some((l) => l.sectionId === id) || inUse((a) => a.sectionId === id))
+      return notify('Cannot delete: this section still has learners, tagged subjects or saved grades.', 'warning');
+    setState((prev) => ({
+      ...prev,
+      sections: prev.sections.filter((s) => s.id !== id),
+      advisers: prev.advisers.filter((a) => a.sectionId !== id),
+    }));
+    notify('Section deleted.');
+  }, [state.learners, inUse, notify]);
+
+  // Untag only: the class is hidden but its scores stay saved.
+  const removeAssignment = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, assignments: prev.assignments.map((a) => (a.id === id ? { ...a, active: false } : a)) }));
+    notify('Teacher tagging removed.');
+  }, [notify]);
 
   const addAssignment = useCallback(
     (payload: {
@@ -4652,6 +4709,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateTermConfig,
         addSection,
         addSubject,
+        updateSubject,
+        deleteSubject,
+        updateSection,
+        deleteSection,
+        removeAssignment,
         addAssignment,
         reassignTeacher,
         setSectionAdviser,
