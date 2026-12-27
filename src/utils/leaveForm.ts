@@ -42,8 +42,6 @@ export interface LeaveFormData {
   days: number; dates: string;
   commutation: boolean;
   logoUrl: string;
-  // Internal school routing printed under the official form
-  routing?: { label: string; name: string; date: string }[];
 }
 
 const esc = (s: unknown) =>
@@ -58,11 +56,6 @@ export function leaveFormHtml(d: LeaveFormData): string {
     .map(([k, name, law]) => `<div class="row">${box(d.type === k)}<span>${name} <small>(${law})</small></span></div>`)
     .join('');
   const others = d.others ?? (d.type === 'wellness' || d.type === 'others' ? leaveLabel(d.type, d.otherType) : '');
-  const routing = d.routing?.length
-    ? `<div class="routing">${d.routing
-        .map((r) => `<div><span>${esc(r.label)}:</span><b>${esc(r.name) || '&nbsp;'}</b><small>${esc(r.date) || 'Signature over printed name / date'}</small></div>`)
-        .join('')}</div>`
-    : '';
   return `<!doctype html><html><head><meta charset="utf-8"><title>Application for Leave - ${esc(d.last)}</title><style>
 @page{size:A4 portrait;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -91,9 +84,6 @@ em{display:block;margin:.4mm 0}
 .name{text-align:center;font-weight:bold;font-size:9.5pt}
 table{margin:1mm auto;border-collapse:collapse;width:72mm}
 td{border:1px solid #000;text-align:center;height:5.6mm;font-size:7.5pt}
-.routing{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;margin-top:2.5mm;text-align:center}
-.routing span{display:block;text-align:left;font-size:7.5pt}
-.routing b{display:block;margin-top:4mm;border-bottom:1px solid #000}
 </style></head><body><div class="page">
 <div class="top"><div>Civil Service Form No. 6<br>Revised 2020</div><div style="font-style:normal;font-size:9pt">ANNEX A</div></div>
 <div class="head"><img src="${esc(d.logoUrl)}" alt="">
@@ -126,6 +116,6 @@ td{border:1px solid #000;text-align:center;height:5.6mm;font-size:7.5pt}
 <div class="name" style="margin-top:6mm">FERDINAND L. VINCO JR.</div><div class="sign">School Principal I</div></div></div>
 <div class="sec two"><div>7C. APPROVED FOR:<br>_______ days with pay<br>_______ days without pay</div><div style="border-left:0">7D. DISAPPROVED DUE TO:<br>______________________________________<br>others (Specify) ___________________________</div></div>
 <div class="center" style="padding:2.5mm 0 1.5mm"><div class="name">AUDIE S. BORRES</div><b>ASSISTANT SCHOOLS DIVISION SUPERINTENDENT</b><div class="sign" style="margin-top:4mm">(Authorized Official)</div></div>
-</div>${routing}
+</div>
 </div></body></html>`;
 }

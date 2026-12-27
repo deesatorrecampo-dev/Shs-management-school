@@ -130,6 +130,24 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     .filter((r) => (isAdmin ? !forAction.includes(r) : r.teacherId === teacherId))
     .sort((a, b) => b.filedAt.localeCompare(a.filedAt));
 
+  const head = state.teachers.find((t) => t.isShsCoordinator)?.name ?? 'Ma’am Knoll';
+  const tracker = (r: LeaveRequest) => {
+    const leader = state.teachers.find((t) => t.gradeLeaderLevel === r.gradeLevel && t.id !== r.teacherId)?.name ?? 'Grade Leader';
+    return (
+      <ol className="mt-2 grid gap-1.5 sm:grid-cols-3">
+        {([['Noted by (Grade Leader)', r.noted, leader], ['Recommending Approval', r.recommended, head], ['Approved', r.approved, head]] as const).map(([label, done, who]) => (
+          <li key={label} className={`rounded-xl border px-3 py-2 text-xs ${done ? 'border-emerald-300 bg-emerald-50' : 'border-dashed border-[#cfdceb] bg-white'}`}>
+            <div className="font-bold text-[#5a6a86]">{label}</div>
+            <div className="font-extrabold text-[#0f2748]">{done?.by ?? who}</div>
+            <div className={done ? 'font-bold text-emerald-700' : 'text-[#7888a0]'}>
+              {done ? `✓ ${nice(done.at)}` : r.status === 'disapproved' || r.status === 'cancelled' ? '—' : 'Waiting'}
+            </div>
+          </li>
+        ))}
+      </ol>
+    );
+  };
+
   const row = (r: LeaveRequest) => (
     <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
       <div className="min-w-0">
@@ -139,6 +157,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         <div className="text-xs text-[#334b6b]">{leaveLabel(r.type, r.otherType)} · {r.dates.map(nice).join(', ')}</div>
         <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span>
       </div>
+      <div className="order-last w-full">{tracker(r)}</div>
       <div className="flex flex-wrap gap-2">
         {nextLeaveActions(r, me).map((a) => (
           <button key={a.status} type="button" onClick={() => act(r, a.status)}
@@ -301,13 +320,9 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
       if (parts.length > 1 && /^[A-Z]\.$/.test(parts[parts.length - 1])) middle = parts.pop()!;
       first = last === full.trim() ? '' : parts.join(' ');
     }
-    const leader = state.teachers.find((t) => t.gradeLeaderLevel === request.gradeLevel && t.id !== request.teacherId);
     return {
       last, first, middle, position: '', salary: '', detail: '', detailText: '', commutation: false,
       others: request.type === 'wellness' || request.type === 'others' ? leaveLabel(request.type, request.otherType) : '',
-      leader: request.noted?.by ?? leader?.name ?? '',
-      recommender: request.recommended?.by ?? 'Ma’am Knoll',
-      approver: request.approved?.by ?? 'Ma’am Knoll',
     };
   });
 
@@ -319,14 +334,9 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
     days: request.dates.length,
     dates: request.dates.map(nice).join('; '),
     logoUrl: `${window.location.origin}/assets/logos/division.png`,
-    routing: [
-      { label: 'Noted by (Grade Leader)', name: form.leader, date: request.noted ? nice(request.noted.at) : '' },
-      { label: 'Recommending Approval', name: form.recommender, date: request.recommended ? nice(request.recommended.at) : '' },
-      { label: 'Approved', name: form.approver, date: request.approved ? nice(request.approved.at) : '' },
-    ],
   });
 
-  const input = (key: 'last' | 'first' | 'middle' | 'position' | 'salary' | 'leader' | 'recommender' | 'approver', label: string) => (
+  const input = (key: 'last' | 'first' | 'middle' | 'position' | 'salary', label: string) => (
     <label className="block text-xs font-bold text-[#334b6b]">{label}
       <input value={form[key]} maxLength={60} onChange={(e) => setForm({ ...form, [key]: e.target.value })}
         className="w-full rounded-lg border border-[#cfdceb] px-2.5 py-2 text-sm text-[#0f2748]" />
@@ -363,7 +373,6 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
             + Wellness Leave
           </button>
         </div>
-        {input('leader', 'Noted by')}{input('recommender', 'Recommending approval')}{input('approver', 'Approved by')}
       </div>
       <button type="button" onClick={() => { frame.current?.contentWindow?.focus(); frame.current?.contentWindow?.print(); }}
         className="gp-btn-navy my-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold">
