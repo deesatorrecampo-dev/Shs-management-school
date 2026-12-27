@@ -550,44 +550,31 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
 
           {/* RIGHT COLUMN: Teacher Feedback + DepEd Grade Descriptors */}
           <div className="space-y-5">
-            <section className="gp-card overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-[#e5ecf5] px-5 py-4">
-                <MessageSquare className="h-4 w-4 text-[#14308f]" />
-                <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-                  Teacher Feedback ({activeTerm})
-                </h2>
-              </div>
-              {myFeedbacks.length === 0 ? (
-                <div className="px-5 py-7 text-center text-xs text-[#5a6a86]">
-                  No teacher feedback posted for {activeTerm} yet.
-                </div>
-              ) : (
-                <ul className="divide-y divide-[#eef2f8]">
-                  {myFeedbacks.map((fb) => {
-                    const asgn = state.assignments.find((a) => a.id === fb.assignmentId);
-                    const sub = asgn ? getSubjectById(asgn.subjectId) : undefined;
-                    return (
-                      <li key={fb.id} className="px-5 py-4">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-mono text-xs font-extrabold text-[#14308f]">
-                            {sub?.code}
-                          </span>
-                          <span className="text-[10.5px] text-[#5a6a86]">{fb.updatedBy}</span>
-                        </div>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[#2c3f5e]">
-                          {fb.comment}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+            <section className="gp-card p-4 sm:p-6">
+              <h2 className="text-xl font-extrabold text-[#13294b]"><span aria-hidden="true">💬</span> Teacher feedback</h2>
+              {myFeedbacks.length === 0 && <p className="mt-3 text-sm text-[#6b7a99]">No teacher feedback posted for {activeTerm} yet.</p>}
+              <ul className="mt-3 space-y-3">
+                {myFeedbacks.map((fb) => {
+                  const asgn = state.assignments.find((a) => a.id === fb.assignmentId);
+                  const sub = asgn ? getSubjectById(asgn.subjectId) : undefined;
+                  const date = new Date((fb as { updatedAt?: string }).updatedAt ?? '');
+                  return (
+                    <li key={fb.id} className="rounded-r-2xl border-l-4 border-l-[#e2b84b] bg-[#fbf8ee] px-4 py-4">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[17px] font-extrabold text-[#13294b]">{sub?.title ?? 'Subject'}</span>
+                        {!Number.isNaN(date.getTime()) && <span className="whitespace-nowrap text-[13px] text-[#6b7a99]">{date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>}
+                      </div>
+                      <p className="mt-2 text-[15px] leading-relaxed text-[#13294b]">{fb.comment}</p>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
 
             {/* DepEd 4-level descriptors (from index_755ade79.html) */}
             <section className="gp-card p-5">
-              <h2 className="font-display text-sm font-extrabold text-[#0f2748]">
-                DepEd Grade Descriptors
+              <h2 className="text-xl font-extrabold text-[#13294b]">
+                Grade descriptors
               </h2>
               <p className="mt-0.5 text-[11px] text-[#5a6a86]">
                 Official numerical proficiency guide for Senior High School learners.

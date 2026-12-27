@@ -332,7 +332,8 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
           No announcements posted yet.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="gp-card space-y-4 p-4 sm:p-6">
+          <h2 className="text-xl font-extrabold text-[#13294b]"><span aria-hidden="true">📢</span> Announcements</h2>
           {visibleAnnouncements.map((ann) => {
             const manageable = canManage(ann);
             const commentsOpen = Boolean(openComments[ann.id]);
@@ -340,20 +341,15 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
             return (
               <article
                 key={ann.id}
-                className="gp-card px-5 py-4 sm:px-6"
+                className={`rounded-r-2xl border-l-4 px-4 py-4 sm:px-5 ${ann.pinned ? 'border-l-[#e2b84b] bg-[#fbf8ee]' : 'border-l-[#4a6fd0] bg-[#f1f5fe]'}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <h3 className="font-display text-[15px] font-extrabold text-[#0f2748]">
+                    <h3 className="text-[17px] font-extrabold text-[#13294b]">
                       {ann.title}
                     </h3>
-                    {ann.pinned && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400e]">
-                        <Pin className="h-3 w-3" />
-                        Pinned
-                      </span>
-                    )}
-                    <span
+                    {ann.pinned && <span className="text-[13px] font-bold text-[#8a6410]"><span aria-hidden="true">📌</span> Pinned</span>}
+                    {mode !== 'learner' && (<span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         ann.audience === 'all_teachers'
                           ? 'bg-purple-50 text-purple-800'
@@ -361,15 +357,15 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
                       }`}
                     >
                       {getAudienceLabel(ann)}
-                    </span>
+                    </span>)}
                   </div>
-                  <div className="text-[11.5px] font-medium text-[#64748b] whitespace-nowrap">
+                  <div className="text-[13px] font-medium text-[#6b7a99] whitespace-nowrap">
                     {formatShortAnnDate(ann.createdAt)}
                     {ann.untilDate ? ` · until ${formatShortAnnDate(ann.untilDate)}` : ''}
                   </div>
                 </div>
 
-                <p className="mt-2 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#22324c]">
+                <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[#13294b]">
                   {ann.body}
                 </p>
 
@@ -423,9 +419,9 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
                     onClick={() =>
                       setOpenComments((prev) => ({ ...prev, [ann.id]: !prev[ann.id] }))
                     }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#eef4fd] px-3 py-1 text-[11.5px] font-bold text-[#1d4f91] hover:bg-[#dce8fb]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#e9eefb] px-5 py-2.5 text-sm font-bold text-[#1f3a6e] hover:bg-[#dce8fb]"
                   >
-                    <MessageSquare className="h-3 w-3" />
+                    <MessageSquare className="h-4 w-4" />
                     {ann.comments.length > 0
                       ? `${ann.comments.length} ${ann.comments.length === 1 ? 'comment' : 'comments'}`
                       : 'Comment'}
