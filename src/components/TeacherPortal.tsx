@@ -1113,7 +1113,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
 
       {/* Attendance (Face biometrics, Bulk Present, Male/Female count, Daily report) */}
-      {tab === 'attendance' && <AttendanceModule mode="teacher" teacherId={teacherId} />}
+      {tab === 'attendance' && (myAssignments.length || advisorySection
+        ? <AttendanceModule mode="teacher" teacherId={teacherId} />
+        : <div className="gp-card p-10 text-center text-sm font-semibold text-[#5a6a86]">No classes assigned to you, so there is no attendance to show.</div>)}
 
       {/* Personal Class Schedule (strictly teacher's own classes) */}
       {tab === 'schedule' && <ClassScheduleModule mode="teacher-own" teacherId={teacherId} />}

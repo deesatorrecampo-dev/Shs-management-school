@@ -1852,7 +1852,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         advClasses.forEach((a) => map.set(a.id, a));
         return Array.from(map.values());
       }
-      return own.length > 0 ? own : state.assignments;
+      return own;
     }
     return state.assignments;
   }, [state.assignments, state.advisers, mode, teacherId]);
