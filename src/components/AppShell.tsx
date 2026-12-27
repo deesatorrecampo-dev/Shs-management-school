@@ -446,7 +446,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               key={item.id}
               type="button"
               onClick={() => handleNavClick(item.id)}
-              className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-base font-bold transition-all ${
+              className={`gp-nav-item flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-base font-bold transition-all ${
                 isActive
                   ? 'gp-lp-active'
                   : 'text-[#334b6b] hover:bg-[#f4f6fa] hover:text-[#0f2748]'
@@ -454,7 +454,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <span className="flex items-center gap-3 min-w-0">
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  className={`gp-icon-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                     isActive
                       ? 'bg-[#0f2748]/10 text-[#0f2748]'
                       : 'bg-[#f4f6fa] text-[#14308f]'
