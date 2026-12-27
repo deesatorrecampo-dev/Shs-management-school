@@ -61,8 +61,9 @@ export const ChatBubble: React.FC<Props> = ({ mode, teacherId, learnerId, unread
           </div>
         </div>
       )}
-      <button type="button" {...button.handlers} style={button.style} onClick={() => { if (!button.moved.current) setOpen(!open); }} aria-label={open ? 'Close chat' : 'Open chat'} className={`${open ? '!hidden' : ''} fixed bottom-24 right-4 z-50 touch-none lg:bottom-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f2748] text-white shadow-lg`}>
-        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+      <button type="button" {...button.handlers} style={button.style} onClick={() => { if (!button.moved.current) setOpen(!open); }} aria-label={open ? 'Close chat' : 'Open chat'} className={`${open ? '!hidden' : ''} fixed bottom-24 right-4 z-50 touch-none lg:bottom-4 flex h-14 items-center justify-center gap-2.5 rounded-full ${mode === 'learner' ? 'px-6' : 'w-14'} bg-[#0f2748] text-white shadow-lg`}>
+        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-5 w-5" />}
+        {mode === 'learner' && <span className="text-[15px] font-bold">Chat Subject Teacher</span>}
         {!open && unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-xs font-bold">{unread}</span>}
       </button>
     </div>

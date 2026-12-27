@@ -430,81 +430,46 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {/* GRADES & FEEDBACK TAB (Two-column desktop layout matching .lp Grades tab) */}
       {tab === 'grades' && (
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+          {reportCardRows.some((r) => (r.gradesByTerm[activeTerm] ?? 0) >= 90) && (
+            <section className="flex gap-4 rounded-3xl border border-[#e8b93a] bg-gradient-to-br from-[#fdeeb4] to-[#f8da70] p-6 text-[#4a3506] lg:col-span-2">
+              <span aria-hidden="true" className="text-5xl">🏆</span>
+              <div>
+                <h2 className="text-xl font-extrabold">Congratulations, {learner.firstName}! 🎉</h2>
+                <p className="mt-1 text-sm">You are a <strong>Top Performing Student</strong> in <strong>{state.terms.find((t) => t.id === activeTerm)?.label}</strong>. Keep up the excellent work!</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {reportCardRows.filter((r) => (r.gradesByTerm[activeTerm] ?? 0) >= 90).map((r) => (
+                    <span key={r.assignment.id} className="rounded-full bg-[#0f2748] px-4 py-1.5 text-sm font-bold text-white">⭐ {r.subjectTitle}</span>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
           {/* LEFT COLUMN: Term Grades + Parent Confirmation */}
           <div className="space-y-5">
-            <section className="gp-card overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-6 py-4">
-                <div>
-                  <h1 className="font-display text-lg font-extrabold text-[#0f2748]">
-                    {activeTerm} Official Grades
-                  </h1>
-                  <p className="text-xs text-[#5a6a86]">
-                    {getSectionName(learner.sectionId)} · Only teacher-posted grades appear here.
-                  </p>
-                </div>
+            <section className="gp-card p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dde3ee] pb-4">
+                <h1 className="text-2xl font-extrabold text-[#13294b]">Grades</h1>
                 <TermPills />
               </div>
-
-              {activeTermAverage !== null && activeTermAverage >= 90 && (
-                <div className="flex items-center gap-3 border-b border-[#e5ecf5] bg-gradient-to-r from-[#fff8dc] to-[#fffef8] px-6 py-3 text-xs font-bold text-[#7a4a05]">
-                  <Award className="h-4 w-4 text-[#d9a21b]" />
-                  <span>
-                    Top Performing! {activeTerm} average of{' '}
-                    <span className="font-mono">{activeTermAverage.toFixed(2)}</span>
-                    {honors ? ` — ${honors}` : ''}.
-                  </span>
-                </div>
-              )}
-
               <div className="divide-y divide-[#eef2f8]">
                 {reportCardRows.map((row) => {
                   const grade = row.gradesByTerm[activeTerm];
                   const desc = getDepEdDescriptor412(grade);
                   return (
-                    <div
-                      key={row.assignment.id}
-                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 hover:bg-[#f8fbff]"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="font-mono text-xs font-extrabold text-[#14308f]">
-                            {row.subjectCode}
-                          </span>
-                          <span className="font-display text-sm font-extrabold text-[#0f2748]">
-                            {row.subjectTitle}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 text-xs text-[#5a6a86]">
-                          Teacher: {row.teacherName}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0">
-                        {desc ? (
-                          <div className="text-right">
-                            <span
-                              className={`inline-block rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${desc.badgeClass}`}
-                            >
-                              {desc.en}
-                            </span>
-                            <div className="mt-0.5 text-[10px] font-medium text-[#5a6a86]">
-                              {desc.fil}
-                            </div>
+                    <div key={row.assignment.id} className="py-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[17px] font-extrabold text-[#13294b]">{row.subjectTitle}</span>
+                            {(grade ?? 0) >= 90 && <span className="rounded-full bg-[#e8b93a] px-3 py-0.5 text-xs font-extrabold text-[#13294b]">⭐ Top Performing</span>}
                           </div>
-                        ) : (
-                          <span className="text-xs font-semibold text-slate-400">Pending</span>
-                        )}
-                        <div
-                          className={`w-12 rounded-xl px-2 py-1.5 text-center font-mono text-lg font-extrabold tabular-nums ${
-                            grade === null
-                              ? 'bg-[#f4f6fa] text-slate-400'
-                              : grade < 75
-                              ? 'bg-rose-50 text-rose-700'
-                              : 'bg-[#e8f6ec] text-[#14532d]'
-                          }`}
-                        >
-                          {grade ?? '—'}
+                          {desc && <span className={`mt-2 inline-block rounded-full border px-4 py-1 text-sm ${desc.badgeClass}`}><strong>{desc.en}</strong> {desc.fil}</span>}
                         </div>
+                        {grade === null
+                          ? <span className="whitespace-nowrap text-sm text-[#6b7a99]">No grade yet</span>
+                          : <span className={`text-3xl font-extrabold ${grade < 75 ? 'text-rose-700' : 'text-[#14532d]'}`}>{grade}</span>}
                       </div>
+                      {grade !== null && grade < 75 && <p className="mt-2 text-sm text-[#6b7a99]">Below 75 · needs remedial intervention or academic support</p>}
                     </div>
                   );
                 })}
@@ -519,7 +484,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                   <p className="text-sm font-semibold text-emerald-700">✓ Confirmed by <strong>{acknowledgement.guardianName}</strong> on {formatDateTime(acknowledgement.acknowledgedAt)}</p>
                   <div className="rounded-2xl border border-[#e3c766] bg-gradient-to-b from-[#fef8df] to-[#fbefbd] p-4 text-sm text-[#5a4312]">
                     <strong className="block text-base">💛 Thank you, {acknowledgement.guardianName}!</strong>
-                    We received your confirmation of {learner.firstName}’s grade report. Thank you for staying involved in your child’s learning.
+                    We received your confirmation of {learner.firstName}’s grade report. Thank you for staying involved in your child’s learning — your support helps every learner do their best.
                   </div>
                 </div>
               ) : (
@@ -576,29 +541,18 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
               <h2 className="text-xl font-extrabold text-[#13294b]">
                 Grade descriptors
               </h2>
-              <p className="mt-0.5 text-[11px] text-[#5a6a86]">
-                Official numerical proficiency guide for Senior High School learners.
-              </p>
-              <div className="mt-3.5 space-y-2.5">
+              <p className="mt-2 text-sm text-[#6b7a99]">DepEd numerical grade descriptors · Grades 4–12</p>
+              <dl className="mt-3 divide-y divide-[#eef2f8] border-t border-[#dde3ee]">
                 {DEPED_DESCRIPTORS_412.map((d) => (
-                  <div
-                    key={d.key}
-                    className="rounded-xl border border-[#e5ecf5] bg-[#f8fafd] px-3.5 py-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${d.badgeClass}`}
-                      >
-                        {d.en} · {d.fil}
-                      </span>
-                      <span className="font-mono text-xs font-bold text-[#0f2748] tabular-nums">
-                        {d.range}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-[#5a6a86]">{d.note}</p>
+                  <div key={d.key} className="grid grid-cols-[6rem_1fr] py-3 text-[15px]">
+                    <dt className={`font-extrabold ${d.badgeClass.split(' ').filter((c) => c.startsWith('text-')).join(' ')}`}>{d.range}</dt>
+                    <dd className="text-[#6b7a99]">
+                      <strong className={d.badgeClass.split(' ').filter((c) => c.startsWith('text-')).join(' ')}>{d.en}</strong> ({d.fil})
+                      {(d.key === DEPED_DESCRIPTORS_412[2]?.key || d.key === DEPED_DESCRIPTORS_412[3]?.key) && <span className="block text-sm">{d.note}</span>}
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </section>
           </div>
         </div>

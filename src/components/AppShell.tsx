@@ -521,9 +521,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="min-w-0 leading-tight">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-display text-base font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
-                  GRADE POINT
+                  GRADEPOINT
                 </span>
-                <span className={`text-xs font-semibold italic text-[#5a6a86] md:text-sm whitespace-nowrap ${variant === 'learner' ? '' : 'hidden md:inline'}`}>
+                <span className={`text-xs font-semibold text-[#5a6a86] md:text-sm whitespace-nowrap ${variant === 'learner' ? '' : 'hidden md:inline'}`}>
                   By Deesa M. Torrecampo
                 </span>
               </div>
