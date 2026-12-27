@@ -39,8 +39,8 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
   const holiday = state.holidays.find((h) => h.date === today && h.noClass);
   const classes = holiday ? [] : state.schedules.filter((s) => (!teacherId || s.teacherId === teacherId) && (s.days ?? range[s.day] ?? [s.day]).includes(day));
 
-  const card = 'rounded-xl border border-[#d9e1ee] bg-white p-5 shadow-sm';
-  const heading = 'border-l-4 border-[#c8952c] pl-2 text-base font-bold text-[#0f2748]';
+  const card = 'gp-card p-5 sm:p-6';
+  const heading = 'border-l-4 border-[#d9a21b] pl-3 text-base font-extrabold text-[#0f2748]';
   const stats: [number, string, () => void][] = [
     [learners.length, 'Students', onStudents],
     [records.length, 'Total records', onRecords],
@@ -50,11 +50,11 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-2xl bg-cover bg-center text-white" style={{ backgroundImage: `linear-gradient(90deg, rgba(12,30,66,.95), rgba(12,30,66,.7)), url(${building})` }}>
+      <section className="overflow-hidden rounded-3xl bg-cover bg-center text-white" style={{ backgroundImage: `linear-gradient(90deg, rgba(12,30,66,.95), rgba(12,30,66,.7)), url(${building})` }}>
         <div className="flex flex-wrap items-end justify-between gap-3 p-5">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-[#e6c45c]">{state.meta.name} · Senior High School</div>
-            <h1 className="text-3xl font-bold">Dashboard</h1>
+            <h1 className="text-3xl font-extrabold">Dashboard</h1>
           </div>
           <div className="flex divide-x divide-white/25 rounded-xl border border-white/25">
             {[['Teacher', name], ['School year', state.meta.schoolYear]].map(([k, v]) => (
@@ -73,13 +73,13 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
           <button key={label} type="button" onClick={go} className={`${card} border-t-4 text-left ${i === 0 || i === 3 ? 'border-t-[#c8952c]' : 'border-t-[#14305a]'}`}>
             <div className="text-4xl font-bold text-[#0f2748]">{n}</div>
             <div className="text-sm text-[#5a6a86]">{label}</div>
-            <div className="mt-2 text-xs font-bold text-[#1d4ed8]">View →</div>
+            <div className="gp-btn-gold mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-extrabold">View →</div>
           </button>
         ))}
       </div>
 
-      <section className="rounded-xl border border-l-8 border-[#ecd9a8] border-l-[#c8952c] bg-[#fdf8ec] p-5">
-        <h3 className="text-base font-bold text-[#0f2748]">Today’s classes · {fmt({ weekday: 'long', month: 'long', day: 'numeric' })}</h3>
+      <section className={card}>
+        <h3 className={heading}>Today’s classes · {fmt({ weekday: 'long', month: 'long', day: 'numeric' })}</h3>
         {classes.length === 0 ? (
           <p className="text-sm font-bold text-[#0f2748]">{holiday ? `No classes today (${holiday.name})` : 'No class scheduled today'}</p>
         ) : classes.map((s) => (
