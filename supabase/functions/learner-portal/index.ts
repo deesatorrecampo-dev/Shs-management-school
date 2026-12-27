@@ -84,6 +84,30 @@ Deno.serve(async (req) => {
     return reply({ error: 'Message was not unsent.' });
   }
 
+  // Save a learner's comment on an announcement they can see.
+  if (body.comment) {
+    const text = String(body.comment.text ?? '').trim().slice(0, 500);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const { data: row } = await db.from('school_data_slices')
+        .select('payload, updated_at').eq('slice_key', 'workspace').single();
+      if (!row) break;
+      const payload = row.payload as Row;
+      const post = (payload.announcements ?? []).find((a: Row) => a.id === body.comment.announcementId);
+      const visible = post && (post.audience === 'everyone' || post.audience === 'all_learners' ||
+        (post.audience === 'section' && post.sectionId === learner.sectionId));
+      if (!text || !visible || !post.commentsEnabled) return reply({ error: 'Comment was not posted.' });
+      post.comments = [...(post.comments ?? []), {
+        id: `cmt-${crypto.randomUUID()}`, authorId: learner.id, authorName: `${learner.lastName}, ${learner.firstName}`,
+        authorRole: 'learner', text, createdAt: new Date().toISOString(),
+      }];
+      const { data: written } = await db.from('school_data_slices')
+        .update({ payload, updated_by: null, updated_at: new Date().toISOString() })
+        .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
+      if (written?.length) return reply({ saved: true });
+    }
+    return reply({ error: 'Comment was not posted.' });
+  }
+
   // Save a chat message written by the learner.
   if (body.chat) {
     const c = body.chat;

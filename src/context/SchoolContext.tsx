@@ -4232,8 +4232,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             : a
         ),
       }));
+      if (session?.role === 'learner' && supabase && learnerLoginRef.current) {
+        learnerWritesRef.current++;
+        void supabase.functions
+          .invoke('learner-portal', { body: { ...learnerLoginRef.current, comment: { announcementId: id, text: clean } } })
+          .then(({ data, error }) => {
+            learnerWritesRef.current--;
+            if (error || !data?.saved) notify('Comment was not posted. Please try again.', 'warning');
+          });
+      }
     },
-    [getActorInfo]
+    [getActorInfo, session, notify]
   );
 
   const sendChatMessage = useCallback(

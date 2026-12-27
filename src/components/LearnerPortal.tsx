@@ -3,7 +3,6 @@ import { useSeen } from './ChatExtras';
 import { ParentConfirm } from './ParentConfirm';
 import { scheduleLabel } from '../utils/scheduleLabel';
 import { ChatBubble } from './ChatBubble';
-import { AnnouncementSpotlight } from './DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -335,7 +334,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {tab === 'home' && (
         <div className="space-y-5">
           <WelcomeBanner name={learner.firstName} decorative={false} eyebrow={`Academic Year ${state.meta.schoolYear}`} />
-          <AnnouncementSpotlight audience="learner" sectionIds={[learner.sectionId]} />
+          <AnnouncementsFeed mode="learner" learnerId={learner.id} allowCompose={false} />
           <ClassToday sectionId={learner.sectionId} onOpen={() => setTab('calendar')} />
           <LackingCard items={releasedLacking} />
         </div>
