@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
+import { TermCalendar } from './TermCalendar';
 import { useSchool } from '../../context/SchoolContext';
 import { Modal } from '../Modal';
 import {
@@ -700,7 +701,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
   onOpenSettings,
 }) => {
   const { state, getSectionName, getSubjectById } = useSchool();
-  const [viewDate, setViewDate] = useState(() => new Date(2026, 11, 1)); // Dec 2026 default
+  const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [sealFailed, setSealFailed] = useState(false);
@@ -880,6 +881,8 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
 
   return (
     <div className="space-y-5">
+      <TermCalendar canEdit={role === 'admin'} />
+
       {/* Top Summary Banner matching Screenshot 1 */}
       <section className="gp-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6">
         <div className="shrink-0 rounded-2xl border-2 border-[#1d4ed8] bg-white px-6 py-3 text-center shadow-xs sm:min-w-[180px]">

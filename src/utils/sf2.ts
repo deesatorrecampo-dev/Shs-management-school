@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { SchoolState } from '../types/school';
 import { MonthLearner, monthAttendance } from './monthAttendance';
 import { cell, colName, colNo, openRow, parseRow } from './sf4';
+import { termsInMonth } from './terms';
 
 /* Fills the official SF2-SHS template (public/templates/sf2_shs.xlsx) without restyling it. */
 
@@ -126,7 +127,7 @@ export function fillSf2(template: Uint8Array, state: SchoolState, sectionId: str
   const monthLabel = new Date(`${month}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const fixed: Record<string, Val> = {
     I5: state.meta.name, Y5: Number(state.meta.schoolId) || state.meta.schoolId, BH5: state.meta.division, BV5: state.meta.region,
-    I7: Number(month.slice(5)) >= 6 && Number(month.slice(5)) <= 10 ? 'First Semester' : 'Second Semester',
+    D7: 'Term', I7: termsInMonth(state.terms, month),
     U8: state.meta.schoolYear, I12: section.name, AN8: section.gradeLevel.replace(/\D/g, ''), BC7: track,
     AD12: /tvl|tech/i.test(section.track) ? section.specialization ?? '' : '', BN11: monthLabel,
     BI40: `Month : ${monthLabel.split(' ')[0]}`, BO40: `No. of Days of Classes: ${classDays.length}`,

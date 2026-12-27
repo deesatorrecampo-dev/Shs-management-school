@@ -1,3 +1,4 @@
+import { DEPED_TERMS_2026, hasUnsetTermDates, termOn } from '../utils/terms';
 import { merge3, sameData } from '../utils/merge';
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
@@ -4157,6 +4158,18 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const setSf4Settings = useCallback((patch: { district?: string; deaths?: Record<string, number> }) => {
     setState((prev) => ({ ...prev, sf4Settings: { ...prev.sf4Settings, ...patch, deaths: { ...prev.sf4Settings?.deaths, ...patch.deaths } } }));
   }, []);
+
+  // Move untouched starter dates to the DepEd three-term calendar.
+  useEffect(() => {
+    if (!hasUnsetTermDates(state.terms)) return;
+    setState((prev) => ({ ...prev, terms: prev.terms.map((t) => ({ ...t, ...DEPED_TERMS_2026[t.id] })) }));
+  }, [state.terms]);
+
+  // Staff start on the term that the calendar says is running.
+  const termDates = state.terms.map((t) => t.startDate).join();
+  useEffect(() => {
+    if (session && session.role !== 'learner') setActiveTerm(termOn(state.terms, new Date().toLocaleDateString('en-CA')));
+  }, [session?.userId, session?.role, termDates]);
 
   const confirmLearnerStatus = useCallback(
     (sectionId: string, month: string) => {
