@@ -1,4 +1,4 @@
-import { schoolWeek } from '../../utils/schoolWeek';
+import { schoolWeek, weekInfo } from '../../utils/schoolWeek';
 import { DLL_LABEL } from '../DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -42,6 +42,9 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
   const [term, setTerm] = useState<TermId>(activeTerm);
   const [weekNumber, setWeekNumber] = useState<number>(defaultWeek);
   const [copied, setCopied] = useState(false);
+  const infoFor = (w: number) => weekInfo(w, state.meta.schoolYearStart, state.holidays, state.depEdCalendar);
+  const selected = infoFor(weekNumber);
+  const remarkText = [selected.noClasses ? 'No classes this week' : '', selected.remarks].filter(Boolean).join('. ');
 
   const dllSubmissions = useMemo(() => state.dllSubmissions ?? [], [state.dllSubmissions]);
   const dllReminders = useMemo(() => state.dllReminders ?? [], [state.dllReminders]);
@@ -81,6 +84,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
     const lines: string[] = [
       `${state.meta.name.toUpperCase()} — DAILY LESSON LOG (DLL) REPORT`,
       `Term: ${term} | Week #${weekNumber} | S.Y. ${state.meta.schoolYear}`,
+      ...(remarkText ? [`Remarks: ${remarkText}`] : []),
       `Status: ${submittedRows.length}/${trackerRows.length} Submitted`,
       '',
       `✅ SUBMITTED (${submittedRows.length}):`,
@@ -97,7 +101,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
         : ['(All teachers have submitted!)']),
     ];
     return lines.join('\n');
-  }, [state.meta.name, state.meta.schoolYear, term, weekNumber, submittedRows, missingRows, trackerRows.length]);
+  }, [state.meta.name, state.meta.schoolYear, term, weekNumber, submittedRows, missingRows, trackerRows.length, remarkText]);
 
   const handleCopyReport = async () => {
     try {
@@ -148,7 +152,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
           >
             {Array.from({ length: totalWeeks }, (_, idx) => idx + 1).map((w) => (
               <option key={w} value={w}>
-                Week #{w}
+                Week #{w} ({infoFor(w).range}){infoFor(w).noClasses ? ' · No classes' : infoFor(w).remarks ? ' · With remarks' : ''}
               </option>
             ))}
           </select>
@@ -158,6 +162,10 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       <p className="text-sm font-bold text-[#0f2748]">
         Today: {new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · School week {defaultWeek} of {totalWeeks}
       </p>
+
+      <div className={`rounded-xl border px-4 py-3 text-sm ${remarkText ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-[#dde3ee] bg-white text-[#334b6b]'}`}>
+        <strong>Week #{weekNumber} ({selected.range}).</strong> Remarks: {remarkText || 'Regular class week'}
+      </div>
 
       {/* Lacking DLL Reminders Alert for Teachers */}
       {!isMonitorView && myReminders.length > 0 && (
@@ -200,7 +208,10 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
               const st = mySubmissions.find((d) => d.termId === activeTerm && d.weekNumber === w)?.status ?? 'none';
               return (
                 <li key={w} className="flex justify-between gap-2 py-2 text-sm">
-                  <span>{activeTerm} Week {w}</span>
+                  <span>
+                    {activeTerm} Week {w} ({infoFor(w).range})
+                    {infoFor(w).remarks && <em className="block text-xs text-amber-800">{infoFor(w).remarks}</em>}
+                  </span>
                   <strong className={st === 'reviewed' ? 'text-emerald-700' : st === 'submitted' ? 'text-blue-800' : 'text-rose-700'}>{DLL_LABEL[st]}</strong>
                 </li>
               );

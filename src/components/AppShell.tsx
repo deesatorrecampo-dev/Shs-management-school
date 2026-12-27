@@ -172,13 +172,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   const sidebarWidthClass = isTeacherShell
     ? mini
       ? 'lg:w-[92px]'
-      : 'lg:w-[264px]'
-    : 'lg:w-[252px]';
+      : 'lg:w-[292px]'
+    : 'lg:w-[280px]';
   const mainPadClass = isTeacherShell
     ? mini
       ? 'lg:pl-[92px]'
-      : 'lg:pl-[264px]'
-    : 'lg:pl-[252px]';
+      : 'lg:pl-[292px]'
+    : 'lg:pl-[280px]';
 
   const renderTeacherSidebarContent = (isMobileDrawer = false) => {
     const collapsed = isTeacherShell && mini && !isMobileDrawer;
@@ -188,7 +188,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="flex items-center justify-between px-3.5 pt-4 pb-2">
           {isMobileDrawer ? (
             <div className="flex items-center justify-between w-full">
-              <span className="text-[11px] font-extrabold tracking-[0.12em] uppercase text-[#14308f]">
+              <span className="text-[13px] font-extrabold tracking-[0.12em] uppercase text-[#14308f]">
                 Navigation
               </span>
               <button
@@ -234,7 +234,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     type="button"
                     onClick={() => toggleGroup(section.group)}
                     aria-expanded={!isGroupCollapsed}
-                    className="mb-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-[10.5px] font-extrabold tracking-[0.12em] uppercase text-[#4d6282] transition-colors hover:bg-white/50 hover:text-[#14308f]"
+                    className="mb-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-[13px] font-extrabold tracking-[0.12em] uppercase text-[#4d6282] transition-colors hover:bg-white/50 hover:text-[#14308f]"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9a21b]" />
@@ -290,7 +290,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <span className="gp-icon-tile relative">
-                                <Icon className="h-[17px] w-[17px]" />
+                                <Icon className="h-5 w-5" />
                                 {collapsed && item.badgeTone === 'alert' && item.badge !== undefined && (
                                   <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white shadow-sm">
                                     {item.badge}
@@ -298,7 +298,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                                 )}
                               </span>
                               {!collapsed && (
-                                <span className="truncate text-[13px] font-bold">
+                                <span className="truncate text-base font-bold">
                                   {item.label}
                                 </span>
                               )}
@@ -307,7 +307,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                               <span className="flex items-center gap-1.5 shrink-0">
                                 {item.badge !== undefined && (
                                   <span
-                                    className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-extrabold tabular-nums ${
+                                    className={`rounded-full px-2 py-0.5 font-mono text-[13px] font-extrabold tabular-nums ${
                                       item.badgeTone === 'alert'
                                         ? 'bg-rose-600 text-white shadow-sm'
                                         : isActive
@@ -339,7 +339,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                                     key={child.id}
                                     type="button"
                                     onClick={() => handleNavClick(child.id)}
-                                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition-all ${
+                                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[15px] transition-all ${
                                       cActive
                                         ? 'bg-[#0f2748] font-bold text-[#fae28c] shadow-sm'
                                         : 'font-semibold text-[#2d4870] hover:bg-white/80 hover:text-[#14308f]'
@@ -355,7 +355,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                                     </span>
                                     {child.badge !== undefined && (
                                       <span
-                                        className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums ${
+                                        className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-xs font-extrabold tabular-nums ${
                                           child.badgeTone === 'alert'
                                             ? 'bg-rose-600 text-white'
                                             : cActive
@@ -385,10 +385,10 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="border-t border-white/70 p-3">
           {!collapsed && (
             <div className="mb-2.5 rounded-2xl border border-white/90 bg-white/70 px-3 py-2.5 text-center shadow-sm">
-              <div className="text-[11px] font-extrabold text-[#14308f]">
+              <div className="text-[13px] font-extrabold text-[#14308f]">
                 {roleLabel}
               </div>
-              <div className="truncate text-[11px] text-[#5a6a86]">
+              <div className="truncate text-[13px] text-[#5a6a86]">
                 S.Y. {state.meta.schoolYear} · School ID {state.meta.schoolId}
               </div>
             </div>
@@ -412,7 +412,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="px-5 pt-5 pb-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-[10.5px] font-extrabold tracking-[0.12em] uppercase text-[#c2570c]">
+            <div className="text-[13px] font-extrabold tracking-[0.12em] uppercase text-[#c2570c]">
               {roleLabel}
             </div>
             <div className="mt-0.5 text-sm font-extrabold text-[#0f2748]">
@@ -445,7 +445,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               key={item.id}
               type="button"
               onClick={() => handleNavClick(item.id)}
-              className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[13.5px] font-bold transition-all ${
+              className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-base font-bold transition-all ${
                 isActive
                   ? 'gp-lp-active'
                   : 'text-[#334b6b] hover:bg-[#f4f6fa] hover:text-[#0f2748]'
@@ -465,7 +465,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </span>
               {item.badge !== undefined && (
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
+                  className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[13px] font-extrabold tabular-nums ${
                     item.badgeTone === 'alert'
                       ? 'bg-rose-600 text-white shadow-sm'
                       : isActive
