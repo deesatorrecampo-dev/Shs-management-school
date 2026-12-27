@@ -588,7 +588,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       icon: NotebookPen,
       group: 'Records and tools',
     },
-    ...(hasLeadershipAccess
+    ...(hasLeadershipAccess || isShsCoordinator
       ? [
           ...(canPostItl
             ? [
@@ -696,7 +696,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   }
   const rank = (i: NavItem) => {
     const g = i.group ?? '';
-    return g === 'Home' ? 0 : g.startsWith('My advisory') ? 1 : g === 'My teaching' ? 2 : g.startsWith('Records') ? 3 : 4;
+    return g === 'Home' ? 0 : g.startsWith('SHS Coordination') ? 0.5 : g.startsWith('My advisory') ? 1 : g === 'My teaching' ? 2 : g.startsWith('Records') ? 3 : 4;
   };
   const sortedNav = [...baseNavItems].sort((a, b) => rank(a) - rank(b));
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
