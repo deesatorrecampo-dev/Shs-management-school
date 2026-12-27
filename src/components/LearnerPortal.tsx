@@ -1,3 +1,4 @@
+import { ClassToday, LackingCard, TermPills, WeekSchedule } from './LearnerViews';
 import { useSeen } from './ChatExtras';
 import { ParentConfirm } from './ParentConfirm';
 import { scheduleLabel } from '../utils/scheduleLabel';
@@ -18,6 +19,7 @@ import {
   MessageSquare,
   Trash2,
   TrendingUp,
+  User,
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
@@ -37,7 +39,7 @@ import {
   getHonorsLabel,
 } from '../utils/grading';
 
-type LearnerTab = 'home' | 'grades' | 'scores' | 'calendar' | 'messages' | 'report-card';
+type LearnerTab = 'profile' | 'home' | 'grades' | 'scores' | 'calendar' | 'messages' | 'report-card';
 
 interface LearnerPortalProps {
   learnerId: string;
@@ -215,29 +217,11 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
   }, [openLackingCount, learnerMsgCount, learnerAnnCount, activeTerm]);
 
   const navItems: NavItem[] = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: Home,
-      badge: learnerAnnCount > 0 ? learnerAnnCount : undefined,
-      badgeTone: learnerAnnCount > 0 ? 'alert' : 'default',
-    },
-    {
-      id: 'grades',
-      label: 'Grades & Feedback',
-      icon: TrendingUp,
-      badge: openLackingCount > 0 ? openLackingCount : undefined,
-      badgeTone: openLackingCount > 0 ? 'alert' : 'default',
-    },
-    { id: 'scores', label: 'Scores Breakdown', icon: BookOpen, badge: sectionAssignments.length },
-    { id: 'calendar', label: 'Calendar', icon: Calendar },
-    {
-      id: 'messages',
-      label: 'Messages',
-      icon: MessageSquare,
-      badge: learnerMsgCount > 0 ? learnerMsgCount : undefined,
-      badgeTone: learnerMsgCount > 0 ? 'alert' : 'default',
-    },
+    { id: 'home', label: 'Home', icon: Home, badge: learnerAnnCount || undefined, badgeTone: 'alert' },
+    { id: 'grades', label: 'Grades', icon: TrendingUp, badge: openLackingCount || undefined, badgeTone: 'alert' },
+    { id: 'scores', label: 'Scores', icon: BookOpen },
+    { id: 'calendar', label: 'Schedule', icon: Calendar },
+    { id: 'profile', label: 'Profile', icon: User },
   ];
 
   if (!learner) return null;
@@ -338,7 +322,9 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
           : tab === 'scores'
           ? 'Scores Breakdown'
           : tab === 'calendar'
-          ? 'Calendar'
+          ? 'Schedule'
+          : tab === 'profile'
+          ? 'Profile'
           : tab === 'messages'
           ? 'Messages & Group Chats'
           : 'Official Report Card (SF9)'
@@ -347,18 +333,16 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
     >
       {/* HOME DASHBOARD TAB (matches .lp Home with royal navy greeting + lacking accent card) */}
       {tab === 'home' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          <WelcomeBanner name={learner.firstName} decorative={false} eyebrow={`Academic Year ${state.meta.schoolYear}`} />
           <AnnouncementSpotlight audience="learner" sectionIds={[learner.sectionId]} />
-          <WelcomeBanner
-            name={learner.firstName}
-            eyebrow={
-              audience === 'parent'
-                ? `Parent View · ${getSectionName(learner.sectionId)}`
-                : `${getSectionName(learner.sectionId)} · LRN ${learner.lrn}`
-            }
-            subtitle={`Adviser: ${adviserName} · S.Y. ${state.meta.schoolYear}`}
-          />
+          <ClassToday sectionId={learner.sectionId} onOpen={() => setTab('calendar')} />
+          <LackingCard items={releasedLacking} />
+        </div>
+      )}
 
+      {tab === 'profile' && (
+        <div className="space-y-5">
           {/* Compact Profile Photo Card (syncs live across Class Record & Adviser views) */}
           <div className="gp-card flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div className="flex items-center gap-3.5 min-w-0">
@@ -413,204 +397,26 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
           </div>
 
           {/* Compact highlight cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="gp-card p-5">
-              <div className="text-[11px] font-bold tracking-wide uppercase text-[#5a6a86]">
-                {activeTerm} Average
-              </div>
-              <div className="mt-1.5 font-mono text-3xl font-extrabold text-[#0f2748] tabular-nums">
-                {activeTermAverage !== null ? activeTermAverage.toFixed(2) : '—'}
-              </div>
-              <div className="mt-1 text-xs font-semibold text-[#14308f]">
-                {honors ?? avgDescriptor?.en ?? 'Awaiting posted grades'}
-              </div>
+          <section className="gp-card space-y-2 p-5 text-sm text-[#334b6b]">
+            <h2 className="text-lg font-extrabold text-[#0f2748]">{formatLearnerFullName(learner)}</h2>
+            <p>LRN: <strong>{learner.lrn}</strong></p>
+            <p>Section: <strong>{getSectionName(learner.sectionId)}</strong></p>
+            <p>Adviser: <strong>{adviserName}</strong></p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <button type="button" onClick={() => setTab('report-card')} className="gp-btn-navy rounded-full px-4 py-2 text-xs font-bold">View report card</button>
+              <button type="button" onClick={() => setTab('messages')} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">Messages</button>
             </div>
-
-            <div className="gp-card p-5">
-              <div className="text-[11px] font-bold tracking-wide uppercase text-[#5a6a86]">
-                Subjects Enrolled
-              </div>
-              <div className="mt-1.5 font-mono text-3xl font-extrabold text-[#0f2748] tabular-nums">
-                {sectionAssignments.length}
-              </div>
-              <div className="mt-1 text-xs text-[#5a6a86]">Unified single account</div>
-            </div>
-
-            <div
-              className={`gp-card border-l-4 p-5 ${
-                openLackingCount > 0 ? 'border-l-[#c2570c]' : 'border-l-emerald-600'
-              }`}
-            >
-              <div className="text-[11px] font-bold tracking-wide uppercase text-[#5a6a86]">
-                Lacking Activities ({activeTerm})
-              </div>
-              <div
-                className={`mt-1.5 font-mono text-3xl font-extrabold tabular-nums ${
-                  openLackingCount > 0 ? 'text-[#c2570c]' : 'text-emerald-700'
-                }`}
-              >
-                {openLackingCount}
-              </div>
-              <div className="mt-1 text-xs text-[#5a6a86]">
-                {openLackingCount > 0 ? 'Action needed soon' : 'All requirements cleared'}
-              </div>
-            </div>
-
-            <div className="gp-card p-5">
-              <div className="text-[11px] font-bold tracking-wide uppercase text-[#5a6a86]">
-                Parent Confirmation
-              </div>
-              <div className="mt-2 flex items-center gap-2 text-sm font-extrabold">
-                {acknowledgement ? (
-                  <>
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                    <span className="text-emerald-800">Confirmed ({activeTerm})</span>
-                  </>
-                ) : (
-                  <span className="text-amber-700">Pending Review</span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setTab('grades')}
-                className="mt-1.5 text-xs font-bold text-[#14308f] hover:underline"
-              >
-                {acknowledgement ? 'View confirmation →' : 'Confirm grades →'}
-              </button>
-            </div>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Lacking Activities Orange Accent Card */}
-            <section className="gp-card overflow-hidden border-l-4 border-l-[#c2570c] lg:col-span-5">
-              <div className="flex items-center justify-between border-b border-[#eef2f8] px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-[#c2570c]" />
-                  <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-                    Lacking Activities
-                  </h2>
-                </div>
-                <span className="rounded-full bg-[#fff2e8] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#c2570c] tabular-nums">
-                  {openLackingCount} open
-                </span>
-              </div>
-              {termLacking.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-[#5a6a86]">
-                  <CheckCircle2 className="mx-auto mb-2 h-7 w-7 text-emerald-600" />
-                  No lacking requirements released for {activeTerm}. Great job!
-                </div>
-              ) : (
-                <ul className="divide-y divide-[#eef2f8]">
-                  {termLacking.map((item) => {
-                    const asgn = state.assignments.find((a) => a.id === item.assignmentId);
-                    const sub = asgn ? getSubjectById(asgn.subjectId) : undefined;
-                    return (
-                      <li key={item.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
-                        <div className="min-w-0">
-                          <div
-                            className={`text-sm font-bold ${
-                              item.status === 'cleared'
-                                ? 'line-through text-slate-400'
-                                : 'text-[#0f2748]'
-                            }`}
-                          >
-                            {item.title}
-                          </div>
-                          <div className="mt-0.5 text-xs text-[#5a6a86]">
-                            <span className="font-mono font-bold text-[#14308f]">{sub?.code}</span> ·{' '}
-                            Due {item.dueDate}
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                            item.status === 'cleared'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-[#fff2e8] text-[#c2570c]'
-                          }`}
-                        >
-                          {item.status === 'cleared' ? 'Cleared' : 'Missing'}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-
-            {/* Enrolled Subjects Snapshot */}
-            <section className="gp-card overflow-hidden lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-[#eef2f8] px-5 py-4">
-                <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-                  My Classes &amp; {activeTerm} Standing
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setTab('grades')}
-                  className="text-xs font-bold text-[#14308f] hover:underline"
-                >
-                  Open full grades →
-                </button>
-              </div>
-              <div className="divide-y divide-[#eef2f8]">
-                {reportCardRows.map((row) => {
-                  const grade = row.gradesByTerm[activeTerm];
-                  const desc = getDepEdDescriptor412(grade);
-                  return (
-                    <div
-                      key={row.assignment.id}
-                      className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#f8fafd]"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-mono text-xs font-extrabold text-[#14308f]">
-                            {row.subjectCode}
-                          </span>
-                          <span className="truncate text-sm font-bold text-[#0f2748]">
-                            {row.subjectTitle}
-                          </span>
-                        </div>
-                        <div className="text-xs text-[#5a6a86]">
-                          {row.teacherName} · {scheduleLabel(state.schedules, row.assignment)}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChatAssignmentId(row.assignment.id);
-                            setChatChannel('private');
-                            setTab('messages');
-                          }}
-                          className="hidden items-center gap-1 rounded-full border border-[#cfdceb] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#14308f] hover:bg-[#eef4ff] sm:inline-flex"
-                        >
-                          <MessageSquare className="h-3 w-3" />
-                          Chat Subject Teacher
-                        </button>
-                        {desc && (
-                          <span
-                            className={`hidden rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold md:inline-block ${desc.badgeClass}`}
-                          >
-                            {desc.en}
-                          </span>
-                        )}
-                        <span className="w-10 text-right font-mono text-lg font-extrabold text-[#0f2748] tabular-nums">
-                          {grade ?? '—'}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
-
-          {/* Announcements Feed visible to learners with live comments */}
-          <AnnouncementsFeed mode="learner" learnerId={learnerId} allowCompose={false} />
+          </section>
         </div>
       )}
 
       {/* MESSAGES & SUBJECT GROUP CHATS TAB */}
-      {tab === 'calendar' && <SchoolCalendarModule role="learner" learnerId={learnerId} />}
+      {tab === 'calendar' && (
+        <div className="space-y-5">
+          <WeekSchedule sectionId={learner.sectionId} />
+          <SchoolCalendarModule role="learner" learnerId={learnerId} />
+        </div>
+      )}
       {tab !== 'messages' && <ChatBubble mode="learner" learnerId={learnerId} unread={learnerMsgCount} />}
 
       {tab === 'messages' && (
@@ -637,6 +443,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                     {getSectionName(learner.sectionId)} · Only teacher-posted grades appear here.
                   </p>
                 </div>
+                <TermPills />
               </div>
 
               {activeTermAverage !== null && activeTermAverage >= 90 && (
@@ -708,12 +515,12 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
             {/* Parent / Guardian Confirmation Card */}
             <section className="gp-card p-6">
               {acknowledgement ? (
-                <div className="flex items-start gap-3 text-sm text-emerald-900">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <div>
-                    <strong>{activeTerm} grades confirmed</strong> by{' '}
-                    {acknowledgement.guardianName} on{' '}
-                    {formatDateTime(acknowledgement.acknowledgedAt)}.
+                <div className="space-y-3">
+                  <h2 className="text-base font-extrabold text-[#0f2748]">Parent / guardian confirmation</h2>
+                  <p className="text-sm font-semibold text-emerald-700">✓ Confirmed by <strong>{acknowledgement.guardianName}</strong> on {formatDateTime(acknowledgement.acknowledgedAt)}</p>
+                  <div className="rounded-2xl border border-[#e3c766] bg-gradient-to-b from-[#fef8df] to-[#fbefbd] p-4 text-sm text-[#5a4312]">
+                    <strong className="block text-base">💛 Thank you, {acknowledgement.guardianName}!</strong>
+                    We received your confirmation of {learner.firstName}’s grade report. Thank you for staying involved in your child’s learning.
                   </div>
                 </div>
               ) : (
@@ -730,7 +537,9 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                     <ParentConfirm
                       key={activeTerm}
                       termId={activeTerm}
-                      guardianName={learner.guardianName}
+                      guardianName={learner.guardianName === 'Parent / Guardian' ? '' : learner.guardianName}
+                      learnerName={learner.firstName}
+                      grades={reportCardRows.map((r) => ({ title: r.subjectTitle, grade: r.gradesByTerm[activeTerm] }))}
                       getLogin={getLearnerLogin}
                       onDone={(n) => acknowledgeReportCard(learner.id, activeTerm, n)}
                     />
@@ -812,6 +621,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {/* SCORES BREAKDOWN TAB (color-coded WW/PT/QA blocks + score chips) */}
       {tab === 'scores' && (
         <div className="space-y-4">
+          <TermPills gold />
           <div>
             <h1 className="font-display text-2xl font-extrabold text-[#0f2748]">
               {activeTerm} Subjects &amp; Score Breakdown

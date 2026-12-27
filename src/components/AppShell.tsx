@@ -506,12 +506,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
+              hidden={variant === 'learner'}
               className="rounded-xl border border-[#d5deee] bg-white p-2 text-[#0f2748] shadow-sm hover:bg-[#f4f6fa] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className="hidden sm:block shrink-0">
+            <div className={`shrink-0 ${variant === 'learner' ? 'max-sm:[&_img]:h-6 max-sm:[&_img]:w-6 max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 
@@ -519,10 +520,10 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div className="min-w-0 leading-tight">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-display text-xl font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
+                <span className="font-display text-base font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
                   GRADE POINT
                 </span>
-                <span className="hidden text-sm font-semibold italic text-[#5a6a86] md:inline whitespace-nowrap">
+                <span className={`text-xs font-semibold italic text-[#5a6a86] md:text-sm whitespace-nowrap ${variant === 'learner' ? '' : 'hidden md:inline'}`}>
                   By Deesa M. Torrecampo
                 </span>
               </div>
@@ -534,6 +535,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   : 'Senior High School Teacher Portal'}
                 <span className="hidden xl:inline"> · {state.meta.name.toUpperCase()}</span>
               </div>
+              {variant === 'learner' && <div className="truncate text-xs font-extrabold text-[#14308f] xl:hidden">{state.meta.name.toUpperCase()}</div>}
             </div>
           </div>
 
@@ -797,7 +799,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           aria-label="Mobile learner navigation"
           className="no-print fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[22px] border border-white/90 bg-white/95 px-2 py-2 shadow-[0_12px_30px_rgba(15,39,72,0.18)] backdrop-blur-md lg:hidden"
         >
-          {navItems.slice(0, 4).map((item) => {
+          {navItems.slice(0, 5).map((item) => {
             const Icon = item.icon;
             const isActive = item.id === activeNav;
             return (

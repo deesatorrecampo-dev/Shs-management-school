@@ -4,9 +4,9 @@ import { useSchool } from '../context/SchoolContext';
 import { loadFaceApi } from './FaceAttendance';
 import { Modal } from './Modal';
 
-interface Props { termId: string; guardianName: string; getLogin: () => { username: string; pin: string } | null; onDone: (name: string) => void }
+interface Props { learnerName: string; grades: { title: string; grade: number | null }[]; termId: string; guardianName: string; getLogin: () => { username: string; pin: string } | null; onDone: (name: string) => void }
 
-export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin, onDone }) => {
+export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, learnerName, grades, getLogin, onDone }) => {
   const [open, setOpen] = useState(false);
   const [thanks, setThanks] = useState(false);
   const [agree, setAgree] = useState(false);
@@ -83,7 +83,7 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="gp-btn-navy rounded-full px-5 py-2 text-xs font-extrabold">Parent / guardian confirmation</button>
-      <Modal open={open} title="Parent / guardian confirmation" subtitle={`${termId} grades`} onClose={() => (thanks ? closeThanks() : setOpen(false))}>
+      <Modal open={open} title="Grade report confirmation" subtitle={`${learnerName} · ${termId}`} onClose={() => (thanks ? closeThanks() : setOpen(false))}>
         {thanks ? (
           <div role="status" className="space-y-3 py-4 text-center">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-4xl text-white">✓</div>
@@ -93,17 +93,27 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
           </div>
         ) : (
         <div className="space-y-3">
-          <label className="flex gap-2 rounded-lg bg-[#f4f7fc] p-3 text-xs text-[#334b6b]">
-            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-            <span>Data Privacy Act of 2012 (RA 10173): I agree that the school collects my name, face photo and signature only to verify that I acknowledged these grades. Only authorized school staff may view them. I may ask to see, correct or delete them through the school’s Data Protection Officer. Mouyon ko niini.</span>
+          <h3 className="font-extrabold text-[#0f2748]">1. Grade report</h3>
+          <table className="w-full text-sm">
+            <tbody>
+              {grades.map((g) => <tr key={g.title} className="border-b border-[#eef2f8]"><td className="py-2">{g.title}</td><td className="py-2 text-right font-bold">{g.grade ?? 'No grade yet'}</td></tr>)}
+            </tbody>
+          </table>
+          <h3 className="font-extrabold text-[#0f2748]">2. Data Privacy Notice</h3>
+          <p className="rounded-xl bg-[#f4f6fc] p-3 text-sm text-[#334b6b]">The school collects your name, relationship to the learner, face photo and electronic signature only to record that you reviewed this grade report. Only authorized school staff may view them. Under the Data Privacy Act of 2012 (RA 10173), you may ask to see, correct or delete them through the school’s Data Protection Officer.</p>
+          <label className="flex gap-3 text-sm text-[#0f2748]">
+            <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            <span>I have read the notice and I consent. I am the parent / guardian of {learnerName} and I have seen this grade report.</span>
           </label>
           {agree && (
             <>
+              <h3 className="font-extrabold text-[#0f2748]">3. Face photo</h3>
               <div className="relative">
                 {photo ? <img src={photo} alt="Captured parent" className="w-full rounded-lg" /> : <video ref={video} autoPlay muted playsInline className="w-full rounded-lg bg-black" />}
                 {!photo && ['left-1/4 top-4 border-l-4 border-t-4', 'right-1/4 top-4 border-r-4 border-t-4', 'bottom-4 left-1/4 border-b-4 border-l-4', 'bottom-4 right-1/4 border-b-4 border-r-4'].map((c) => <span key={c} className={`absolute h-8 w-8 border-[#f6dc82] ${c}`} />)}
               </div>
               <button type="button" onClick={() => (photo ? setPhoto('') : void take())} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">{photo ? 'Retake' : 'Take photo'}</button>
+              <h3 className="font-extrabold text-[#0f2748]">4. Parent / guardian</h3>
               <input aria-label="Parent or guardian name" placeholder="Full name of parent / guardian" value={name} onChange={(e) => setName(e.target.value)} className={field} />
               <input aria-label="Relationship" placeholder="Relationship (e.g. Mother)" value={relation} onChange={(e) => setRelation(e.target.value)} className={field} />
               <p className="text-xs text-[#506581]">Sign inside the box:</p>
