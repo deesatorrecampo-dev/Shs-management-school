@@ -60,11 +60,43 @@ Deno.serve(async (req) => {
         { learnerId: learner.id, termId: c.termId, guardianName: text(c.guardianName), acknowledgedAt: new Date().toISOString() },
       ];
       const { data: written } = await db.from('school_data_slices')
-        .update({ payload, updated_at: new Date().toISOString() })
+        .update({ payload, updated_by: null, updated_at: new Date().toISOString() })
         .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
       if (written?.length) return reply({ saved: true });
     }
     return reply({ error: 'Confirmation was not saved.' });
+  }
+
+  // Save a chat message written by the learner.
+  if (body.chat) {
+    const c = body.chat;
+    const text = String(c.text ?? '').trim().slice(0, 2000);
+    const assignment = list('assignments').find((a) => a.id === c.assignmentId && a.sectionId === learner.sectionId);
+    if (!text || !assignment || !['private', 'group'].includes(c.channelType)) return reply({ error: 'Message was not sent.' });
+    const message = {
+      id: `msg-${crypto.randomUUID()}`,
+      channelType: c.channelType,
+      assignmentId: assignment.id,
+      teacherId: assignment.teacherId,
+      learnerId: c.channelType === 'private' ? learner.id : undefined,
+      senderId: learner.id,
+      senderName: `${learner.lastName}, ${learner.firstName}`,
+      senderRole: 'learner',
+      text,
+      timestamp: new Date().toISOString(),
+    };
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const { data: row } = await db.from('school_data_slices')
+        .select('payload, updated_at').eq('slice_key', 'workspace').single();
+      if (!row) break;
+      const payload = row.payload as Row;
+      payload.chatMessages = [...(payload.chatMessages ?? []), message];
+      const { data: written } = await db.from('school_data_slices')
+        .update({ payload, updated_by: null, updated_at: new Date().toISOString() })
+        .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
+      if (written?.length) return reply({ saved: true });
+    }
+    return reply({ error: 'Message was not sent.' });
   }
 
   // Save the learner's own photo.
@@ -81,7 +113,7 @@ Deno.serve(async (req) => {
       payload.learners = payload.learners.map((l: Row) =>
         l.id === learner.id ? { ...l, avatarDataUrl: avatar ?? undefined } : l);
       const { data: written } = await db.from('school_data_slices')
-        .update({ payload, updated_at: new Date().toISOString() })
+        .update({ payload, updated_by: null, updated_at: new Date().toISOString() })
         .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
       if (written?.length) return reply({ saved: true });
     }
@@ -111,8 +143,18 @@ Deno.serve(async (req) => {
       subjects: s.subjects,
       sections: list('sections').filter((x) => x.id === learner.sectionId),
       teachers: list('teachers').filter((t) => teacherIds.has(t.id))
-        .map((t) => ({ id: t.id, name: t.name, department: t.department })),
+        .map((t) => ({ id: t.id, name: t.name, department: t.department, avatarDataUrl: t.avatarDataUrl })),
       learners: [learner],
+      // Own private threads and the group chats of this section, with each sender's photo.
+      chatMessages: list('chatMessages')
+        .filter((m) => ids.has(m.assignmentId) && (m.channelType === 'group' || m.learnerId === learner.id))
+        .slice(-200)
+        .map((m) => ({
+          ...m,
+          senderAvatar: m.senderRole === 'learner'
+            ? list('learners').find((l) => l.id === m.senderId)?.avatarDataUrl
+            : undefined,
+        })),
       assignments,
       advisers,
       assessments,

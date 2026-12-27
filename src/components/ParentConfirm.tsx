@@ -8,6 +8,7 @@ interface Props { termId: string; guardianName: string; getLogin: () => { userna
 
 export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin, onDone }) => {
   const [open, setOpen] = useState(false);
+  const [thanks, setThanks] = useState(false);
   const [agree, setAgree] = useState(false);
   const [name, setName] = useState(guardianName);
   const [relation, setRelation] = useState('');
@@ -69,15 +70,28 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
     });
     setBusy(false);
     if (error || !data?.saved) return setMsg(data?.error ?? 'Not saved. Please tell your class adviser.');
-    onDone(name.trim());
+    setThanks(true);
+  };
+
+  const closeThanks = () => {
+    setThanks(false);
     setOpen(false);
+    onDone(name.trim());
   };
 
   const field = 'w-full rounded-lg border border-[#cfdceb] px-3 py-2 text-sm';
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="gp-btn-navy rounded-full px-5 py-2 text-xs font-extrabold">Parent / guardian confirmation</button>
-      <Modal open={open} title="Parent / guardian confirmation" subtitle={`${termId} grades`} onClose={() => setOpen(false)}>
+      <Modal open={open} title="Parent / guardian confirmation" subtitle={`${termId} grades`} onClose={() => (thanks ? closeThanks() : setOpen(false))}>
+        {thanks ? (
+          <div role="status" className="space-y-3 py-4 text-center">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-4xl text-white">✓</div>
+            <h3 className="text-xl font-extrabold text-[#0f2748]">Thank you!</h3>
+            <p className="text-sm text-[#42526b]">Thank you for verifying your child’s grades. Your informed support means so much to your learner.</p>
+            <button type="button" onClick={closeThanks} className="gp-btn-navy rounded-full px-8 py-2.5 text-sm font-bold">Done</button>
+          </div>
+        ) : (
         <div className="space-y-3">
           <label className="flex gap-2 rounded-lg bg-[#f4f7fc] p-3 text-xs text-[#334b6b]">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
@@ -102,6 +116,7 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
           {msg && <p role="status" className="text-sm font-bold text-[#0f2748]">{msg}</p>}
           <button type="button" disabled={busy || !agree || !photo || !signed || !name.trim() || !relation.trim()} onClick={() => void submit()} className="gp-btn-navy w-full rounded-full py-2.5 text-sm font-bold disabled:opacity-40">{busy ? 'Saving…' : 'Submit confirmation'}</button>
         </div>
+        )}
       </Modal>
     </>
   );

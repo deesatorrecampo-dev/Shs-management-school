@@ -646,6 +646,7 @@ export interface ChatMessage {
   senderId: string;
   senderName: string;
   senderRole: Role;
+  senderAvatar?: string; // Sent to the learner portal for classmates' messages
   text: string;
   timestamp: string;
 }

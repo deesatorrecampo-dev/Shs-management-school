@@ -951,8 +951,9 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
 
           {/* 7-column scrollable grid on narrow screens */}
           <div className="overflow-x-auto">
-            <div className="min-w-[760px] overflow-hidden rounded-xl border border-[#d9e3f0]">
+            <div className="overflow-hidden sm:min-w-[760px] rounded-xl border border-[#d9e3f0]">
               {/* Day headers */}
+              <p className="px-3 py-2 text-xs text-[#5a6a86] sm:hidden">Orange: holiday. Blue: class. Purple: event. Tap a day for details.</p>
               <div className="grid grid-cols-7 border-b border-[#d9e3f0] bg-[#eef2f8]/90 text-center text-xs font-extrabold text-[#334b6b]">
                 {WEEKDAY_ABBR.map((d) => (
                   <div key={d} className="border-r border-[#d9e3f0] py-2.5 last:border-r-0">
@@ -966,7 +967,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                 {Array.from({ length: firstDay }).map((_, idx) => (
                   <div
                     key={`lead-${idx}`}
-                    className="min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f8fafc]/80"
+                    className="min-h-[56px] sm:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f8fafc]/80"
                   />
                 ))}
 
@@ -982,7 +983,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                       key={cell.iso}
                       type="button"
                       onClick={() => setSelectedDay(cell.iso)}
-                      className={`flex min-h-[112px] flex-col items-stretch border-b border-r border-[#e1e8f2] p-1.5 text-left align-top transition-colors ${bgClass}`}
+                      className={`flex min-h-[56px] min-w-0 flex-col items-stretch border-b border-r border-[#e1e8f2] p-1 sm:min-h-[112px] sm:p-1.5 text-left align-top transition-colors ${bgClass}`}
                     >
                       <span
                         className={`text-xs font-extrabold leading-none ${
@@ -993,12 +994,19 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                       </span>
 
                       {role !== 'learner' && cell.hasAttendance && (
-                        <div className="mt-1 text-[10.5px] font-semibold text-[#475569] tabular-nums">
+                        <div className="mt-1 hidden text-[10.5px] font-semibold text-[#475569] tabular-nums sm:block">
                           P {cell.presentCount} · A {cell.absentCount}
                         </div>
                       )}
 
-                      <div className="mt-1 space-y-0.5 overflow-hidden">
+                      {/* Phones show dots; tap the day for details. */}
+                      <div className="mt-auto flex flex-wrap justify-center gap-0.5 sm:hidden">
+                        {cell.holidays.length > 0 && <span className="h-2 w-2 rounded-full bg-amber-500" />}
+                        {cell.schedules.length > 0 && <span className="h-2 w-2 rounded-full bg-blue-600" />}
+                        {cell.schoolEvents.length + cell.depEdBlocks.length > 0 && <span className="h-2 w-2 rounded-full bg-indigo-500" />}
+                      </div>
+
+                      <div className="mt-1 hidden space-y-0.5 overflow-hidden sm:block">
                         {cell.holidays.map((h) => (
                           <div
                             key={h.id}
@@ -1064,7 +1072,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                 {Array.from({ length: trailingEmpties }).map((_, idx) => (
                   <div
                     key={`trail-${idx}`}
-                    className="min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f1f5f9]/70"
+                    className="min-h-[56px] sm:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f1f5f9]/70"
                   />
                 ))}
               </div>

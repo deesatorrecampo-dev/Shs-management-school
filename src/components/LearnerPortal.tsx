@@ -15,7 +15,6 @@ import {
   FileText,
   Home,
   MessageSquare,
-  Printer,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -313,24 +312,6 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
             Not a certified true copy<br />Not valid for official use<br />Do not reproduce
           </div>
         </div>
-      )}
-      {tab === 'report-card' && (
-        <button
-          type="button"
-          onClick={() => {
-            recordGeneratedForm({
-              formType: 'SF9 Report Card',
-              title: `SF9 Report Card — ${formatLearnerFullName(learner)} (${activeTerm})`,
-              termId: activeTerm,
-              sectionId: learner.sectionId,
-            });
-            window.print();
-          }}
-          className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          Print SF9
-        </button>
       )}
     </div>
   );

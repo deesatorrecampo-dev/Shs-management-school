@@ -489,6 +489,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const hydratedUserRef = React.useRef<string | null>(null);
   // Kept in memory only, so a learner's photo can be saved through the portal function.
   const learnerLoginRef = React.useRef<{ username: string; pin: string } | null>(null);
+  const learnerWritesRef = React.useRef(0);
   // Saves run one at a time.
   const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
 
@@ -565,48 +566,59 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setState((current) => (firstLoad ? remote : (merge3(base, current, remote) as SchoolState)));
     };
 
-    void sb
-      .from('school_data_slices')
-      .select('payload')
-      .eq('slice_key', 'workspace')
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          console.error('Supabase workspace load error:', error.message);
-          setCloudStatus('error');
-          return;
-        }
-        if (data?.payload) {
-          applyRemotePayload(data.payload);
-        }
+    let seen = '';
+    const pull = async () => {
+      if (!active) return;
+      const { data, error } = await sb
+        .from('school_data_slices')
+        .select('payload, updated_at')
+        .eq('slice_key', 'workspace')
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        console.error('Supabase workspace load error:', error.message);
+        setCloudStatus('error');
+        return;
+      }
+      if (data?.payload) {
+        seen = data.updated_at;
+        applyRemotePayload(data.payload);
+      }
+      if (hydratedUserRef.current !== authUser.id) {
         if (!data?.payload) lastPushedRef.current = JSON.stringify(createSeedState());
         hydratedUserRef.current = authUser.id;
-        setCloudStatus('synced');
-      });
+      }
+      setCloudStatus('synced');
+    };
+    // Queued behind saves so an older copy never overwrites a newer one.
+    const queuePull = () => {
+      saveQueueRef.current = saveQueueRef.current.then(pull).catch(() => setCloudStatus('error'));
+    };
+    queuePull();
+
+    // Live events can be missed or too large to carry the data, so also check the save time.
+    const check = async () => {
+      if (document.hidden || hydratedUserRef.current !== authUser.id) return;
+      const { data } = await sb.from('school_data_slices').select('updated_at').eq('slice_key', 'workspace').maybeSingle();
+      if (active && data && data.updated_at !== seen) queuePull();
+    };
+    const timer = window.setInterval(() => void check(), 10000);
+    const onShow = () => void check();
+    document.addEventListener('visibilitychange', onShow);
 
     const channel = sb
       .channel('school-workspace-sync')
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'school_data_slices',
-          filter: 'slice_key=eq.workspace',
-        },
-        (payload) => {
-          const row = payload.new as { payload?: unknown; updated_by?: string } | undefined;
-          if (row?.payload && row.updated_by !== authUser.id) {
-            applyRemotePayload(row.payload);
-          }
-          if (active) setCloudStatus('synced');
-        }
+        { event: '*', schema: 'public', table: 'school_data_slices', filter: 'slice_key=eq.workspace' },
+        () => void check()
       )
       .subscribe();
 
     return () => {
       active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
       void sb.removeChannel(channel);
     };
   }, [authReady, authUser]);
@@ -962,12 +974,36 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     []
   );
 
+  // Learners have no database session, so their portal refreshes itself.
+  useEffect(() => {
+    if (session?.role !== 'learner') return;
+    let busy = false;
+    const refresh = async () => {
+      const login = learnerLoginRef.current;
+      if (!supabase || !login || busy || document.hidden || learnerWritesRef.current > 0) return;
+      busy = true;
+      const { data } = await supabase.functions.invoke('learner-portal', { body: login });
+      busy = false;
+      if (data?.data && learnerLoginRef.current === login && learnerWritesRef.current === 0) {
+        setState((prev) => ({ ...prev, ...(data.data as Partial<SchoolState>) }));
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 10000);
+    const onShow = () => void refresh();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [session?.role, session?.userId]);
+
   const setPortalAudience = useCallback((audience: 'student' | 'parent') => {
     setSession((prev) => (prev ? { ...prev, portalAudience: audience } : prev));
   }, []);
 
   const signOut = useCallback(() => {
     if (session?.role === 'learner') setState(createSeedState());
+    learnerLoginRef.current = null;
     lastPushedRef.current = '';
     setSession(null);
     setAuthUser(null);
@@ -4012,9 +4048,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const learner = state.learners.find((l) => l.id === learnerId);
       const actor = getActorInfo();
       if (session?.role === 'learner' && supabase && learnerLoginRef.current) {
+        learnerWritesRef.current++;
         void supabase.functions
           .invoke('learner-portal', { body: { ...learnerLoginRef.current, avatar: avatarDataUrl } })
           .then(({ data, error }) => {
+            learnerWritesRef.current--;
             if (error || data?.error) notify('Photo was not saved. Please sign in again and retry.', 'warning');
           });
       }
@@ -4221,8 +4259,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...prev,
         chatMessages: [...(prev.chatMessages ?? []), msg],
       }));
+      if (session?.role === 'learner' && supabase && learnerLoginRef.current) {
+        learnerWritesRef.current++;
+        void supabase.functions
+          .invoke('learner-portal', { body: { ...learnerLoginRef.current, chat: payload } })
+          .then(({ data, error }) => {
+            learnerWritesRef.current--;
+            if (error || !data?.saved) notify('Message was not delivered. Please send it again.', 'warning');
+          });
+      }
     },
-    [getActorInfo]
+    [getActorInfo, session, notify]
   );
 
   const termRank = (t: TermId) => (t === 'T1' ? 1 : t === 'T2' ? 2 : 3);

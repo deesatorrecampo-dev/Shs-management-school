@@ -721,6 +721,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
     if (senderRole === 'teacher' || senderRole === 'adviser') {
       return state.teachers.find((t) => t.id === senderId)?.avatarDataUrl;
     }
+    if (senderRole === 'admin') return state.meta.adminAvatarDataUrl;
     return undefined;
   };
 
@@ -913,7 +914,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
                       >
                         {!isMine && (
                           <AvatarCircle
-                            src={getSenderAvatar(m.senderId, m.senderRole)}
+                            src={getSenderAvatar(m.senderId, m.senderRole) ?? m.senderAvatar}
                             name={m.senderName}
                             size="xs"
                           />
