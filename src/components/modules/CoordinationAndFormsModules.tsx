@@ -310,7 +310,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       )}
       <div className="pt-6 text-sm text-[#0f2748]">
         Checked by:
-        <div className="mt-6 font-extrabold uppercase">Maryknoll C. Gaylawan</div>
+        <div className="mt-6 font-extrabold uppercase">{state.teachers.find((t) => t.isShsCoordinator)?.name ?? ''}</div>
         <div>SHS Coordinator</div>
       </div>
     </div>

@@ -13,7 +13,7 @@ import { LearnerPortal } from './components/LearnerPortal';
 import { ToastStack } from './components/Toast';
 
 const AppRouter: React.FC = () => {
-  const { session } = useSchool();
+  const { session, state } = useSchool();
 
   if (!session) {
     return <LoginView />;
@@ -25,7 +25,10 @@ const AppRouter: React.FC = () => {
     case 'teacher':
       return <TeacherPortal teacherId={session.userId} />;
     case 'adviser':
-      return <AdviserPortal teacherId={session.userId} />;
+      // Coordinators and grade leaders need the Teacher Portal, which holds their modules.
+      return state.teachers.some((t) => t.id === session.userId && (t.isShsCoordinator || t.gradeLeaderLevel))
+        ? <TeacherPortal teacherId={session.userId} />
+        : <AdviserPortal teacherId={session.userId} />;
     case 'learner':
       return (
         <LearnerPortal
