@@ -1,4 +1,7 @@
 import { SubjectOptions } from '../Extras';
+import { BulkLrn } from '../BulkLrn';
+import { scheduleLabel } from '../../utils/scheduleLabel';
+import { resizeImageFileToDataUrl } from '../../utils/image';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
@@ -76,38 +79,6 @@ function AvatarCircle({
   );
 }
 
-function resizeImageFileToDataUrl(file: File, onDone: (dataUrl: string) => void, onError: () => void) {
-  const reader = new FileReader();
-  reader.onload = () => {
-    const src = typeof reader.result === 'string' ? reader.result : '';
-    if (!src) {
-      onError();
-      return;
-    }
-    const img = new Image();
-    img.onload = () => {
-      const maxSize = 200;
-      const size = Math.min(img.width, img.height);
-      const sx = Math.max(0, (img.width - size) / 2);
-      const sy = Math.max(0, (img.height - size) / 2);
-      const target = Math.min(maxSize, size);
-      const canvas = document.createElement('canvas');
-      canvas.width = target;
-      canvas.height = target;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        onError();
-        return;
-      }
-      ctx.drawImage(img, sx, sy, size, size, 0, 0, target, target);
-      onDone(canvas.toDataURL('image/jpeg', 0.8));
-    };
-    img.onerror = onError;
-    img.src = src;
-  };
-  reader.onerror = onError;
-  reader.readAsDataURL(file);
-}
 
 /* ============================================================================
    1. ANNOUNCEMENTS FEED (Matches Dashboard Screenshot 2)
@@ -1004,6 +975,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
    3. LEARNER STATUS (Dropped out / Transferred out synced to Class Record & Attendance)
 ============================================================================ */
 interface LearnerStatusModuleProps {
+  initialMonth?: string;
   scopeSectionIds?: string[];
 }
 
@@ -1024,7 +996,7 @@ const TRANSFER_REASONS = [
   'Others',
 ];
 
-export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeSectionIds }) => {
+export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeSectionIds, initialMonth }) => {
   const { state, activeTerm, setLearnerStatus } = useSchool();
 
   const sections = useMemo(() => {
@@ -1044,7 +1016,7 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
     return out;
   }, [state.meta.schoolYearStart, state.meta.schoolYearEnd]);
   const thisMonth = new Date().toLocaleDateString('en-CA').slice(0, 7);
-  const [month, setMonth] = useState(months.includes(thisMonth) ? thisMonth : months[0]);
+  const [month, setMonth] = useState(initialMonth ?? (months.includes(thisMonth) ? thisMonth : months[0]));
   const monthLabel = (m: string) => new Date(`${m}-15`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
   const selectedTerm: TermId = [...state.terms].reverse().find((t) => t.startDate.slice(0, 7) <= month)?.id ?? activeTerm;
   const startMonth = (r: { effectiveMonth?: string; updatedAt: string }) => r.effectiveMonth ?? r.updatedAt.slice(0, 7);
@@ -1263,7 +1235,6 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
 
   const [tagSubjectId, setTagSubjectId] = useState(state.subjects[0]?.id ?? '');
   const [tagTeacherId, setTagTeacherId] = useState(state.teachers[0]?.id ?? '');
-  const [tagSchedule, setTagSchedule] = useState('Mon/Wed 8:00–9:00 AM');
 
   const [lrn, setLrn] = useState('');
   const [lastName, setLastName] = useState('');
@@ -1309,7 +1280,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
       sectionId: section.id,
       subjectId: tagSubjectId,
       teacherId: tagTeacherId,
-      schedule: tagSchedule.trim() || 'TBA',
+      schedule: '',
       weights: subject?.defaultWeights ?? { WW: 25, PT: 50, QA: 25 },
     });
     if (!res.ok) {
@@ -1384,13 +1355,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
               </select>
             </div>
             <div className="flex gap-2">
-              <input
-                type="text"
-                value={tagSchedule}
-                onChange={(e) => setTagSchedule(e.target.value)}
-                placeholder="Schedule (e.g. Mon/Wed 8:00 AM)"
-                className="flex-1 rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs"
-              />
+              <p className="flex-1 self-center text-[11px] text-[#5a6a86]">Class time is set in the Scheduler.</p>
               <button type="submit" className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">
                 Add Class
               </button>
@@ -1440,7 +1405,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                       {sub?.code} — {sub?.title}
                     </div>
                     <div className="text-[11px] text-[#5a6a86]">
-                      {getTeacherName(asgn.teacherId)} · {asgn.schedule}
+                      {getTeacherName(asgn.teacherId)} · {scheduleLabel(state.schedules, asgn)}
                     </div>
                   </div>
                   <button
@@ -1544,6 +1509,8 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
           </div>
         </section>
       </div>
+
+      <BulkLrn sections={[section]} />
     </div>
   );
 };

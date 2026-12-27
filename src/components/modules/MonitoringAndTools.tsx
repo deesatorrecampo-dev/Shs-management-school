@@ -1439,6 +1439,7 @@ export const PhHolidaysModule: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editNoClass, setEditNoClass] = useState(true);
 
+  const [editingDepEdId, setEditingDepEdId] = useState('');
   const [depEdTitle, setDepEdTitle] = useState('');
   const [depEdStart, setDepEdStart] = useState('2027-01-04');
   const [depEdEnd, setDepEdEnd] = useState('2027-01-08');
@@ -1499,6 +1500,8 @@ export const PhHolidaysModule: React.FC = () => {
       endDate: depEdEnd && depEdEnd >= depEdStart ? depEdEnd : depEdStart,
       kind: depEdKind,
     });
+    if (editingDepEdId) deleteDepEdCalendarEntry(editingDepEdId);
+    setEditingDepEdId('');
     setDepEdTitle('');
   };
 
@@ -1691,7 +1694,7 @@ export const PhHolidaysModule: React.FC = () => {
             className="gp-btn-navy inline-flex items-center justify-center gap-1 rounded-full px-4 py-2 text-xs font-extrabold sm:col-span-2"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Block
+            {editingDepEdId ? 'Save Block' : 'Add Block'}
           </button>
         </form>
 
@@ -1713,6 +1716,19 @@ export const PhHolidaysModule: React.FC = () => {
                     {b.title}
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingDepEdId(b.id);
+                    setDepEdTitle(b.title);
+                    setDepEdStart(b.startDate);
+                    setDepEdEnd(b.endDate);
+                    setDepEdKind(b.kind);
+                  }}
+                  className="ml-auto rounded-full border border-[#cfdceb] bg-white px-3 py-1 text-xs font-extrabold text-[#0f2748]"
+                >
+                  Edit
+                </button>
                 <button
                   type="button"
                   onClick={() => deleteDepEdCalendarEntry(b.id)}

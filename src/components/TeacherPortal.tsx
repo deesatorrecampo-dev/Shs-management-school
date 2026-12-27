@@ -1,4 +1,6 @@
 import { ParentProofs } from './ParentConfirmations';
+import { StatusGate, useDueStatusMonth } from './StatusGate';
+import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
@@ -110,6 +112,7 @@ interface TeacherPortalProps {
 
 export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const {
+    updateTeacherAvatar,
     state,
     activeTerm,
     setActiveTerm,
@@ -143,6 +146,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const advisorySection = adviserTag
     ? state.sections.find((s) => s.id === adviserTag.sectionId)
     : undefined;
+  const dueStatusMonth = useDueStatusMonth(advisorySection?.id);
 
   // Strict privacy scope: ONLY assignments tagged to this teacher
   const myAssignments = useMemo(
@@ -862,6 +866,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         variant="teacher"
         roleLabel="Subject Teacher"
         userName={teacher?.name ?? 'Teacher'}
+        userAvatarUrl={teacher?.avatarDataUrl}
+        onAvatarChange={(url) => updateTeacherAvatar(teacherId, url)}
         userSubtext={teacher?.department ?? 'Faculty'}
         navItems={navItems}
         activeNav={tab}
@@ -888,6 +894,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       roleLabel={roleLabel}
       userName={teacher?.name ?? 'Teacher'}
       userAvatarUrl={teacher?.avatarDataUrl}
+      onAvatarChange={(url) => updateTeacherAvatar(teacherId, url)}
       userSubtext={
         advisorySection
           ? `${myAssignments.length} classes · Adviser: ${advisorySection.name}`
@@ -1107,7 +1114,21 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'faculty-chat' && <FacultyChatModule mode="teacher" teacherId={teacherId} />}
 
       {/* Learner Status (Active / Dropped out / Transferred out synced to Class Record & Attendance) */}
-      {tab === 'status' && <LearnerStatusModule scopeSectionIds={teacherSectionIds} />}
+      {dueStatusMonth && advisorySection && (
+        <StatusGate
+          sectionId={advisorySection.id}
+          month={dueStatusMonth}
+          reviewing={tab === 'status'}
+          onReview={() => setTab('status')}
+        />
+      )}
+      {tab === 'status' && (
+        <LearnerStatusModule
+          key={dueStatusMonth ?? 'status'}
+          scopeSectionIds={dueStatusMonth && advisorySection ? [advisorySection.id] : teacherSectionIds}
+          initialMonth={dueStatusMonth}
+        />
+      )}
 
       {/* DLL Submissions & Medical Requests */}
       {tab === 'dll' && <DllMonitoringModule mode="teacher" teacherId={teacherId} />}
@@ -1250,7 +1271,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             </div>
 
             <div className="hidden text-xs font-medium text-blue-100/85 xl:block">
-              {activeAssignment.schedule} ·{' '}
+              {scheduleLabel(state.schedules, activeAssignment)} ·{' '}
               <span className="font-mono font-bold text-[#f6dc82]">
                 WW {activeAssignment.weights.WW}% · PT {activeAssignment.weights.PT}% · QA{' '}
                 {activeAssignment.weights.QA}%

@@ -186,6 +186,8 @@ interface SchoolContextValue {
   setPlusPoints: (assignmentId: string, termId: TermId, learnerId: string, points: number) => void;
   updateLearnerAvatar: (learnerId: string, avatarDataUrl: string | null) => void;
   updateTeacherAvatar: (teacherId: string, avatarDataUrl: string | null) => void;
+  updateLearnerLrns: (updates: Record<string, string>) => void;
+  confirmLearnerStatus: (sectionId: string, month: string) => void;
   // Announcements
   createAnnouncement: (payload: {
     title: string;
@@ -436,6 +438,7 @@ function loadInitialState(): SchoolState {
             parsed.learnerStatuses && typeof parsed.learnerStatuses === 'object'
               ? parsed.learnerStatuses
               : {},
+          statusConfirmations: parsed.statusConfirmations ?? {},
           schoolArchives: Array.isArray(parsed.schoolArchives) ? parsed.schoolArchives : [],
           depEdCalendar:
             Array.isArray(parsed.depEdCalendar) && parsed.depEdCalendar.length > 0
@@ -4047,6 +4050,40 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [notify]
   );
 
+  const updateLearnerLrns = useCallback(
+    (updates: Record<string, string>) => {
+      const actor = getActorInfo();
+      const count = Object.keys(updates).length;
+      setState((prev) => ({
+        ...prev,
+        learners: prev.learners.map((l) => (updates[l.id] ? { ...l, lrn: updates[l.id] } : l)),
+        activityLogs: appendLog(prev, {
+          ...actor,
+          action: 'Bulk Updated LRNs',
+          category: 'learner',
+          details: `Updated the LRN of ${count} learner(s).`,
+        }),
+      }));
+      notify(`Saved ${count} LRN(s).`);
+    },
+    [getActorInfo, notify]
+  );
+
+  const confirmLearnerStatus = useCallback(
+    (sectionId: string, month: string) => {
+      const actor = getActorInfo();
+      setState((prev) => ({
+        ...prev,
+        statusConfirmations: {
+          ...prev.statusConfirmations,
+          [`${sectionId}|${month}`]: { at: new Date().toISOString(), by: actor.actorName },
+        },
+      }));
+      notify('Learner status confirmed for the month.');
+    },
+    [getActorInfo, notify]
+  );
+
   const createAnnouncement = useCallback(
     (payload: {
       title: string;
@@ -4459,6 +4496,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         restoreDefaultPhHolidays,
         addDepEdCalendarEntry,
         deleteDepEdCalendarEntry,
+        updateLearnerLrns,
+        confirmLearnerStatus,
         submitAttendanceToLis,
         verifyAttendanceSubmission,
         submitDll,

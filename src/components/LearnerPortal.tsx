@@ -1,4 +1,5 @@
 import { ParentConfirm } from './ParentConfirm';
+import { scheduleLabel } from '../utils/scheduleLabel';
 import { ChatBubble } from './ChatBubble';
 import { AnnouncementSpotlight } from './DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
@@ -341,6 +342,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       userName={formatLearnerFullName(learner)}
       userSubtext={`${getSectionName(learner.sectionId)} · @${learner.portalUsername}`}
       userAvatarUrl={learner.avatarDataUrl}
+      onAvatarChange={audience === 'parent' ? undefined : (url) => updateLearnerAvatar(learner.id, url)}
       navItems={navItems}
       activeNav={tab}
       onSelectNav={(id) => setTab(id as LearnerTab)}
@@ -596,7 +598,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                           </span>
                         </div>
                         <div className="text-xs text-[#5a6a86]">
-                          {row.teacherName} · {row.assignment.schedule}
+                          {row.teacherName} · {scheduleLabel(state.schedules, row.assignment)}
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
@@ -903,7 +905,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                       </div>
                       <div className="mt-0.5 text-xs text-[#5a6a86]">
                         Teacher: <strong className="text-[#334b6b]">{teacherName}</strong> ·{' '}
-                        {asgn.schedule}
+                        {scheduleLabel(state.schedules, asgn)}
                       </div>
                     </div>
                     <div className="flex items-center gap-4 shrink-0">

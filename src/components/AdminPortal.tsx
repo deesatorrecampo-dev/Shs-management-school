@@ -134,7 +134,7 @@ type AdminTab =
   | 'lead-enrollment';
 
 export const AdminPortal: React.FC = () => {
-  const { state, activeTerm, toggleTermLock } = useSchool();
+  const { updateSchoolMeta, state, activeTerm, toggleTermLock } = useSchool();
   const [tab, setTab] = useState<AdminTab>('overview');
 
   const openAnecdotalCount = useMemo(
@@ -358,6 +358,8 @@ export const AdminPortal: React.FC = () => {
       variant="teacher"
       roleLabel="School Administrator"
       userName="School Admin"
+      userAvatarUrl={state.meta.adminAvatarDataUrl}
+      onAvatarChange={(url) => updateSchoolMeta({ adminAvatarDataUrl: url })}
       userSubtext={`${state.meta.name} · S.Y. ${state.meta.schoolYear}`}
       navItems={navItems}
       activeNav={tab}

@@ -1,4 +1,6 @@
 import { BulkLearners, SubjectOptions } from '../Extras';
+import { BulkLrn } from '../BulkLrn';
+import { scheduleLabel } from '../../utils/scheduleLabel';
 import { FacultyLoginControls, BulkFacultyLogins } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -118,7 +120,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
   const [tagSectionId, setTagSectionId] = useState(state.sections[0]?.id ?? '');
   const [tagSubjectId, setTagSubjectId] = useState(state.subjects[0]?.id ?? '');
   const [tagTeacherId, setTagTeacherId] = useState(state.teachers[0]?.id ?? '');
-  const [tagSchedule, setTagSchedule] = useState('');
   const [tagWW, setTagWW] = useState(25);
   const [tagPT, setTagPT] = useState(50);
   const [tagQA, setTagQA] = useState(25);
@@ -195,14 +196,13 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       sectionId: tagSectionId,
       subjectId: tagSubjectId,
       teacherId: tagTeacherId,
-      schedule: tagSchedule,
+      schedule: '',
       weights: { WW: Number(tagWW), PT: Number(tagPT), QA: Number(tagQA) },
     });
     if (!res.ok) {
       setTagErr(res.error ?? 'Could not tag teacher.');
       return;
     }
-    setTagSchedule('');
     setShowTagModal(false);
   };
 
@@ -406,7 +406,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                         </div>
                         <div className="text-xs text-[#5a6a86]">{sub?.title}</div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#334b6b]">{asgn.schedule}</td>
+                      <td className="px-4 py-3 text-xs text-[#334b6b]">{scheduleLabel(state.schedules, asgn)}</td>
                       <td className="px-4 py-3 font-mono text-[11px] text-[#5a6a86] tabular-nums">
                         {asgn.weights.WW}/{asgn.weights.PT}/{asgn.weights.QA}
                       </td>
@@ -873,16 +873,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               ))}
             </select>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Schedule</label>
-            <input
-              type="text"
-              value={tagSchedule}
-              onChange={(e) => setTagSchedule(e.target.value)}
-              placeholder="e.g. Mon–Thu · 08:00–09:00 AM"
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
-            />
-          </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="mb-1 block text-xs font-bold text-[#1d4f91]">WW (%)</label>
@@ -1197,6 +1187,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
           </div>
         </form>
       </Modal>
+      {subTab === 'tagging' && <BulkLrn sections={state.sections} />}
+
     </div>
   );
 };

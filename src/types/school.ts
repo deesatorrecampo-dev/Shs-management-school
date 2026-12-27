@@ -541,6 +541,7 @@ export interface SchoolMeta {
   principalName: string;
   address?: string;
   contactEmail?: string;
+  adminAvatarDataUrl?: string;
   attendanceDeadlineDay?: number; // 1–31 (default 30)
   attendanceAutoSubmit?: boolean; // default true
   currentWeekNumber?: number; // 1–12 (default 6)
@@ -594,6 +595,8 @@ export interface SchoolState {
   chatMessages?: ChatMessage[];
   // Learner Status (Active / Dropped out / Transferred out) synced to Class Record & Attendance
   learnerStatuses?: Record<string, LearnerStatusRecord>;
+  // "<sectionId>|<YYYY-MM>" -> adviser confirmed learner status for that month
+  statusConfirmations?: Record<string, { at: string; by: string }>;
   // School Archives (Admin only)
   schoolArchives?: SchoolArchiveEntry[];
   // DepEd Academic Calendar blocks & Adviser Attendance Submissions to LIS / Admin

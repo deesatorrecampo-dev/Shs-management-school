@@ -1,4 +1,5 @@
 import { ChangePasswordButton } from './FacultyLoginControls';
+import { resizeImageFileToDataUrl } from '../utils/image';
 import React, { useEffect, useState } from 'react';
 import { Bell, ChevronDown, ChevronLeft, Lock, LogOut, Menu, X } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -36,6 +37,7 @@ interface AppShellProps {
   userName: string;
   userSubtext: string;
   userAvatarUrl?: string;
+  onAvatarChange?: (dataUrl: string) => void;
   navItems: NavItem[];
   activeNav: string;
   onSelectNav: (id: string) => void;
@@ -65,6 +67,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   userName,
   userSubtext,
   userAvatarUrl,
+  onAvatarChange,
   navItems,
   activeNav,
   onSelectNav,
@@ -641,7 +644,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
             </div>
 
-            <div className="hidden items-center gap-2.5 rounded-full border border-[#e3eaf4] bg-[#f8fafd] py-1 pr-3.5 pl-1.5 sm:flex">
+            <div className="flex items-center gap-2.5 rounded-full border border-[#e3eaf4] bg-[#f8fafd] py-1 pr-1.5 pl-1.5 sm:pr-3.5">
+              <label title="Change profile photo" className={onAvatarChange ? 'cursor-pointer rounded-full focus-within:outline-2' : ''}>
               {userAvatarUrl ? (
                 <img
                   src={userAvatarUrl}
@@ -653,7 +657,22 @@ export const AppShell: React.FC<AppShellProps> = ({
                   {getInitials(userName)}
                 </div>
               )}
-              <div className="leading-tight max-w-[160px]">
+                {onAvatarChange && (
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label="Change profile photo"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file?.type.startsWith('image/'))
+                        resizeImageFileToDataUrl(file, onAvatarChange, () => alert('Could not load that image.'));
+                    }}
+                  />
+                )}
+              </label>
+              <div className="hidden leading-tight max-w-[160px] sm:block">
                 <div className="truncate text-xs font-bold text-[#0f2748]">{userName}</div>
                 <div className="truncate text-[10.5px] text-[#5a6a86]">{userSubtext}</div>
               </div>
