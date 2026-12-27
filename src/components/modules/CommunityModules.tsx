@@ -1003,7 +1003,7 @@ const TRANSFER_REASONS = [
 ];
 
 export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeSectionIds, initialMonth }) => {
-  const { state, activeTerm, setLearnerStatus } = useSchool();
+  const { state, activeTerm, setLearnerStatus, setSf4Move } = useSchool();
 
   const sections = useMemo(() => {
     if (!scopeSectionIds) return state.sections;
@@ -1120,6 +1120,15 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {([['transferIn', 'Transferred in'], ['nlpa', 'NLPA']] as const).map(([key, label]) => {
+                  const since = state.sf4Moves?.[learner.id]?.[key];
+                  return (
+                    <label key={key} className="flex items-center gap-1 text-xs font-bold text-[#0f2748]">
+                      <input type="checkbox" className="h-5 w-5" checked={Boolean(since && since <= month)} onChange={(e) => setSf4Move(learner.id, key, e.target.checked ? month : '')} />
+                      {label}{since && since < month ? ` (since ${monthLabel(since)})` : ''}
+                    </label>
+                  );
+                })}
                 <select
                   value={val}
                   aria-label={`Status for ${formatLearnerFullName(learner)}`}

@@ -600,6 +600,10 @@ export interface SchoolState {
   learnerStatuses?: Record<string, LearnerStatusRecord>;
   // "<sectionId>|<YYYY-MM>" -> adviser confirmed learner status for that month
   statusConfirmations?: Record<string, { at: string; by: string }>;
+  // SF4: transfer-in / NLPA month per learner, personnel details per teacher, report settings
+  sf4Moves?: Record<string, { transferIn?: string; nlpa?: string }>;
+  sf4Staff?: Record<string, { position?: string; major?: string; ancillary?: string; residence?: string }>;
+  sf4Settings?: { district?: string; deaths?: Record<string, number> };
   // School Archives (Admin only)
   schoolArchives?: SchoolArchiveEntry[];
   // DepEd Academic Calendar blocks & Adviser Attendance Submissions to LIS / Admin

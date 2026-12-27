@@ -40,6 +40,7 @@ import {
   Users,
   Trophy,
 } from 'lucide-react';
+import { Sf4Module } from './modules/Sf4Module';
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
 import { WelcomeBanner } from './WelcomeBanner';
@@ -133,7 +134,8 @@ type AdminTab =
   | 'lead-itl'
   | 'lead-jdvp'
   | 'lead-dll'
-  | 'lead-enrollment';
+  | 'lead-enrollment'
+  | 'lead-sf4';
 
 export const AdminPortal: React.FC = () => {
   const { updateSchoolMeta, state, activeTerm, toggleTermLock } = useSchool();
@@ -272,6 +274,7 @@ export const AdminPortal: React.FC = () => {
       children: [
         { id: 'lead-itl', label: 'Teaching Loads & ITLs' },
         { id: 'lead-enrollment', label: 'Monthly Enrollment' },
+        { id: 'lead-sf4', label: 'SF4 Monthly Report' },
         { id: 'lead-dll', label: 'DLL Monitoring' },
         { id: 'lead-jdvp', label: 'JDVP / OJT Monitor' },
       ],
@@ -351,6 +354,7 @@ export const AdminPortal: React.FC = () => {
     archives: { section: 'MANAGEMENT', page: 'School Archives' },
     'lead-itl': { section: 'SHS COORDINATION', page: 'Teaching Loads & ITLs' },
     'lead-enrollment': { section: 'SHS COORDINATION', page: 'Monthly Enrollment Count' },
+    'lead-sf4': { section: 'SHS COORDINATION', page: 'School Form 4 (SF4)' },
     'lead-dll': { section: 'SHS COORDINATION', page: 'DLL Submission Monitoring' },
     'lead-jdvp': { section: 'SHS COORDINATION', page: 'Grade 12 JDVP / OJT Monitoring' },
   };
@@ -653,6 +657,7 @@ export const AdminPortal: React.FC = () => {
       {/* SHS COORDINATION */}
       {tab === 'lead-itl' && <ItlPostingModule />}
       {tab === 'lead-enrollment' && <MonthlyEnrollmentModule />}
+      {tab === 'lead-sf4' && <Sf4Module />}
       {tab === 'lead-dll' && <DllMonitoringModule mode="admin" />}
       {tab === 'lead-jdvp' && <JdvpMonitoringModule />}
     </AppShell>

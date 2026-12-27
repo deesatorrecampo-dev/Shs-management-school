@@ -352,6 +352,9 @@ interface SchoolContextValue {
     fileLink?: string;
   }) => void;
   reviewDllSubmission: (id: string, remarks?: string) => void;
+  setSf4Move: (learnerId: string, key: 'transferIn' | 'nlpa', month: string) => void;
+  setSf4Staff: (teacherId: string, key: 'position' | 'major' | 'ancillary' | 'residence', value: string) => void;
+  setSf4Settings: (patch: { district?: string; deaths?: Record<string, number> }) => void;
   setDllStatus: (teacherId: string, termId: TermId, weekNumber: number, status: DllSubmission['status'] | 'none') => void;
   notifyMissingDllTeachers: (termId: TermId, weekNumber: number, teacherIds: string[]) => void;
   sendFacultyChatMessage: (payload: {
@@ -4144,6 +4147,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [getActorInfo, notify]
   );
 
+  // SF4 inputs are keyed maps, so two people saving different entries both keep theirs.
+  const setSf4Move = useCallback((learnerId: string, key: 'transferIn' | 'nlpa', month: string) => {
+    setState((prev) => ({ ...prev, sf4Moves: { ...prev.sf4Moves, [learnerId]: { ...prev.sf4Moves?.[learnerId], [key]: month } } }));
+  }, []);
+  const setSf4Staff = useCallback((teacherId: string, key: 'position' | 'major' | 'ancillary' | 'residence', value: string) => {
+    setState((prev) => ({ ...prev, sf4Staff: { ...prev.sf4Staff, [teacherId]: { ...prev.sf4Staff?.[teacherId], [key]: value } } }));
+  }, []);
+  const setSf4Settings = useCallback((patch: { district?: string; deaths?: Record<string, number> }) => {
+    setState((prev) => ({ ...prev, sf4Settings: { ...prev.sf4Settings, ...patch, deaths: { ...prev.sf4Settings?.deaths, ...patch.deaths } } }));
+  }, []);
+
   const confirmLearnerStatus = useCallback(
     (sectionId: string, month: string) => {
       const actor = getActorInfo();
@@ -4565,6 +4579,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         sendChatMessage,
         setLearnerStatus,
         setDllStatus,
+        setSf4Move,
+        setSf4Staff,
+        setSf4Settings,
         addGradeApprovalComment,
         getLearnerStatusForTerm,
         isLearnerExcludedInTerm,
