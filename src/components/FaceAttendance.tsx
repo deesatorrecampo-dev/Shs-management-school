@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 
 const BASE = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/';
 let ready: Promise<any> | null = null;
-const load = () =>
+export const loadFaceApi = () =>
   (ready ??= new Promise<any>((ok, no) => {
     const s = document.createElement('script');
     s.src = BASE + 'dist/face-api.js';
@@ -28,6 +28,21 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   const box = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState('');
   const video = useRef<HTMLVideoElement>(null);
+  const announced = useRef(new Set<string>());
+  const audio = useRef<AudioContext | null>(null);
+  const [flash, setFlash] = useState('');
+  const announce = (who: string) => {
+    setFlash(who);
+    window.setTimeout(() => setFlash(''), 2500);
+    const a = audio.current;
+    if (!a) return;
+    const o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = 880;
+    g.gain.value = 0.2;
+    o.connect(g).connect(a.destination);
+    o.start();
+    o.stop(a.currentTime + 0.18);
+  };
   const mark = useRef((id: string) => onPresent(id, markAs));
   mark.current = (id: string) => onPresent(id, markAs);
   const name = (l: L) => `${l.lastName}, ${l.firstName}`;
@@ -40,7 +55,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   };
 
   const read = async () => {
-    const api = await load();
+    const api = await loadFaceApi();
     const v = video.current;
     if (!v?.videoWidth) return { api, found: [] as any[] };
     const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
@@ -59,7 +74,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       if (off) return s.getTracks().forEach((t) => t.stop());
       stream = s;
       video.current!.srcObject = s;
-      await load();
+      await loadFaceApi();
       setMsg('Look at the camera, one learner at a time.');
     }).catch(() => setMsg('Camera or face model could not load. Allow camera access and check the internet.'));
     return () => { off = true; stream?.getTracks().forEach((t) => t.stop()); };
@@ -82,6 +97,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
           const [best, next] = ranked;
           if (best && best.d < 0.5 && (!next || next.d - best.d > 0.05)) {
             if (last === best.l.id) {
+              if (!announced.current.has(best.l.id)) { announced.current.add(best.l.id); announce(name(best.l)); }
               mark.current(best.l.id);
               setScanned((x) => (x.includes(best.l.id) ? x : [...x, best.l.id]));
               setMsg(`✓ ${name(best.l)} marked present`);
@@ -164,7 +180,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
 
   return (
     <>
-      <button type="button" onClick={() => setMode('scan')} className="gp-btn-navy rounded-xl px-4 py-2 text-xs font-extrabold">Scan faces</button>
+      <button type="button" onClick={() => { audio.current ??= new AudioContext(); announced.current.clear(); setMode('scan'); }} className="gp-btn-navy rounded-xl px-4 py-2 text-xs font-extrabold">Scan faces</button>
       <button type="button" onClick={() => setMode('register')} className="gp-btn-line rounded-xl px-4 py-2 text-xs font-bold">Register face</button>
       {mode && (
         <div ref={box} className="fixed inset-0 z-50 overflow-auto bg-white">
@@ -175,7 +191,8 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
               <div>
                 <div className="relative">
                   <video ref={video} autoPlay muted playsInline className="aspect-video w-full rounded-2xl bg-black object-contain" />
-                  <div className="pointer-events-none absolute left-1/2 top-1/2 h-3/5 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white/70" />
+                  {['left-[32%] top-[12%] border-l-4 border-t-4', 'right-[32%] top-[12%] border-r-4 border-t-4', 'bottom-[12%] left-[32%] border-b-4 border-l-4', 'bottom-[12%] right-[32%] border-b-4 border-r-4'].map((c) => <span key={c} className={`pointer-events-none absolute h-10 w-10 ${flash ? 'border-emerald-400' : 'border-white'} ${c}`} />)}
+                  {flash && <div role="status" className="absolute inset-x-4 bottom-4 rounded-xl bg-emerald-600 p-3 text-center text-lg font-extrabold text-white">✓ {flash}</div>}
                 </div>
                 <p className="my-2 text-sm font-bold">{msg}</p>
                 {!scan && (

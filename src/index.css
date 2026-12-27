@@ -324,3 +324,8 @@
 }
 
 *:fullscreen { overflow: auto; background: #f4f7fb; padding: 16px; }
+
+/* Glossy surfaces */
+.gp-card { background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%); box-shadow: inset 0 1px 0 #fff, 0 14px 34px rgba(15,39,72,.09), 0 2px 4px rgba(15,39,72,.05); }
+.gp-btn-navy, .gp-btn-gold { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(15,39,72,.18); }
+.gp-banner { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 16px 36px rgba(15,39,72,.22); }

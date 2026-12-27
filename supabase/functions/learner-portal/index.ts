@@ -37,6 +37,36 @@ Deno.serve(async (req) => {
     return reply({ error: 'Username or password did not match. Ask your section adviser for your current login slip.' });
   }
 
+  if (body.confirm) {
+    const c = body.confirm;
+    const text = (v: unknown) => String(v ?? '').trim().slice(0, 120);
+    const ok = (v: unknown, type: string) => typeof v === 'string' && v.startsWith(`data:image/${type};base64,`) && v.length < 150_000;
+    if (c.consent !== true || !['T1', 'T2', 'T3'].includes(c.termId) || !text(c.guardianName) || !text(c.relation) || !ok(c.photo, 'jpeg') || !ok(c.signature, 'png')) {
+      return reply({ error: 'The confirmation is incomplete.' });
+    }
+    const { error: saveError } = await db.from('parent_confirmations').upsert({
+      learner_id: learner.id, learner_name: `${learner.lastName}, ${learner.firstName}`, term_id: c.termId,
+      guardian_name: text(c.guardianName), relation: text(c.relation), photo: c.photo, signature: c.signature,
+      created_at: new Date().toISOString(),
+    }, { onConflict: 'learner_id,term_id' });
+    if (saveError) return reply({ error: 'Confirmation was not saved.' });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { data: row } = await db.from('school_data_slices')
+        .select('payload, updated_at').eq('slice_key', 'workspace').single();
+      if (!row) break;
+      const payload = row.payload as Row;
+      payload.parentAcknowledgements = [
+        ...(payload.parentAcknowledgements ?? []).filter((a: Row) => !(a.learnerId === learner.id && a.termId === c.termId)),
+        { learnerId: learner.id, termId: c.termId, guardianName: text(c.guardianName), acknowledgedAt: new Date().toISOString() },
+      ];
+      const { data: written } = await db.from('school_data_slices')
+        .update({ payload, updated_at: new Date().toISOString() })
+        .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
+      if (written?.length) return reply({ saved: true });
+    }
+    return reply({ error: 'Confirmation was not saved.' });
+  }
+
   // Save the learner's own photo.
   if (body.avatar !== undefined) {
     const avatar = body.avatar;

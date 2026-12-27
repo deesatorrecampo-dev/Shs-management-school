@@ -78,6 +78,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { state, activeTerm, setActiveTerm, signOut } = useSchool();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const seenKey = `gp_seen_${userName}`;
+  const [seen, setSeen] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(seenKey) ?? '[]'); } catch { return []; }
+  });
+  const noticeKeys = notifications.map((n) => `${n.id}|${n.title}`);
+  const unseen = noticeKeys.filter((k) => !seen.includes(k)).length;
+  const openBell = () => {
+    setBellOpen((v) => !v);
+    setSeen(noticeKeys);
+    try { localStorage.setItem(seenKey, JSON.stringify(noticeKeys)); } catch { /* storage blocked */ }
+  };
   const [mini, setMini] = useState<boolean>(() => {
     try {
       return localStorage.getItem(MINI_STORAGE_KEY) === '1';
@@ -561,14 +572,14 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setBellOpen((v) => !v)}
+                onClick={openBell}
                 aria-label="Open notifications"
                 className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e3f0] bg-[#f8fafd] text-[#0f2748] transition-colors hover:bg-[#eef4ff]"
               >
                 <Bell className="h-4 w-4" />
-                {notifications.length > 0 && (
+                {unseen > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white shadow-sm">
-                    {notifications.length > 99 ? '99+' : notifications.length}
+                    {unseen > 99 ? '99+' : unseen}
                   </span>
                 )}
               </button>

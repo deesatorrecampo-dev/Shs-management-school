@@ -187,11 +187,10 @@ export function getGradeRemarks(grade: number | null): string {
 
 export function getGradeDescriptor(grade: number | null): string {
   if (grade === null) return 'No Grade Yet';
-  if (grade >= 90) return 'Outstanding';
-  if (grade >= 85) return 'Very Satisfactory';
-  if (grade >= 80) return 'Satisfactory';
-  if (grade >= 75) return 'Fairly Satisfactory';
-  return 'Did Not Meet Expectations';
+  if (grade >= 90) return 'Advancing';
+  if (grade >= 80) return 'Benchmarking';
+  if (grade >= 75) return 'Connecting';
+  return 'Developing';
 }
 
 export function getHonorsLabel(average: number | null): string | null {

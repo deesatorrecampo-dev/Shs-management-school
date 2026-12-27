@@ -139,6 +139,8 @@ interface SchoolContextValue {
     gradeLeaderLevel?: string;
     isShsCoordinator?: boolean;
   }) => { ok: boolean; error?: string };
+  addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female' }[], sectionId: string) => { added: number; skipped: number[] };
+  getLearnerLogin: () => { username: string; pin: string } | null;
   addLearner: (payload: {
     lrn: string;
     firstName: string;
@@ -1431,6 +1433,38 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [state.learners, getActorInfo, getSectionName, notify]
   );
+
+  const addLearnersBulk = useCallback<SchoolContextValue['addLearnersBulk']>(
+    (rows, sectionId) => {
+      const actor = getActorInfo();
+      const names = state.learners.map((l) => l.portalUsername);
+      const lrns = new Set(state.learners.map((l) => l.lrn));
+      const skipped: number[] = [];
+      const made: Learner[] = [];
+      rows.forEach((r, i) => {
+        if (!/^\d{6,14}$/.test(r.lrn) || !r.firstName || !r.lastName || lrns.has(r.lrn)) return skipped.push(i + 1);
+        const portalUsername = generatePortalUsername(r.firstName, r.lastName, names);
+        names.push(portalUsername);
+        lrns.add(r.lrn);
+        made.push({
+          ...r, id: `lrn-${Date.now()}-${i}`, sectionId, middleInitial: r.middleInitial.slice(0, 1).toUpperCase(),
+          guardianName: 'Parent / Guardian', guardianRelation: 'Guardian', guardianContact: 'Not provided',
+          portalUsername, portalPin: generatePortalPin(), pinUpdatedAt: new Date().toISOString(), pinUpdatedBy: actor.actorName,
+        });
+      });
+      if (made.length) {
+        setState((prev) => ({
+          ...prev,
+          learners: [...prev.learners, ...made],
+          activityLogs: appendLog(prev, { ...actor, action: 'Enrolled Learners in Bulk', category: 'learner', sectionId, details: `Enrolled ${made.length} learners.` }),
+        }));
+      }
+      return { added: made.length, skipped };
+    },
+    [state.learners, getActorInfo]
+  );
+
+  const getLearnerLogin = useCallback(() => learnerLoginRef.current, []);
 
   const regenerateLearnerCredentials = useCallback(
     (learnerId: string) => {
@@ -4348,6 +4382,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateTrackName,
         addTeacher,
         addLearner,
+        addLearnersBulk,
+        getLearnerLogin,
         regenerateLearnerPin,
         regenerateLearnerCredentials,
         generateSectionPins,

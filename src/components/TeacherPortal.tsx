@@ -1,3 +1,5 @@
+import { BulkLearners, Desc, TopPerformers } from './Extras';
+import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
 import { AnnouncementSpotlight, DllStatusCard, ReceivedGradesCard } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
@@ -91,6 +93,7 @@ type TeacherTab =
   | 'adv-program'
   | 'adv-forms'
   | 'lead-scheduler'
+  | 'top'
   | 'adv-summary'
   | 'adv-setup'
   | 'adv-pins'
@@ -639,9 +642,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     const g = i.group ?? '';
     return g === 'Home' ? 0 : g.startsWith('My advisory') ? 1 : g === 'My teaching' ? 2 : g.startsWith('Records') ? 3 : 4;
   };
-  const navItems = [...baseNavItems].sort((a, b) => rank(a) - rank(b));
-  const received = navItems.find((i) => i.id === 'adv-summary');
-  if (received) navItems.splice(1, 0, ...navItems.splice(navItems.indexOf(received), 1).map((i) => ({ ...i, group: navItems[1].group })));
+  const sortedNav = [...baseNavItems].sort((a, b) => rank(a) - rank(b));
+  sortedNav.splice(1, 0, { id: 'top', label: 'Top Performers', icon: Table2, group: 'Home' });
+  const navItems = groupNav(sortedNav);
 
   const handleAddAssessment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -830,6 +833,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Teaching Loads & ITLs'
       : tab === 'lead-enrollment'
       ? 'Monthly Enrollment Count'
+      : tab === 'top'
+      ? 'Top Performers'
       : tab === 'lead-scheduler'
       ? 'Scheduler'
       : tab === 'lead-dll'
@@ -915,120 +920,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {/* Teacher Dashboard: Highlighted Today's Classes + Announcements Feed + Royal Navy Welcome Banner */}
       {tab === 'dashboard' && (
         <div className="space-y-6">
-          <WelcomeBanner
-            name={teacher?.name ?? firstName}
-            subtitle={
-              advisorySection
-                ? `Your classes, grades, class schedule & Advisory (${advisorySection.name})`
-                : 'Your classes, grades & class schedule'
-            }
-            schoolYear={state.meta.schoolYear}
-            actions={
-              <>
-                <button
-                  type="button"
-                  onClick={() => setTab('record')}
-                  className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold whitespace-nowrap"
-                >
-                  <ClipboardCheck className="h-3.5 w-3.5" />
-                  Open Class Record
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('messages')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 whitespace-nowrap"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Learner Messages
-                </button>
-                {advisorySection && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setTab('adv-program')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 whitespace-nowrap"
-                    >
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      Class Program
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab('adv-forms')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#f6dc82]/70 bg-[#fae28c]/20 px-4 py-2 text-xs font-extrabold text-[#fae28c] backdrop-blur-sm hover:bg-[#fae28c]/30 whitespace-nowrap"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5" />
-                      Generate School Forms
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab('adv-setup')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 whitespace-nowrap"
-                    >
-                      + Add learners
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab('adv-pins')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 whitespace-nowrap"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      Access codes
-                    </button>
-                  </>
-                )}
-              </>
-            }
-          />
-
-          <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
-          {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
-          <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
-
-          {/* Dashboard Alerts: Attendance Deadline Reminder & Lacking DLL Submissions */}
-          {(unsubmittedAttendanceCount > 0 || myDllReminders.length > 0) && (
-            <div className="grid gap-3 md:grid-cols-2">
-              {unsubmittedAttendanceCount > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs">
-                  <div>
-                    <div className="font-extrabold text-amber-900">
-                      Monthly Attendance Deadline: {attendanceDeadlineDay}th of the month
-                    </div>
-                    <div className="text-amber-800">
-                      {unsubmittedAttendanceCount} class(es) pending submission. Auto-submit triggers after the deadline.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('attendance')}
-                    className="rounded-full bg-amber-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-amber-700"
-                  >
-                    Open Attendance
-                  </button>
-                </div>
-              )}
-              {myDllReminders.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs">
-                  <div>
-                    <div className="font-extrabold text-rose-900">
-                      DLL hard copy to submit ({myDllReminders.length})
-                    </div>
-                    <div className="text-rose-800">
-                      {myDllReminders
-                        .map((r) => `${r.termId} · Week #${r.weekNumber}`)
-                        .join(', ')}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('dll')}
-                    className="rounded-full bg-rose-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-700"
-                  >
-                    View DLL status
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+          <WelcomeBanner name={teacher?.name ?? firstName} decorative={false} />
 
           {/* Highlighted Today's Classes Card */}
           <section className="overflow-hidden rounded-2xl border-2 border-[#e8b93a] bg-gradient-to-r from-[#fffaf0] via-white to-[#f3f7ff] p-5 shadow-[0_8px_22px_rgba(15,39,72,0.08)]">
@@ -1089,6 +981,56 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           </section>
 
           <>
+          <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
+          {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
+          <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
+
+          {/* Dashboard Alerts: Attendance Deadline Reminder & Lacking DLL Submissions */}
+          {(unsubmittedAttendanceCount > 0 || myDllReminders.length > 0) && (
+            <div className="grid gap-3 md:grid-cols-2">
+              {unsubmittedAttendanceCount > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs">
+                  <div>
+                    <div className="font-extrabold text-amber-900">
+                      Monthly Attendance Deadline: {attendanceDeadlineDay}th of the month
+                    </div>
+                    <div className="text-amber-800">
+                      {unsubmittedAttendanceCount} class(es) pending submission. Auto-submit triggers after the deadline.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('attendance')}
+                    className="rounded-full bg-amber-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-amber-700"
+                  >
+                    Open Attendance
+                  </button>
+                </div>
+              )}
+              {myDllReminders.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs">
+                  <div>
+                    <div className="font-extrabold text-rose-900">
+                      DLL hard copy to submit ({myDllReminders.length})
+                    </div>
+                    <div className="text-rose-800">
+                      {myDllReminders
+                        .map((r) => `${r.termId} · Week #${r.weekNumber}`)
+                        .join(', ')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('dll')}
+                    className="rounded-full bg-rose-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-700"
+                  >
+                    View DLL status
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <BirthdayBanner />
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
           </>
@@ -1176,6 +1118,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
       {tab === 'lead-jdvp' && canViewJdvp && <JdvpMonitoringModule />}
 
+      {tab === 'top' && <TopPerformers sectionIds={teacherSectionIds} />}
+      {tab === 'adv-setup' && advisorySection && <BulkLearners sectionIds={[advisorySection.id]} />}
       {tab === 'lead-scheduler' && isGradeLeader && <ClassScheduleModule mode="leader" teacherId={teacherId} />}
       {tab !== 'messages' && tab !== 'faculty-chat' && (
         <ChatBubble mode="teacher" teacherId={teacherId} unread={learnerMessagesCount + facultyChatCount} />
@@ -1195,6 +1139,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         tab !== 'faculty-chat' &&
         tab !== 'status' &&
         tab !== 'dll' &&
+        tab !== 'top' &&
         tab !== 'medical' &&
         tab !== 'calendar' &&
         tab !== 'notebook' &&
@@ -1908,6 +1853,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                         </td>
                         <td className="bg-[#eaf8ee] px-4 py-3 text-right font-mono text-sm font-extrabold text-[#14532d] tabular-nums">
                           {calc.finalGrade ?? '—'}
+                          <Desc grade={calc.finalGrade} />
                         </td>
                         <td className="px-4 py-3 text-right text-xs">
                           {posted ? (

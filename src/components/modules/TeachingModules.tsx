@@ -1,3 +1,4 @@
+import { SubjectOptions } from '../Extras';
 import { printA4, downloadA4 } from '../../utils/a4';
 import { supabase } from '../../supabase';
 import { FaceAttendance } from '../FaceAttendance';
@@ -933,11 +934,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                 className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]"
               >
                 <option value="homeroom">Daily / Homeroom (no subject)</option>
-                {state.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
+                <SubjectOptions subjects={state.subjects} />
               </select>
             </div>
             <div>

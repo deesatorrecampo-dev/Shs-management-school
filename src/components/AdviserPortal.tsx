@@ -1,3 +1,4 @@
+import { Desc } from './Extras';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -364,6 +365,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
                                 }
                               >
                                 {posted.finalGrade}
+                                <Desc grade={posted.finalGrade} />
                               </span>
                             ) : (
                               <span className="text-xs text-slate-400">Draft</span>

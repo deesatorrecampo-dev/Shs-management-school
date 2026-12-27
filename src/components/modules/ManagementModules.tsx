@@ -1,3 +1,4 @@
+import { BulkLearners, SubjectOptions } from '../Extras';
 import { FacultyLoginControls, BulkFacultyLogins } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -854,11 +855,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                 }}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
               >
-                {state.subjects.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.code} — {sub.title}
-                  </option>
-                ))}
+                <SubjectOptions subjects={state.subjects} />
               </select>
             </div>
           </div>
@@ -3346,6 +3343,7 @@ export const UserManagementModule: React.FC<{
         subtitle="A unique non-LRN username and password will be auto-generated immediately."
         onClose={() => setShowEnroll(false)}
       >
+        <BulkLearners sectionIds={state.sections.map((x) => x.id)} />
         <form
           onSubmit={(e) => {
             e.preventDefault();

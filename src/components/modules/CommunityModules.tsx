@@ -1,3 +1,4 @@
+import { SubjectOptions } from '../Extras';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
@@ -1365,11 +1366,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                 onChange={(e) => setTagSubjectId(e.target.value)}
                 className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]"
               >
-                {state.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code} — {s.title}
-                  </option>
-                ))}
+                <SubjectOptions subjects={state.subjects} />
               </select>
               <select
                 value={tagTeacherId}

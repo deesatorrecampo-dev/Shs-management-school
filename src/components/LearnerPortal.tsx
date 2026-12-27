@@ -1,3 +1,4 @@
+import { ParentConfirm } from './ParentConfirm';
 import { ChatBubble } from './ChatBubble';
 import { AnnouncementSpotlight } from './DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
@@ -51,6 +52,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
     getSubjectById,
     setPortalAudience,
     acknowledgeReportCard,
+    getLearnerLogin,
     recordGeneratedForm,
     updateLearnerAvatar,
     notify,
@@ -58,7 +60,6 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
 
   const [tab, setTab] = useState<LearnerTab>('home');
   const [expandedAsgnId, setExpandedAsgnId] = useState<string | null>(null);
-  const [guardianInput, setGuardianInput] = useState('');
   const [chatAssignmentId, setChatAssignmentId] = useState<string | undefined>(undefined);
   const [chatChannel, setChatChannel] = useState<'private' | 'group'>('private');
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -753,27 +754,13 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={guardianInput}
-                      onChange={(e) => setGuardianInput(e.target.value)}
-                      placeholder={learner.guardianName}
-                      aria-label="Guardian name"
-                      className="flex-1 min-w-[200px] rounded-xl border border-[#cfdceb] px-3.5 py-2 text-sm text-[#0f2748] focus:border-[#14308f] focus:outline-none"
+                    <ParentConfirm
+                      key={activeTerm}
+                      termId={activeTerm}
+                      guardianName={learner.guardianName}
+                      getLogin={getLearnerLogin}
+                      onDone={(n) => acknowledgeReportCard(learner.id, activeTerm, n)}
                     />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        acknowledgeReportCard(
-                          learner.id,
-                          activeTerm,
-                          guardianInput.trim() || learner.guardianName
-                        )
-                      }
-                      className="gp-btn-gold rounded-full px-5 py-2 text-xs font-extrabold whitespace-nowrap"
-                    >
-                      Confirm &amp; Acknowledge
-                    </button>
                   </div>
                 </div>
               )}

@@ -1,3 +1,5 @@
+import { TopPerformers } from './Extras';
+import { ParentProofs } from './ParentConfirm';
 import { ChatBubble } from './ChatBubble';
 import { AnnouncementSpotlight } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
@@ -83,6 +85,8 @@ type AdminTab =
   | 'overview'
   // TEACHING
   | 'schedule'
+  | 'top'
+  | 'proofs'
   | 'attendance'
   | 'class-record'
   | 'assessment-record'
@@ -204,6 +208,8 @@ export const AdminPortal: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },
+    { id: 'top', label: 'Top Performers', icon: Home, group: 'Home' },
+    { id: 'proofs', label: 'Parent Confirmations', icon: Home, group: 'Home' },
     {
       id: 'accounts',
       label: 'Accounts',
@@ -336,6 +342,8 @@ export const AdminPortal: React.FC = () => {
     communication: { section: 'ADMIN SETTINGS', page: 'Messages & Calendar' },
     system: { section: 'ADMIN SETTINGS', page: 'System & Reports' },
     'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty Accounts' },
+    top: { section: 'HOME', page: 'Top Performers' },
+    proofs: { section: 'HOME', page: 'Parent Confirmations' },
     'learner-status': { section: 'CLASS MANAGEMENT', page: 'Learner Status' },
     archives: { section: 'MANAGEMENT', page: 'School Archives' },
     'lead-itl': { section: 'SHS COORDINATION', page: 'Teaching Loads & ITLs' },
@@ -652,6 +660,8 @@ export const AdminPortal: React.FC = () => {
       {tab === 'users' && <UserManagementModule />}
       {tab === 'faculty-accounts' && <UserManagementModule initialSubTab="faculty" />}
       {tab !== 'messages' && tab !== 'faculty-chat' && <ChatBubble mode="admin" />}
+      {tab === 'top' && <TopPerformers />}
+      {tab === 'proofs' && <ParentProofs />}
       {tab === 'messages' && <LearnerMessagesModule mode="admin" />}
       {tab === 'faculty-chat' && <FacultyChatModule mode="admin" />}
       {tab === 'medical' && <MedicalRequestsModule mode="admin" />}
