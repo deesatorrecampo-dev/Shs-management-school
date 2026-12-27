@@ -45,9 +45,9 @@ Deno.serve(async (req) => {
       return reply({ error: 'The confirmation is incomplete.' });
     }
     const { error: saveError } = await db.from('parent_confirmations').upsert({
-      learner_id: learner.id, learner_name: `${learner.lastName}, ${learner.firstName}`, term_id: c.termId,
+      learner_id: learner.id, term_id: c.termId,
       guardian_name: text(c.guardianName), relation: text(c.relation), photo: c.photo, signature: c.signature,
-      created_at: new Date().toISOString(),
+      confirmed_at: new Date().toISOString(),
     }, { onConflict: 'learner_id,term_id' });
     if (saveError) return reply({ error: 'Confirmation was not saved.' });
     for (let attempt = 0; attempt < 4; attempt++) {

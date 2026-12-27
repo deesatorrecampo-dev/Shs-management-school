@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
+import { useSchool } from '../context/SchoolContext';
 import { loadFaceApi } from './FaceAttendance';
 import { Modal } from './Modal';
 
@@ -107,21 +108,26 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
 };
 
 export const ParentProofs: React.FC = () => {
+  const { state } = useSchool();
+  const learnerName = (id: string) => {
+    const l = state.learners.find((x) => x.id === id);
+    return l ? `${l.lastName}, ${l.firstName}` : id;
+  };
   const [rows, setRows] = useState<any[]>([]);
   const [msg, setMsg] = useState('Loading…');
   useEffect(() => {
-    void supabase?.from('parent_confirmations').select('*').order('created_at', { ascending: false }).limit(100)
-      .then(({ data, error }) => { setRows(data ?? []); setMsg(error ? 'Run supabase/parent_confirmations.sql first.' : data?.length ? '' : 'No confirmations yet.'); });
+    void supabase?.from('parent_confirmations').select('*').order('confirmed_at', { ascending: false }).limit(100)
+      .then(({ data, error }) => { setRows(data ?? []); setMsg(error ? 'Could not load the confirmations.' : data?.length ? '' : 'No confirmations yet.'); });
   }, []);
   return (
     <section className="gp-card p-5">
       <h2 className="text-lg font-extrabold text-[#0f2748]">Parent Confirmations</h2>
       {msg && <p className="text-sm text-[#506581]">{msg}</p>}
       {rows.map((r) => (
-        <div key={r.id} className="flex flex-wrap items-center gap-3 border-t border-[#eef2f8] py-3 text-sm">
+        <div key={`${r.learner_id}-${r.term_id}`} className="flex flex-wrap items-center gap-3 border-t border-[#eef2f8] py-3 text-sm">
           <img src={r.photo} alt="Parent" className="h-20 rounded-lg" />
           <img src={r.signature} alt="Signature" className="h-16 rounded-lg border border-[#e5ecf5]" />
-          <div><strong>{r.learner_name}</strong>, {r.term_id}<br />{r.guardian_name} ({r.relation})<br />{new Date(r.created_at).toLocaleString('en-PH')}</div>
+          <div><strong>{learnerName(r.learner_id)}</strong>, {r.term_id}<br />{r.guardian_name} ({r.relation})<br />{new Date(r.confirmed_at).toLocaleString('en-PH')}</div>
         </div>
       ))}
     </section>
