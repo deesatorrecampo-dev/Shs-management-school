@@ -1,3 +1,5 @@
+import { ChatBubble } from './ChatBubble';
+import { AnnouncementSpotlight, DllStatusCard, ReceivedGradesCard } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
 import React, { useMemo, useState } from 'react';
 import {
@@ -88,6 +90,7 @@ type TeacherTab =
   | 'medical'
   | 'adv-program'
   | 'adv-forms'
+  | 'lead-scheduler'
   | 'adv-summary'
   | 'adv-setup'
   | 'adv-pins'
@@ -437,7 +440,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     pendingMedicalCount,
   ]);
 
-  const navItems: NavItem[] = [
+  const baseNavItems: NavItem[] = [
     {
       id: 'dashboard',
       label: 'Dashboard',
@@ -454,7 +457,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             icon: UserCheck,
             badge: unsubmittedAttendanceCount > 0 ? unsubmittedAttendanceCount : undefined,
             badgeTone: unsubmittedAttendanceCount > 0 ? ('alert' as const) : ('default' as const),
-            group: 'Teaching & Assessment',
+            group: 'My teaching',
           },
         ]
       : []),
@@ -463,26 +466,26 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       label: 'Class Record',
       icon: ClipboardCheck,
       badge: termAssessments.length,
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'feedback',
       label: 'Feedback & Lacking',
       icon: MessageSquare,
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'post',
       label: 'Post Final Grades',
       icon: Send,
       badge: `${classStats.postedCount}/${rows.length}`,
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'schedule',
-      label: 'My Scheduler',
+      label: 'My Schedule',
       icon: CalendarDays,
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'messages',
@@ -490,7 +493,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       icon: MessageSquare,
       badge: learnerMessagesCount > 0 ? learnerMessagesCount : undefined,
       badgeTone: learnerMessagesCount > 0 ? 'alert' : 'default',
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'faculty-chat',
@@ -498,21 +501,21 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       icon: MessagesSquare,
       badge: facultyChatCount > 0 ? facultyChatCount : undefined,
       badgeTone: facultyChatCount > 0 ? 'alert' : 'default',
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'status',
       label: 'Learner Status',
       icon: UserMinus,
-      group: 'Teaching & Assessment',
+      group: 'My teaching',
     },
     {
       id: 'dll',
-      label: 'My DLL Submissions',
+      label: 'My DLL Status',
       icon: FileText,
       badge: myDllReminders.length > 0 ? myDllReminders.length : undefined,
       badgeTone: myDllReminders.length > 0 ? 'alert' : 'default',
-      group: 'Tools',
+      group: 'Records and tools',
     },
     {
       id: 'medical',
@@ -520,19 +523,19 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       icon: HeartPulse,
       badge: pendingMedicalCount > 0 ? pendingMedicalCount : undefined,
       badgeTone: pendingMedicalCount > 0 ? 'alert' : 'default',
-      group: 'Tools',
+      group: 'Records and tools',
     },
     {
       id: 'calendar',
       label: 'Calendar',
       icon: Calendar,
-      group: 'Tools',
+      group: 'Records and tools',
     },
     {
       id: 'notebook',
       label: 'My Notebook',
       icon: NotebookPen,
-      group: 'Tools',
+      group: 'Records and tools',
     },
     ...(hasLeadershipAccess
       ? [
@@ -596,38 +599,49 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             id: 'adv-program',
             label: 'Class Program',
             icon: CalendarDays,
-            group: `Advisory · ${advisorySection.name}`,
+            group: `My advisory: ${advisorySection.name}`,
           },
           {
             id: 'adv-forms',
             label: 'Generate School Forms',
             icon: FileSpreadsheet,
-            group: `Advisory · ${advisorySection.name}`,
+            group: `My advisory: ${advisorySection.name}`,
           },
           {
             id: 'adv-setup',
             label: 'My Class Setup',
             icon: Layers,
-            group: `Advisory · ${advisorySection.name}`,
+            group: `My advisory: ${advisorySection.name}`,
           },
           {
             id: 'adv-summary',
-            label: 'Grade Summary',
+            label: 'Received Grades',
             icon: Table2,
             badge: pendingGradeApprovalsCount > 0 ? pendingGradeApprovalsCount : undefined,
             badgeTone: (pendingGradeApprovalsCount > 0 ? 'alert' : 'default') as 'alert' | 'default',
-            group: `Advisory · ${advisorySection.name}`,
+            group: `My advisory: ${advisorySection.name}`,
           },
           {
             id: 'adv-pins',
             label: 'Learner Accounts',
             icon: KeyRound,
             badge: advisoryLearnerCount,
-            group: `Advisory · ${advisorySection.name}`,
+            group: `My advisory: ${advisorySection.name}`,
           },
         ]
       : []),
   ];
+
+  if (isGradeLeader) {
+    baseNavItems.push({ id: 'lead-scheduler', label: 'Scheduler', icon: CalendarDays, group: `${teacher?.gradeLeaderLevel} Coordination` });
+  }
+  const rank = (i: NavItem) => {
+    const g = i.group ?? '';
+    return g === 'Home' ? 0 : g.startsWith('My advisory') ? 1 : g === 'My teaching' ? 2 : g.startsWith('Records') ? 3 : 4;
+  };
+  const navItems = [...baseNavItems].sort((a, b) => rank(a) - rank(b));
+  const received = navItems.find((i) => i.id === 'adv-summary');
+  if (received) navItems.splice(1, 0, ...navItems.splice(navItems.indexOf(received), 1).map((i) => ({ ...i, group: navItems[1].group })));
 
   const handleAddAssessment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -797,7 +811,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : tab === 'post'
       ? 'Post Final Grades'
       : tab === 'schedule'
-      ? 'My Class Schedule'
+      ? 'My Schedule'
       : tab === 'messages'
       ? 'Learner Messages'
       : tab === 'faculty-chat'
@@ -805,7 +819,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : tab === 'status'
       ? 'Learner Status'
       : tab === 'dll'
-      ? 'My DLL Submissions'
+      ? 'My DLL Status'
       : tab === 'medical'
       ? 'Medical & Clinic Requests'
       : tab === 'calendar'
@@ -816,6 +830,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Teaching Loads & ITLs'
       : tab === 'lead-enrollment'
       ? 'Monthly Enrollment Count'
+      : tab === 'lead-scheduler'
+      ? 'Scheduler'
       : tab === 'lead-dll'
       ? 'DLL Submission Monitoring'
       : tab === 'lead-jdvp'
@@ -964,6 +980,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             }
           />
 
+          <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
+          {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
+          <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
+
           {/* Dashboard Alerts: Attendance Deadline Reminder & Lacking DLL Submissions */}
           {(unsubmittedAttendanceCount > 0 || myDllReminders.length > 0) && (
             <div className="grid gap-3 md:grid-cols-2">
@@ -990,7 +1010,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs">
                   <div>
                     <div className="font-extrabold text-rose-900">
-                      Lacking DLL Submission ({myDllReminders.length})
+                      DLL hard copy to submit ({myDllReminders.length})
                     </div>
                     <div className="text-rose-800">
                       {myDllReminders
@@ -1003,7 +1023,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                     onClick={() => setTab('dll')}
                     className="rounded-full bg-rose-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-700"
                   >
-                    Submit DLL
+                    View DLL status
                   </button>
                 </div>
               )}
@@ -1037,7 +1057,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 onClick={() => setTab('schedule')}
                 className="gp-btn-navy rounded-full px-4 py-1.5 text-xs font-extrabold whitespace-nowrap"
               >
-                View My Class Schedule
+                View My Schedule
               </button>
             </div>
             {!todayHoliday && todaysDashboardClasses.length > 0 && (
@@ -1156,6 +1176,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
       {tab === 'lead-jdvp' && canViewJdvp && <JdvpMonitoringModule />}
 
+      {tab === 'lead-scheduler' && isGradeLeader && <ClassScheduleModule mode="leader" teacherId={teacherId} />}
+      {tab !== 'messages' && tab !== 'faculty-chat' && (
+        <ChatBubble mode="teacher" teacherId={teacherId} unread={learnerMessagesCount + facultyChatCount} />
+      )}
+
       {/* School Calendar & Personal Teaching Notebook */}
       {tab === 'calendar' && <SchoolCalendarModule role="teacher" teacherId={teacherId} />}
       {tab === 'notebook' && <MyNotebookModule />}
@@ -1175,39 +1200,15 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         tab !== 'notebook' &&
         activeAssignment && (
         <div className="space-y-5">
-          {/* Royal Navy Welcome Greeting Banner (hidden in fullscreen Class Record) */}
           {!fullscreenRecord && (
-            <WelcomeBanner
-              name={firstName}
-              eyebrow={advisorySection ? 'Teacher & Adviser Workspace' : 'Teacher Workspace'}
-              subtitle={`${state.meta.name} · ${myAssignments.length} assigned ${
-                myAssignments.length === 1 ? 'class' : 'classes'
-              }${advisorySection ? ` · Adviser of ${advisorySection.name}` : ''}`}
-              actions={
-                <>
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => {
-                      setAsmtError('');
-                      setShowAddAsmt(true);
-                    }}
-                    className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-extrabold whitespace-nowrap"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    New Assignment
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportClassCsv}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20 whitespace-nowrap"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Export CSV
-                  </button>
-                </>
-              }
-            />
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" disabled={locked} onClick={() => { setAsmtError(''); setShowAddAsmt(true); }} className="gp-btn-navy inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold">
+                <Plus className="h-3.5 w-3.5" /> New Assignment
+              </button>
+              <button type="button" onClick={handleExportClassCsv} className="gp-btn-line inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold">
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+            </div>
           )}
 
           {/* Term Lock Banner */}

@@ -1,3 +1,5 @@
+import { ChatBubble } from './ChatBubble';
+import { AnnouncementSpotlight } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
 import React, { useMemo, useState } from 'react';
 import {
@@ -358,6 +360,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'overview' && (
         <div className="space-y-6">
           <>
+          <AnnouncementSpotlight audience="faculty" />
           <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
           </>
@@ -648,6 +651,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'settings' && <SettingsModule />}
       {tab === 'users' && <UserManagementModule />}
       {tab === 'faculty-accounts' && <UserManagementModule initialSubTab="faculty" />}
+      {tab !== 'messages' && tab !== 'faculty-chat' && <ChatBubble mode="admin" />}
       {tab === 'messages' && <LearnerMessagesModule mode="admin" />}
       {tab === 'faculty-chat' && <FacultyChatModule mode="admin" />}
       {tab === 'medical' && <MedicalRequestsModule mode="admin" />}

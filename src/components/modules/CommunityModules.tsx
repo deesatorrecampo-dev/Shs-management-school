@@ -1032,7 +1032,21 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
   }, [state.sections, scopeSectionIds]);
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>(sections[0]?.id ?? '');
-  const [selectedTerm, setSelectedTerm] = useState<TermId>(activeTerm);
+  const months = useMemo(() => {
+    const d = new Date(`${(state.meta.schoolYearStart ?? '2026-06-08').slice(0, 7)}-15`);
+    const end = (state.meta.schoolYearEnd ?? '2027-04-08').slice(0, 7);
+    const out: string[] = [];
+    while (d.toISOString().slice(0, 7) <= end && out.length < 14) {
+      out.push(d.toISOString().slice(0, 7));
+      d.setMonth(d.getMonth() + 1);
+    }
+    return out;
+  }, [state.meta.schoolYearStart, state.meta.schoolYearEnd]);
+  const thisMonth = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const [month, setMonth] = useState(months.includes(thisMonth) ? thisMonth : months[0]);
+  const monthLabel = (m: string) => new Date(`${m}-15`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
+  const selectedTerm: TermId = [...state.terms].reverse().find((t) => t.startDate.slice(0, 7) <= month)?.id ?? activeTerm;
+  const startMonth = (r: { effectiveMonth?: string; updatedAt: string }) => r.effectiveMonth ?? r.updatedAt.slice(0, 7);
   const [customReasonDrafts, setCustomReasonDrafts] = useState<Record<string, string>>({});
 
   const effectiveSectionId = sections.some((s) => s.id === selectedSectionId)
@@ -1050,15 +1064,13 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
   const getStatusForControl = (learner: Learner): LearnerStatusValue => {
     const rec = state.learnerStatuses?.[learner.id];
     if (!rec) return 'active';
-    const rank = (t: TermId) => (t === 'T1' ? 1 : t === 'T2' ? 2 : 3);
-    if (rank(selectedTerm) >= rank(rec.effectiveTerm)) return rec.status;
-    return 'active';
+    return startMonth(rec) <= month ? rec.status : 'active';
   };
 
   return (
     <section className="gp-card space-y-4 p-5 sm:p-6">
       <p className="text-sm text-[#42526b]">
-        A learner marked <strong>Dropped out</strong> or <strong>Transferred out</strong> is hidden in the Class Record from the chosen term onward. Earlier terms and saved scores stay. Choosing <strong>Active</strong> shows the learner again. Attendance and Monthly Enrollment automatically sync the status and reason from that term onward.
+        A learner marked <strong>Dropped out</strong> or <strong>Transferred out</strong> is hidden in the Class Record from the term of the chosen month onward. Earlier terms and saved scores stay. Choosing <strong>Active</strong> shows the learner again. Attendance and Monthly Enrollment automatically sync the status and reason from that term onward.
       </p>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-[#e5ecf5] pb-4">
@@ -1074,18 +1086,12 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
             </option>
           ))}
         </select>
-        <select
-          aria-label="Select effective term"
-          value={selectedTerm}
-          onChange={(e) => setSelectedTerm(e.target.value as TermId)}
-          className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm font-bold text-[#0f2748]"
-        >
-          {state.terms.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
+        <select aria-label="Select month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm font-bold text-[#0f2748]">
+          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>
+        <span className="text-sm font-bold text-[#334b6b]">
+          {(['active', 'dropped', 'transferred'] as const).map((v) => `${v === 'active' ? 'Active' : v === 'dropped' ? 'Dropped out' : 'Transferred out'}: ${learners.filter((l) => getStatusForControl(l) === v).length}`).join(', ')}
+        </span>
       </div>
 
       <div className="divide-y divide-[#e9eef6]">
@@ -1118,7 +1124,7 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
                       }`}
                     >
                       {rec.status === 'dropped' ? 'Dropped out' : 'Transferred out'} effective{' '}
-                      {rec.effectiveTerm} onward
+                      {monthLabel(startMonth(rec))} onward
                       {rec.reason && (
                         <>
                           {' '}· Reason:{' '}
@@ -1138,6 +1144,7 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
                   onChange={(e) => {
                     const nextVal = e.target.value as LearnerStatusValue;
                     if (nextVal === 'active') {
+                      if (rec && startMonth(rec) < month && !window.confirm('This also clears the status in earlier months. Continue?')) return;
                       setLearnerStatus(learner.id, 'active', selectedTerm);
                     } else {
                       const defaultReason =
@@ -1149,7 +1156,8 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
                         nextVal,
                         selectedTerm,
                         nextReason,
-                        nextReason === 'Others' ? otherDraft : undefined
+                        nextReason === 'Others' ? otherDraft : undefined,
+                        month
                       );
                     }
                   }}
@@ -1176,7 +1184,8 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
                         val,
                         selectedTerm,
                         nextReason,
-                        nextReason === 'Others' ? otherDraft : undefined
+                        nextReason === 'Others' ? otherDraft : undefined,
+                        month
                       );
                     }}
                     className="rounded-lg border border-[#cfdceb] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0f2748]"
@@ -1205,7 +1214,7 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
                     <button
                       type="button"
                       onClick={() =>
-                        setLearnerStatus(learner.id, val, selectedTerm, 'Others', otherDraft.trim())
+                        setLearnerStatus(learner.id, val, selectedTerm, 'Others', otherDraft.trim(), month)
                       }
                       className="rounded-lg bg-[#0f2748] px-2.5 py-1.5 text-[11px] font-extrabold text-[#fae28c] hover:bg-[#193b6b]"
                     >

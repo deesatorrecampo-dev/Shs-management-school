@@ -423,7 +423,7 @@ export interface DllSubmission {
   topic: string;
   fileLink?: string;
   submittedAt: string;
-  status: 'submitted' | 'reviewed';
+  status: 'submitted' | 'reviewed' | 'returned';
   reviewedBy?: string;
   remarks?: string;
 }
@@ -652,6 +652,7 @@ export interface LearnerStatusRecord {
   learnerId: string;
   status: LearnerStatusValue;
   effectiveTerm: TermId;
+  effectiveMonth?: string; // YYYY-MM
   reason?: string;
   reasonDetail?: string;
   updatedAt: string;

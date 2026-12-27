@@ -1,3 +1,4 @@
+import { printA4, downloadA4 } from '../../utils/a4';
 import { supabase } from '../../supabase';
 import { FaceAttendance } from '../FaceAttendance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -398,6 +399,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   // ITL Preview / Print Modal
   const [showItlModal, setShowItlModal] = useState(false);
 
+  const itlRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const syStart = state.meta.schoolYearStart ?? '2026-06-08';
@@ -678,7 +680,16 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       formType: 'ITL Form',
       title: `Individual Teaching Load (ITL) — ${teacher?.name ?? 'Teacher'} (${state.meta.schoolYear})`,
     });
-    window.print();
+    if (itlRef.current) printA4(itlRef.current);
+  };
+
+  const handleDownloadItl = async () => {
+    if (!itlRef.current) return;
+    try {
+      await downloadA4(itlRef.current, `ITL-${(teacher?.name ?? 'Teacher').replace(/[^A-Za-z0-9]+/g, '-')}.pdf`);
+    } catch {
+      notify('Could not create the PDF. Use Print, then Save as PDF.', 'warning');
+    }
   };
 
   const getSubjectLabel = (id: string) => {
@@ -1618,7 +1629,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         onClose={() => setShowItlModal(false)}
         maxWidthClass="max-w-4xl"
       >
-        <div className="print-surface space-y-3 bg-white p-2 text-black">
+        <div ref={itlRef} className="print-surface space-y-3 bg-white p-2 text-black">
           {/* Official LNHS Header (exact match to template) */}
           <div className="text-center leading-snug">
             <div className="text-sm font-extrabold uppercase tracking-wide">
@@ -1768,7 +1779,10 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </button>
             <button type="button" onClick={handlePrintItl} className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-extrabold">
               <Printer className="h-3.5 w-3.5" />
-              Print ITL Form
+              Print on A4
+            </button>
+            <button type="button" onClick={handleDownloadItl} className="gp-btn-gold rounded-full px-5 py-2 text-xs font-extrabold">
+              Download PDF
             </button>
           </div>
         </div>

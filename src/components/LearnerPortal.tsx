@@ -1,3 +1,5 @@
+import { ChatBubble } from './ChatBubble';
+import { AnnouncementSpotlight } from './DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -354,6 +356,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {/* HOME DASHBOARD TAB (matches .lp Home with royal navy greeting + lacking accent card) */}
       {tab === 'home' && (
         <div className="space-y-6">
+          <AnnouncementSpotlight audience="learner" sectionIds={[learner.sectionId]} />
           <WelcomeBanner
             name={learner.firstName}
             eyebrow={
@@ -626,6 +629,8 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
 
       {/* MESSAGES & SUBJECT GROUP CHATS TAB */}
       {tab === 'calendar' && <SchoolCalendarModule role="learner" learnerId={learnerId} />}
+      {tab !== 'messages' && <ChatBubble mode="learner" learnerId={learnerId} />}
+
       {tab === 'messages' && (
         <LearnerMessagesModule
           mode="learner"

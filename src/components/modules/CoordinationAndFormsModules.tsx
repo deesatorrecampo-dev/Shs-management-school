@@ -1,3 +1,4 @@
+import { DLL_LABEL } from '../DashboardCards';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -31,8 +32,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
   const {
     state,
     activeTerm,
-    submitDll,
-    reviewDllSubmission,
+    setDllStatus,
     notifyMissingDllTeachers,
     notify,
   } = useSchool();
@@ -40,9 +40,6 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
   const defaultWeek = state.meta.currentWeekNumber ?? 6;
   const [term, setTerm] = useState<TermId>(activeTerm);
   const [weekNumber, setWeekNumber] = useState<number>(defaultWeek);
-  const [subjectCode, setSubjectCode] = useState('');
-  const [topic, setTopic] = useState('');
-  const [fileLink, setFileLink] = useState('');
   const [copied, setCopied] = useState(false);
 
   const dllSubmissions = useMemo(() => state.dllSubmissions ?? [], [state.dllSubmissions]);
@@ -89,7 +86,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       ...(submittedRows.length > 0
         ? submittedRows.map(
             (r, i) =>
-              `${i + 1}. ${r.teacher.name} — ${r.submission?.subjectCode ? `[${r.submission.subjectCode}] ` : ''}${r.submission?.topic ?? ''} (${r.submission?.status === 'reviewed' ? 'Reviewed' : 'Submitted'})`
+              `${i + 1}. ${r.teacher.name} — ${r.submission?.subjectCode ? `[${r.submission.subjectCode}] ` : ''}${r.submission?.topic ?? ''} (${DLL_LABEL[r.submission?.status ?? 'none']})`
           )
         : ['(None yet)']),
       '',
@@ -112,20 +109,6 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
     }
   };
 
-  const handleSubmitOwn = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeTeacherId || !topic.trim()) return;
-    submitDll({
-      teacherId: activeTeacherId,
-      termId: term,
-      weekNumber,
-      subjectCode,
-      topic,
-      fileLink,
-    });
-    setTopic('');
-    setFileLink('');
-  };
 
   const isMonitorView = mode === 'coordinator' || mode === 'admin';
 
@@ -195,7 +178,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
                   }}
                   className="rounded-full bg-rose-600 px-3 py-1 text-[11px] font-extrabold text-white hover:bg-rose-700"
                 >
-                  Submit Now
+                  View
                 </button>
               </div>
             ))}
@@ -203,75 +186,21 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
         </section>
       )}
 
-      {/* Teacher Own Submission Form */}
       {!isMonitorView && (
         <section className="gp-card p-5">
-          <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-            Submit DLL — {term} · Week #{weekNumber}
-          </h2>
-          <form onSubmit={handleSubmitOwn} className="mt-3 grid gap-3 sm:grid-cols-12">
-            <input
-              type="text"
-              placeholder="Subject code (e.g. EAPP)"
-              value={subjectCode}
-              onChange={(e) => setSubjectCode(e.target.value)}
-              className="rounded-xl border border-[#cfdceb] px-3 py-2 text-sm sm:col-span-3"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Lesson topic / learning competency"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              className="rounded-xl border border-[#cfdceb] px-3 py-2 text-sm sm:col-span-5"
-            />
-            <input
-              type="text"
-              placeholder="Google Drive / File link (optional)"
-              value={fileLink}
-              onChange={(e) => setFileLink(e.target.value)}
-              className="rounded-xl border border-[#cfdceb] px-3 py-2 text-sm sm:col-span-4"
-            />
-            <div className="flex justify-end sm:col-span-12">
-              <button
-                type="submit"
-                className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-extrabold"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Submit DLL for {term} Week #{weekNumber}
-              </button>
-            </div>
-          </form>
-
-          {mySubmissions.length > 0 && (
-            <div className="mt-5 divide-y divide-[#eef2f8] rounded-xl border border-[#e5ecf5]">
-              {mySubmissions.map((d) => (
-                <div
-                  key={d.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
-                >
-                  <div>
-                    <span className="font-mono font-extrabold text-[#14308f]">
-                      {d.termId} · W{d.weekNumber}
-                    </span>{' '}
-                    <span className="font-bold text-[#0f2748]">{d.topic}</span>
-                    {d.subjectCode && (
-                      <span className="ml-1.5 text-[#5a6a86]">({d.subjectCode})</span>
-                    )}
-                  </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                      d.status === 'reviewed'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-blue-100 text-[#14308f]'
-                    }`}
-                  >
-                    {d.status === 'reviewed' ? 'Reviewed' : 'Submitted'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <h2 className="text-base font-extrabold text-[#0f2748]">My DLL hard copy status</h2>
+          <p className="text-sm text-[#506581]">Submit the printed DLL to the SHS Coordinator, who updates this list.</p>
+          <ul className="mt-3 divide-y divide-[#eef2f8]">
+            {Array.from({ length: defaultWeek }, (_, i) => defaultWeek - i).map((w) => {
+              const st = mySubmissions.find((d) => d.termId === activeTerm && d.weekNumber === w)?.status ?? 'none';
+              return (
+                <li key={w} className="flex justify-between gap-2 py-2 text-sm">
+                  <span>{activeTerm} Week {w}</span>
+                  <strong className={st === 'reviewed' ? 'text-emerald-700' : st === 'submitted' ? 'text-blue-800' : 'text-rose-700'}>{DLL_LABEL[st]}</strong>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
@@ -367,7 +296,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
                                 : 'bg-blue-100 text-[#14308f]'
                             }`}
                           >
-                            {submission.status === 'reviewed' ? 'Reviewed' : 'Submitted'}
+                            {DLL_LABEL[submission.status]}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
@@ -377,29 +306,16 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
                         )}
                       </td>
                       <td className="px-5 py-3 text-right">
-                        {submission ? (
-                          submission.status === 'reviewed' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                              <CheckCircle2 className="h-4 w-4" /> Done
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => reviewDllSubmission(submission.id)}
-                              className="rounded-full bg-[#0f2748] px-3 py-1 text-[11px] font-extrabold text-[#fae28c] hover:bg-[#193b6b]"
-                            >
-                              Mark Reviewed
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <select aria-label={`DLL status for ${t.name}`} value={submission?.status ?? 'none'} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.value as 'none' | 'submitted' | 'reviewed' | 'returned')} className="rounded-lg border border-[#a9b8cf] bg-white px-2 py-1 text-xs font-bold">
+                            {(['none', 'submitted', 'reviewed', 'returned'] as const).map((v) => <option key={v} value={v}>{DLL_LABEL[v]}</option>)}
+                          </select>
+                          {!submission && (
+                            <button type="button" onClick={() => notifyMissingDllTeachers(term, weekNumber, [t.id])} className="rounded-lg border border-rose-300 px-3 py-1 text-xs font-bold text-rose-700">
+                              Notify
                             </button>
-                          )
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => notifyMissingDllTeachers(term, weekNumber, [t.id])}
-                            className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100"
-                          >
-                            Send Reminder
-                          </button>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

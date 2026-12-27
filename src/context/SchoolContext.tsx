@@ -211,7 +211,8 @@ interface SchoolContextValue {
     status: LearnerStatusValue,
     effectiveTerm: TermId,
     reason?: string,
-    reasonDetail?: string
+    reasonDetail?: string,
+    effectiveMonth?: string
   ) => void;
   addGradeApprovalComment: (submissionId: string, text: string) => void;
   getLearnerStatusForTerm: (learnerId: string, termId: TermId) => LearnerStatusRecord | undefined;
@@ -343,6 +344,7 @@ interface SchoolContextValue {
     fileLink?: string;
   }) => void;
   reviewDllSubmission: (id: string, remarks?: string) => void;
+  setDllStatus: (teacherId: string, termId: TermId, weekNumber: number, status: DllSubmission['status'] | 'none') => void;
   notifyMissingDllTeachers: (termId: TermId, weekNumber: number, teacherIds: string[]) => void;
   sendFacultyChatMessage: (payload: {
     channelType: 'group' | 'dm';
@@ -2681,6 +2683,35 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [notify]
   );
 
+  const setDllStatus = useCallback(
+    (teacherId: string, termId: TermId, weekNumber: number, status: DllSubmission['status'] | 'none') => {
+      const actor = getActorInfo();
+      const same = (d: { teacherId: string; termId: TermId; weekNumber: number }) =>
+        d.teacherId === teacherId && d.termId === termId && d.weekNumber === weekNumber;
+      setState((prev) => {
+        const rest = (prev.dllSubmissions ?? []).filter((d) => !same(d));
+        const entry: DllSubmission = {
+          id: `dll-${teacherId}-${termId}-w${weekNumber}`,
+          teacherId,
+          teacherName: prev.teachers.find((t) => t.id === teacherId)?.name ?? 'Teacher',
+          termId,
+          weekNumber,
+          topic: 'Hard copy',
+          submittedAt: new Date().toISOString(),
+          status: status === 'none' ? 'submitted' : status,
+          reviewedBy: actor.actorName,
+        };
+        return {
+          ...prev,
+          dllSubmissions: status === 'none' ? rest : [entry, ...rest],
+          dllReminders: status === 'none' || status === 'returned' ? prev.dllReminders : (prev.dllReminders ?? []).filter((r) => !same(r)),
+        };
+      });
+      notify('DLL status saved. The teacher will see it on the dashboard.');
+    },
+    [getActorInfo, notify]
+  );
+
   const reviewDllSubmission = useCallback(
     (id: string, remarks?: string) => {
       const actor = getActorInfo();
@@ -4140,7 +4171,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       status: LearnerStatusValue,
       effectiveTerm: TermId,
       reason?: string,
-      reasonDetail?: string
+      reasonDetail?: string,
+      effectiveMonth: string = new Date().toLocaleDateString('en-CA').slice(0, 7)
     ) => {
       const learner = state.learners.find((l) => l.id === learnerId);
       const actor = getActorInfo();
@@ -4159,6 +4191,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             learnerId,
             status,
             effectiveTerm,
+            effectiveMonth,
             reason: cleanReason,
             reasonDetail: cleanDetail,
             updatedAt: new Date().toISOString(),
@@ -4338,6 +4371,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addAnnouncementComment,
         sendChatMessage,
         setLearnerStatus,
+        setDllStatus,
         addGradeApprovalComment,
         getLearnerStatusForTerm,
         isLearnerExcludedInTerm,
