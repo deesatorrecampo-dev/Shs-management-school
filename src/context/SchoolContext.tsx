@@ -128,6 +128,7 @@ interface SchoolContextValue {
   setTeacherGradeLeader: (teacherId: string, gradeLevel: string) => void;
   setTeacherShsCoordinator: (teacherId: string, isCoordinator: boolean) => void;
   saveLeaveRequest: (request: LeaveRequest) => void;
+  deleteLeaveRequest: (id: string) => void;
   updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
   getEffectivePermissions: (teacherId: string) => TeacherPermissions;
@@ -1329,6 +1330,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           : [...list, request],
       };
     });
+  }, []);
+
+  const deleteLeaveRequest = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, leaveRequests: (prev.leaveRequests ?? []).filter((r) => r.id !== id) }));
   }, []);
 
   const updateMyProfile = useCallback(
@@ -4653,6 +4658,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setTeacherGradeLeader,
         setTeacherShsCoordinator,
         saveLeaveRequest,
+        deleteLeaveRequest,
         updateMyProfile,
         updateTeacherPermissions,
         getEffectivePermissions,

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Bot, ChevronLeft, ChevronRight, Cpu, Printer, Send, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Printer, Send, Trash2, X } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
 import { LeaveRequest, LeaveStatus } from '../../types/school';
 import { DETAIL_CHOICES, LEAVE_TYPES, leaveFormHtml, leaveLabel } from '../../utils/leaveForm';
@@ -9,21 +9,26 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const nice = (s: string) =>
   new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const WELLNESS_MAX = 5; // days per calendar year
+const shortName = (full: string) => {
+  if (full.includes(',')) return full.split(',')[0].trim();
+  const p = full.trim().split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
+  return p[p.length - 1] ?? full;
+};
+const CAL_KEY = [['bg-[#14308f]', 'Selected'], ['bg-[#e8b93a]', 'Reserved'], ['bg-rose-300', 'Holiday']];
 const active = (r: LeaveRequest) => r.status !== 'cancelled' && r.status !== 'disapproved';
 
 const STATUS: Record<LeaveStatus, [string, string]> = {
-  pending: ['For Grade Leader noting', 'bg-amber-100 text-amber-800'],
-  noted: ['Noted · for recommendation', 'bg-sky-100 text-sky-800'],
-  recommended: ['Recommended · for approval', 'bg-indigo-100 text-indigo-800'],
-  approved: ['Approved', 'bg-emerald-100 text-emerald-800'],
+  pending: ['Still with Grade Leader', 'bg-amber-100 text-amber-800'],
+  noted: ['Noted by Grade Leader · now with SHS Coordinator', 'bg-sky-100 text-sky-800'],
+  recommended: ['Recommended · waiting for SHS Coordinator approval', 'bg-indigo-100 text-indigo-800'],
+  approved: ['Approved by SHS Coordinator', 'bg-emerald-100 text-emerald-800'],
   disapproved: ['Disapproved', 'bg-rose-100 text-rose-800'],
   cancelled: ['Cancelled', 'bg-slate-100 text-slate-600'],
 };
 
-// Circuit-board pattern for the header
-const CIRCUIT = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" fill="none" stroke="#38e1ff" stroke-opacity=".22" stroke-width="1.5"><path d="M0 30h30l15 15h35m10 0h30M60 0v20l20 20M20 120V90l20-20h30l15 15h35M100 0v15"/><g fill="#38e1ff" fill-opacity=".45" stroke="none"><circle cx="85" cy="45" r="3.5"/><circle cx="80" cy="40" r="3"/><circle cx="100" cy="17" r="3"/><circle cx="45" cy="45" r="2.5"/><circle cx="70" cy="70" r="3"/></g></svg>'
-)}")`;
+const statusText = (r: LeaveRequest) =>
+  r.status === 'approved' && r.approved?.by === 'School Admin' ? 'Approved by School Admin' : STATUS[r.status][0];
 
 // What this person may do next on a request (teacherId null = Admin).
 export function nextLeaveActions(
@@ -42,7 +47,7 @@ export function nextLeaveActions(
 }
 
 export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId }) => {
-  const { state, saveLeaveRequest, notify, getTeacherName } = useSchool();
+  const { state, saveLeaveRequest, deleteLeaveRequest, notify, getTeacherName } = useSchool();
   const isAdmin = teacherId === null;
   const teacher = state.teachers.find((t) => t.id === teacherId);
   const me = { isAdmin, teacherId, gradeLeaderLevel: teacher?.gradeLeaderLevel, isShsCoordinator: teacher?.isShsCoordinator };
@@ -82,6 +87,22 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     ),
   ];
 
+  // Wellness days already filed by this teacher in a year (cancelled and disapproved do not count).
+  const wellnessUsed = (year: string) =>
+    all.filter((r) => r.teacherId === teacherId && r.type === 'wellness' && active(r))
+      .flatMap((r) => r.dates).filter((d) => d.startsWith(year)).length;
+  const overLimit = (dates: string[]) =>
+    Array.from(new Set(dates.map((d) => d.slice(0, 4))))
+      .find((y) => wellnessUsed(y) + dates.filter((d) => d.startsWith(y)).length > WELLNESS_MAX);
+  const limitMessage = (year: string) => {
+    const left = Math.max(0, WELLNESS_MAX - wellnessUsed(year));
+    return left
+      ? `You only have ${left} Wellness Leave day(s) left for ${year}. Maximum is ${WELLNESS_MAX}.`
+      : `You have already consumed your ${WELLNESS_MAX} days of Wellness Leave for ${year}.`;
+  };
+  const shownYear = String(month.getFullYear());
+  const used = wellnessUsed(shownYear);
+
   const tapDay = (day: string) => {
     setViewDay(day);
     if (isAdmin) return;
@@ -90,12 +111,17 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     if (weekday === 0 || weekday === 6 || holidayOn(day)) return;
     if (all.some((r) => r.teacherId === teacherId && active(r) && r.dates.includes(day)))
       return notify('You already filed a leave on that date.', 'warning');
-    setPicked([...picked, day].sort());
+    const next = [...picked, day].sort();
+    const full = type === 'wellness' && overLimit(next);
+    if (full) return window.alert(limitMessage(full));
+    setPicked(next);
   };
 
   const file = () => {
     if (!teacherId || !picked.length) return notify('Tap the dates on the calendar first.', 'warning');
     if (type === 'others' && !otherType.trim()) return notify('Type the kind of leave.', 'warning');
+    const full = type === 'wellness' && overLimit(picked);
+    if (full) return window.alert(limitMessage(full));
     if (clashes.length && !window.confirm(`Other teachers are already on leave on ${clashes.length} of your date(s). File anyway?`)) return;
     const req: LeaveRequest = {
       id: `lv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -111,6 +137,11 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     setPicked([]);
     setPrinting(req);
     notify('Leave scheduled. Fill out the form, then print.');
+    if (type === 'wellness') {
+      Array.from(new Set(picked.map((d) => d.slice(0, 4))))
+        .filter((y) => wellnessUsed(y) + picked.filter((d) => d.startsWith(y)).length >= WELLNESS_MAX)
+        .forEach((y) => window.alert(`You have now consumed your ${WELLNESS_MAX} days of Wellness Leave for ${y}.`));
+    }
   };
 
   const act = (r: LeaveRequest, status: LeaveStatus) => {
@@ -148,17 +179,30 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     );
   };
 
+  const remove = (r: LeaveRequest) => {
+    if (window.confirm(`Permanently delete this leave of ${getTeacherName(r.teacherId)}? This cannot be undone.`))
+      deleteLeaveRequest(r.id);
+  };
+
   const row = (r: LeaveRequest) => (
-    <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-      <div className="min-w-0">
-        <div className="text-sm font-extrabold text-[#0f2748]">
-          {getTeacherName(r.teacherId)} <span className="font-semibold text-[#5a6a86]">· {r.gradeLevel}</span>
-        </div>
-        <div className="text-xs text-[#334b6b]">{leaveLabel(r.type, r.otherType)} · {r.dates.map(nice).join(', ')}</div>
-        <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span>
-      </div>
-      <div className="order-last w-full">{tracker(r)}</div>
-      <div className="flex flex-wrap gap-2">
+    <li key={r.id}>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-[#f5f8fd] [&::-webkit-details-marker]:hidden">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-extrabold text-[#0f2748]">
+              {getTeacherName(r.teacherId)} <span className="font-semibold text-[#5a6a86]">· {r.gradeLevel}</span>
+            </div>
+            <div className="truncate text-xs text-[#334b6b]">
+              {leaveLabel(r.type, r.otherType)} · {nice(r.dates[0])}{r.dates.length > 1 ? ` +${r.dates.length - 1} more` : ''}
+            </div>
+            <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS[r.status][1]}`}>{statusText(r)}</span>
+          </div>
+          <ChevronDown className="h-5 w-5 shrink-0 text-[#14308f] transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-3 border-t border-dashed border-[#dce6f5] bg-[#fbfcff] px-5 py-4">
+          <div className="text-xs text-[#334b6b]"><strong>{r.dates.length} day(s):</strong> {r.dates.map(nice).join(', ')}</div>
+          {tracker(r)}
+          <div className="flex flex-wrap gap-2">
         {nextLeaveActions(r, me).map((a) => (
           <button key={a.status} type="button" onClick={() => act(r, a.status)}
             className={`rounded-full px-4 py-2 text-xs font-extrabold ${a.status === 'disapproved' ? 'border border-rose-300 text-rose-700' : 'gp-btn-navy'}`}>
@@ -176,7 +220,15 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
             <X className="h-3.5 w-3.5" /> Cancel
           </button>
         )}
-      </div>
+        {(r.teacherId === teacherId || isAdmin) && (
+          <button type="button" onClick={() => remove(r)}
+            className="inline-flex items-center gap-1 rounded-full border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">
+            <Trash2 className="h-3.5 w-3.5" /> Delete
+          </button>
+        )}
+          </div>
+        </div>
+      </details>
     </li>
   );
 
@@ -184,20 +236,24 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
 
   return (
     <div className="space-y-5">
-      <header className="overflow-hidden rounded-3xl p-5 text-white shadow-xl sm:p-7"
-        style={{ backgroundImage: `${CIRCUIT}, linear-gradient(120deg,#061228,#0d2b5c 55%,#10508a)` }}>
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/50 bg-cyan-400/10 text-cyan-200">
-            <Bot className="h-6 w-6" />
+      <header
+        className="relative overflow-hidden rounded-[28px] border border-white/20 p-5 text-white sm:p-7"
+        style={{
+          background: 'radial-gradient(55% 140% at 92% 10%, rgba(232,185,58,.45), transparent 60%), linear-gradient(135deg, #0f2748 0%, #14308f 55%, #0f2a5c 100%)',
+          boxShadow: 'inset 0 2px 0 rgba(255,255,255,.25), inset 0 -14px 26px rgba(0,0,0,.28), 0 6px 0 #d9a21b, 0 24px 40px rgba(15,39,72,.35)',
+        }}
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-white/0" />
+        <div className="relative flex items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#f6dc82] to-[#d9a21b] text-[#0f2748] shadow-[inset_0_2px_0_rgba(255,255,255,.7),0_8px_16px_rgba(0,0,0,.35)]">
+            <CalendarDays className="h-7 w-7" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">
-              <Cpu className="h-3.5 w-3.5" /> Smart Scheduler
-            </div>
-            <h1 className="font-display text-xl font-extrabold sm:text-2xl">Leave Scheduler</h1>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#f6dc82]">Lapasan National High School</div>
+            <h1 className="font-display text-2xl font-extrabold drop-shadow-md sm:text-3xl">Leave Scheduler</h1>
+            <p className="mt-1 text-sm text-blue-100">Pick dates, see who is already out, file, then print Form 6.</p>
           </div>
         </div>
-        <p className="mt-3 text-sm text-blue-100">Pick dates, see who is already out, file, then print Form 6.</p>
       </header>
 
       {forAction.length > 0 && (
@@ -208,15 +264,21 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
       )}
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-        <section className="gp-card p-3 sm:p-5">
+        <section className="gp-card h-fit p-4 sm:p-6">
           <div className="mb-3 flex items-center justify-between">
             <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronLeft className="h-4 w-4" /></button>
-            <h2 className="font-display text-base font-extrabold text-[#0f2748]">{month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2>
+            <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#0f2748]">
+              <select aria-label="Month" value={month.getMonth()} onChange={(e) => setMonth(new Date(month.getFullYear(), Number(e.target.value), 1))}
+                className="rounded-xl border border-[#cfdceb] bg-white px-3 py-1.5">
+                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i}>{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
+              </select>
+              {month.getFullYear()}
+            </div>
             <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronRight className="h-4 w-4" /></button>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center">
+          <div className="grid grid-cols-7 gap-1.5 text-center">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} className="py-1 text-[11px] font-extrabold uppercase text-[#5a6a86]">{d}</div>
+              <div key={d} className="pb-2 text-[11px] font-bold uppercase tracking-wider text-[#5a6a86]">{d}</div>
             ))}
             {cells.map((day, i) => {
               if (!day) return <div key={`e${i}`} />;
@@ -227,18 +289,28 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               return (
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
-                  className={`min-h-14 rounded-xl border p-1 text-sm font-extrabold ${
-                    chosen ? 'border-cyan-500 bg-[#0d2b5c] text-white ring-2 ring-cyan-300'
-                    : holiday ? 'border-rose-200 bg-rose-50 text-rose-500'
-                    : weekend ? 'border-transparent bg-slate-50 text-slate-400'
-                    : out.length ? 'border-amber-300 bg-amber-50 text-[#0f2748]'
-                    : 'border-[#dce6f5] bg-white text-[#0f2748] hover:bg-cyan-50'
-                  } ${day === today ? 'underline underline-offset-4' : ''}`}>
+                  className={`flex min-h-20 min-w-0 flex-col items-center justify-center rounded-2xl p-1 text-sm font-bold transition ${
+                    chosen ? 'bg-gradient-to-b from-[#2a5fb5] to-[#14308f] text-white shadow-[0_6px_14px_rgba(20,48,143,.35)]'
+                    : holiday ? 'bg-rose-50 text-rose-500'
+                    : weekend ? 'text-slate-400'
+                    : out.length ? 'bg-[#fdf3d3] text-[#0f2748] hover:bg-[#fbeab0]'
+                    : 'bg-[#f5f8fd] text-[#0f2748] hover:bg-[#e8effb]'
+                  } ${day === today ? 'ring-2 ring-[#d9a21b]' : ''}`}>
                   <span className="block">{Number(day.slice(8))}</span>
-                  {out.length > 0 && <span className="mx-auto mt-0.5 block w-fit rounded-full bg-amber-500 px-1.5 text-[10px] text-white">{out.length} out</span>}
+                  {out.slice(0, 2).map((r) => (
+                    <span key={r.id} className="mt-0.5 block w-full truncate rounded-md bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
+                      {shortName(getTeacherName(r.teacherId))}
+                    </span>
+                  ))}
+                  {out.length > 2 && <span className="text-[10px] leading-4">+{out.length - 2} more</span>}
                 </button>
               );
             })}
+          </div>
+          <div className="mt-4 flex flex-wrap justify-center gap-4 text-[11px] font-semibold text-[#5a6a86]">
+            {CAL_KEY.map(([color, label]) => (
+              <span key={label} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-full ${color}`} />{label}</span>
+            ))}
           </div>
           {viewDay && (
             <div className="mt-3 rounded-2xl bg-[#f3f8ff] px-4 py-3 text-xs text-[#334b6b]">
@@ -247,7 +319,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               {onDay(viewDay).length === 0 ? ' · No one is on leave.' : (
                 <ul className="mt-1 space-y-0.5">
                   {onDay(viewDay).map((r) => (
-                    <li key={r.id}>• <strong>{getTeacherName(r.teacherId)}</strong> ({r.gradeLevel}) · {STATUS[r.status][0]}</li>
+                    <li key={r.id}>• <strong>{getTeacherName(r.teacherId)}</strong> ({r.gradeLevel}) · {statusText(r)}</li>
                   ))}
                 </ul>
               )}
@@ -268,6 +340,11 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               {type === 'wellness' ? '✓ Wellness Leave added' : '+ Wellness Leave'}
             </button>
             {type === 'others' && <input value={otherType} maxLength={60} onChange={(e) => setOtherType(e.target.value)} placeholder="Kind of leave" className={field} />}
+            {type === 'wellness' && (
+              <div role="status" className={`rounded-xl px-3 py-2 text-xs font-bold ${used >= WELLNESS_MAX ? 'bg-rose-50 text-rose-700' : 'bg-[#f3f8ff] text-[#14305f]'}`}>
+                Wellness Leave {shownYear}: {used} of {WELLNESS_MAX} days used{used >= WELLNESS_MAX ? ' · fully consumed' : ''}
+              </div>
+            )}
             <label className="block text-xs font-bold text-[#334b6b]">Grade level (who will note)
               <select value={gradeLevel} onChange={(e) => setLevel(e.target.value)} className={field}>
                 {Array.from(new Set([...gradeLevels, gradeLevel])).map((g) => <option key={g}>{g}</option>)}
@@ -290,7 +367,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
       </div>
 
       <section className="gp-card overflow-hidden">
-        <h2 className="px-5 pt-4 text-sm font-extrabold uppercase text-[#14305f]">{isAdmin ? 'Other requests' : 'My leave requests'}</h2>
+        <h2 className="px-5 pt-4 text-sm font-extrabold uppercase text-[#14305f]">{isAdmin ? 'All Leave Status' : 'My Leave Status'}</h2>
         {mine.length ? <ul className="divide-y divide-[#eef2f8]">{mine.map(row)}</ul> : <p className="px-5 py-4 text-sm text-[#5a6a86]">Nothing here yet.</p>}
       </section>
 

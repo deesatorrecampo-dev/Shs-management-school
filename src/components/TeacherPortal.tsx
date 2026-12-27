@@ -1160,6 +1160,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
 
       {/* Teaching & Grading tabs */}
       {tab !== 'dashboard' &&
+        tab !== 'leave' &&
+        tab !== 'parent-confirm' &&
         !tab.startsWith('adv-') &&
         !tab.startsWith('lead-') &&
         tab !== 'attendance' &&
