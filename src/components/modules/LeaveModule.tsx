@@ -371,6 +371,48 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         {mine.length ? <ul className="divide-y divide-[#eef2f8]">{mine.map(row)}</ul> : <p className="px-5 py-4 text-sm text-[#5a6a86]">Nothing here yet.</p>}
       </section>
 
+      {/* Reserved wellness leave slots: grade leaders see their level, coordinator and admin see all */}
+      {(isAdmin || teacher?.isShsCoordinator || teacher?.gradeLeaderLevel) && (() => {
+        const seeAll = isAdmin || Boolean(teacher?.isShsCoordinator);
+        const slots = all.filter((r) => r.type === 'wellness' && active(r) &&
+          (seeAll || r.gradeLevel === teacher?.gradeLeaderLevel) && r.dates.some((d) => d.startsWith(shownYear)));
+        const people = Array.from(new Set(slots.map((r) => r.teacherId)))
+          .sort((a, b) => getTeacherName(a).localeCompare(getTeacherName(b)));
+        return (
+          <section className="gp-card overflow-hidden">
+            <header className="border-b border-[#e5ecf5] px-5 py-4">
+              <h2 className="text-base font-extrabold text-[#0f2748]">Reserved Wellness Leave Slots · {shownYear}</h2>
+              <p className="text-xs text-[#5a6a86]">{seeAll ? 'All grade levels' : teacher?.gradeLeaderLevel} · {WELLNESS_MAX} days per teacher per year</p>
+            </header>
+            {!people.length && <p className="px-5 py-6 text-center text-sm text-[#5a6a86]">No wellness leave reserved for {shownYear}.</p>}
+            <ul className="divide-y divide-[#eef2f8]">
+              {people.map((id) => {
+                const used = all.filter((r) => r.teacherId === id && r.type === 'wellness' && active(r))
+                  .flatMap((r) => r.dates).filter((d) => d.startsWith(shownYear)).length;
+                const left = Math.max(0, WELLNESS_MAX - used);
+                return (
+                  <li key={id} className="flex items-start justify-between gap-4 px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-[#0f2748]">{getTeacherName(id)}</p>
+                      {slots.filter((r) => r.teacherId === id).map((r) => (
+                        <p key={r.id} className="mt-1 text-xs text-[#334b6b]">
+                          {r.dates.filter((d) => d.startsWith(shownYear)).map(nice).join(' · ')}
+                          <span className={`ml-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status][1]}`}>{statusText(r)}</span>
+                        </p>
+                      ))}
+                    </div>
+                    <div className="shrink-0 rounded-xl border border-[#dde3ee] bg-[#f8fbff] px-3 py-2 text-center">
+                      <p className="text-lg font-extrabold text-[#0f2748]">{left}</p>
+                      <p className="text-[11px] font-semibold text-[#5a6a86]">of {WELLNESS_MAX} days left</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })()}
+
       {printing && <LeaveFormModal key={printing.id} request={printing} onClose={() => setPrinting(null)} />}
     </div>
   );
