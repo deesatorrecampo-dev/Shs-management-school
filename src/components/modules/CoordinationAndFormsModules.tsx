@@ -7,6 +7,7 @@ import { buildSf5a, downloadSf5a, Sf5Options, Sf5Semester } from '../../utils/sf
 import { formSignatories } from '../../utils/signatories';
 import { SignatoryModal } from '../SignatoryModal';
 import { MiddleNameModal } from '../MiddleNameModal';
+import { Sf9Card } from '../Sf9Card';
 import { monthAttendance } from '../../utils/monthAttendance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -920,7 +921,7 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-extrabold text-amber-900">
           <FileSpreadsheet className="h-3.5 w-3.5" />
-          SF2 and SF5A ready to generate
+          SF2, SF5A and SF9 ready to generate
         </span>
       </div>
 
@@ -990,13 +991,16 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
                   Export SF5A (PDF)
                 </button>
                 <button type="button" onClick={() => setEditingNames(true)} className="gp-btn-line rounded-full px-3 py-2 text-[11.5px] font-extrabold">
-                  Middle names
+                  Learner details
                 </button>
                 <button type="button" onClick={() => setSigning('SF5')} className="gp-btn-line rounded-full px-3 py-2 text-[11.5px] font-extrabold">
                   Signatories
                 </button>
               </div>
             );
+          }
+          if (f.key === 'SF9') {
+            return <Sf9Card key={f.key} section={section} onDetails={() => setEditingNames(true)} onSignatories={() => setSigning('SF9')} />;
           }
           return (
             <div key={f.key} className="gp-card flex flex-col justify-between p-5">
@@ -1066,7 +1070,7 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-4 w-4 text-[#14308f]" />
           <span>
-            Once you provide the official Excel/PDF layouts for SF9, SF10, Mastersheet,
+            Once you provide the official Excel/PDF layouts for SF10, Mastersheet,
             and Grade Sheet, each button will auto-populate your section’s live data.
           </span>
         </div>

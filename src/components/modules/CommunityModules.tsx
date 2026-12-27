@@ -1255,6 +1255,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   const [lastName, setLastName] = useState('');
   const [firstName, setFirstName] = useState('');
   const [middleInitial, setMiddleInitial] = useState('');
+  const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const [guardianName, setGuardianName] = useState('');
 
@@ -1310,6 +1311,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
       lastName: lastName.trim(),
       firstName: firstName.trim(),
       middleInitial: middleInitial.trim(),
+      birthDate,
       gender,
       sectionId: section.id,
       guardianName: guardianName.trim() || 'Parent / Guardian',
@@ -1324,6 +1326,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
     setLastName('');
     setFirstName('');
     setMiddleInitial('');
+    setBirthDate('');
     setGuardianName('');
   };
 
@@ -1486,6 +1489,14 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                 value={middleInitial}
                 onChange={(e) => setMiddleInitial(e.target.value)}
                 placeholder="Middle Name"
+                className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="date"
+                aria-label="Birthdate"
+                title="Birthdate"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
                 className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs"
               />
               <input

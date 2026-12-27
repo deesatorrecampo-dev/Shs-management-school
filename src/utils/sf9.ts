@@ -1,0 +1,296 @@
+import type { jsPDF as JsPDF } from 'jspdf';
+import { FormSignatories, Learner, SchoolState, Section, TermId } from '../types/school';
+import { monthAttendance } from './monthAttendance';
+import { loadImage } from './sf5a';
+
+/* SF9 Learner's Performance Report, Grade 11 TechPro (S.Y. 2026-2027). Other grades and tracks use other layouts. */
+
+const TERMS: TermId[] = ['T1', 'T2', 'T3'];
+
+export const hasSf9Layout = (section: Section) => /11/.test(section.gradeLevel) && /tech|tvl/i.test(section.track);
+
+export type Sf9Slot = 'effcom' | 'mabkom' | 'genmath' | 'gensci' | 'lcs' | 'pklp' | 'elective';
+export const SF9_SLOTS: { key: Sf9Slot; label: string; match: RegExp }[] = [
+  { key: 'effcom', label: 'Effective Communication', match: /effective\s*comm/i },
+  { key: 'mabkom', label: 'Mabisang Komunikasyon', match: /mabisang\s*kom/i },
+  { key: 'genmath', label: 'General Mathematics', match: /gen(eral|\.)?\s*math/i },
+  { key: 'gensci', label: 'General Science', match: /gen(eral|\.)?\s*sci/i },
+  { key: 'lcs', label: 'Life and Career Skills', match: /life\s*(and|&)?\s*career/i },
+  { key: 'pklp', label: 'Pag-Aaral ng Kasaysayan at Lipunang Pilipino', match: /kasaysayan|pklp/i },
+  { key: 'elective', label: 'TechPro Elective 1', match: /(?!)/ },
+];
+
+/** Which of the section's subject assignments fills each row: the saved choice, else a match by title. */
+export function sf9Mapping(state: SchoolState, sectionId: string): Record<Sf9Slot, string> {
+  const list = state.assignments
+    .filter((a) => a.sectionId === sectionId && a.active)
+    .map((a) => ({ id: a.id, subject: state.subjects.find((s) => s.id === a.subjectId) }));
+  const saved = state.meta.sf9Map?.[sectionId] ?? {};
+  const out = {} as Record<Sf9Slot, string>;
+  for (const slot of SF9_SLOTS) {
+    const choice = saved[slot.key];
+    if (choice !== undefined && (choice === '' || list.some((x) => x.id === choice))) out[slot.key] = choice;
+    else out[slot.key] = list.find((x) => slot.match.test(x.subject?.title ?? ''))?.id ?? '';
+  }
+  if (saved.elective === undefined || (saved.elective && !list.some((x) => x.id === saved.elective))) {
+    const core = SF9_SLOTS.filter((s) => s.key !== 'elective');
+    const others = list.filter((x) => !core.some((s) => s.match.test(x.subject?.title ?? '') || out[s.key] === x.id));
+    // Only fill the elective by itself when there is no doubt which one it is.
+    const specialized = others.filter((x) => x.subject?.category === 'Specialized');
+    out.elective = specialized.length === 1 ? specialized[0].id : others.length === 1 ? others[0].id : '';
+  }
+  return out;
+}
+
+type Grades = (number | null)[];
+export interface Sf9Line {
+  terms: Grades;
+  final: number | null;
+}
+
+const mean = (values: number[]) => Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+const line = (terms: Grades): Sf9Line => ({
+  terms,
+  // A final grade needs all three terms.
+  final: terms.every((g) => g !== null) ? mean(terms as number[]) : null,
+});
+
+export function buildSf9(state: SchoolState, learner: Learner) {
+  const map = sf9Mapping(state, learner.sectionId);
+  const grades = (assignmentId: string): Grades =>
+    TERMS.map((t) =>
+      state.postedGrades.find((p) => p.assignmentId === assignmentId && p.learnerId === learner.id && p.termId === t)?.finalGrade ?? null);
+
+  const effcom = line(grades(map.effcom));
+  const mabkom = line(grades(map.mabkom));
+  // Two subjects: the combined row is their average once both are posted. One combined subject fills the row itself.
+  const communication = map.effcom && map.mabkom && map.effcom !== map.mabkom
+    ? line(TERMS.map((_, i) => (effcom.terms[i] !== null && mabkom.terms[i] !== null ? mean([effcom.terms[i]!, mabkom.terms[i]!]) : null)))
+    : map.effcom ? effcom : mabkom;
+
+  const rows = {
+    communication,
+    effcom,
+    mabkom,
+    genmath: line(grades(map.genmath)),
+    gensci: line(grades(map.gensci)),
+    lcs: line(grades(map.lcs)),
+    pklp: line(grades(map.pklp)),
+    elective: line(grades(map.elective)),
+  };
+  const weighted: [Sf9Line, number][] = [
+    [rows.communication, 6], [rows.genmath, 6], [rows.gensci, 6], [rows.lcs, 6], [rows.pklp, 6], [rows.elective, 12],
+  ];
+  const units = weighted.reduce((n, [, u]) => n + u, 0);
+  const complete = weighted.every(([r]) => r.final !== null);
+  const average = complete ? Math.round(weighted.reduce((n, [r, u]) => n + r.final! * u, 0) / units) : null;
+  const promoted = complete && weighted.every(([r]) => r.final! >= 75);
+
+  const start = Number(/\d{4}/.exec(state.meta.schoolYear)?.[0] ?? new Date().getFullYear());
+  const months = [6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4].map((m) => {
+    const key = `${m >= 6 ? start : start + 1}-${String(m).padStart(2, '0')}`;
+    const data = monthAttendance(state, learner.sectionId, key);
+    const me = data.learners.find((x) => x.learner.id === learner.id);
+    const days = me ? data.days.filter((d) => data.isEnrolled(me, d)) : [];
+    if (!days.length) return null;
+    const present = days.filter((d) => data.isPresent(me!, d)).length;
+    return { classDays: days.length, present, absent: days.length - present };
+  });
+
+  return { map, rows, units, average, promoted, months };
+}
+
+export const ageOn = (birthDate?: string, today = new Date()) => {
+  if (!birthDate) return '';
+  const [y, m, d] = birthDate.split('-').map(Number);
+  const had = today.getMonth() + 1 > m || (today.getMonth() + 1 === m && today.getDate() >= d);
+  return String(today.getFullYear() - y - (had ? 0 : 1));
+};
+
+export async function downloadSf9(state: SchoolState, learners: Learner[], sig: FormSignatories, fileName: string) {
+  const { jsPDF } = await import('jspdf');
+  const [seal, school] = await Promise.all([loadImage('/assets/logos/kagawaran.png'), loadImage('/assets/logos/school.png')]);
+  const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+  learners.forEach((learner, i) => {
+    if (i) pdf.addPage();
+    drawSf9(pdf, state, learner, sig, { seal, school });
+  });
+  pdf.save(`SF9_${fileName.replace(/[^\w-]+/g, '_')}.pdf`);
+}
+
+/* Coordinates are points, measured from the printed template. */
+export function drawSf9(
+  pdf: JsPDF,
+  state: SchoolState,
+  learner: Learner,
+  sig: FormSignatories,
+  logos: { seal: string | null; school: string | null },
+) {
+  const data = buildSf9(state, learner);
+  const section = state.sections.find((s) => s.id === learner.sectionId)!;
+  const adviserId = state.advisers.find((a) => a.sectionId === section.id)?.teacherId;
+  const adviser = (state.teachers.find((t) => t.id === adviserId)?.name ?? '').toUpperCase();
+  const head = sig.headName.toUpperCase();
+  const meta = state.meta;
+
+  type Style = 'normal' | 'bold' | 'italic' | 'bolditalic';
+  const text = (s: string, x: number, y: number, style: Style = 'normal', align: 'left' | 'center' = 'left', max = 0, size = 7.4) => {
+    if (!s) return;
+    pdf.setFont('times', style);
+    let z = size;
+    pdf.setFontSize(z);
+    while (max && pdf.getTextWidth(s) > max && z > 4) pdf.setFontSize((z -= 0.2));
+    pdf.text(s, x, y + 3.6, { align, baseline: 'middle' });
+  };
+  const rule = (x1: number, y1: number, x2: number, y2: number, w = 0.4) => {
+    pdf.setLineWidth(w);
+    pdf.line(x1, y1, x2, y2);
+  };
+  const h = (y: number, x1: number, x2: number) => rule(x1, y, x2, y);
+  const v = (x: number, y1: number, y2: number) => rule(x, y1, x, y2);
+
+  /* Page frames */
+  for (const [a, b] of [[33.6, 369.8], [405.6, 743]]) {
+    pdf.setLineWidth(1);
+    pdf.rect(a, 27, b - a, 548.8);
+  }
+
+  /* ---------- Left: header ---------- */
+  if (logos.seal) pdf.addImage(logos.seal, 'PNG', 45, 45, 59, 59, 'seal', 'FAST');
+  if (logos.school) pdf.addImage(logos.school, 'PNG', 296, 45, 59, 59, 'school', 'FAST');
+  const centre = 201.8;
+  const district = state.sf4Settings?.district ?? '';
+  const head1: [string, number, Style][] = [
+    ['Republic of the Philippines', 46.6, 'normal'],
+    ['Department of Education', 55.5, 'normal'],
+    [meta.region || 'REGION', 73.5, 'normal'],
+    [`SCHOOLS DIVISION OF ${(meta.division || '_____').toUpperCase()}`, 82.4, 'bold'],
+    [district ? `${district} District` : 'District', 91.4, 'normal'],
+    [meta.address || 'Municipality/City, Province', 100.4, 'normal'],
+    [meta.name.toUpperCase(), 112.7, 'bold'],
+    ["LEARNER'S PERFORMANCE REPORT", 122.5, 'bold'],
+    [`School Year ${meta.schoolYear}`, 131.5, 'normal'],
+  ];
+  head1.forEach(([s, y, style]) => text(s, centre, y, style, 'center', 180));
+
+  const name = `${learner.lastName}, ${learner.firstName}${learner.middleName ? ` ${learner.middleName}` : learner.middleInitial ? ` ${learner.middleInitial}.` : ''}`.toUpperCase();
+  text('Name:', 46.6, 149.5); text(name, 82, 149, 'bold', 'left', 136); h(156.8, 80.3, 220);
+  text('Age:', 224, 149.5); text(ageOn(learner.birthDate), 263.5, 149, 'bold', 'center'); h(156.8, 249, 277.9);
+  text('Sex:', 278.5, 149.5); text(learner.gender, 333.5, 149, 'bold', 'center'); h(156.8, 309.5, 357.5);
+  text('LRN:', 46.6, 158.4); text(learner.lrn, 82, 158, 'bold'); h(165.8, 80.3, 164.1);
+  text('Grade:', 224, 158.4); text(section.gradeLevel.replace(/grade\s*/i, ''), 263.5, 158, 'bold', 'center'); h(165.8, 249, 277.9);
+  text('Section:', 278.5, 158.4); text(section.name, 333.5, 158, 'bold', 'center', 46); h(165.8, 309.5, 357.5);
+  const track = `TechPro${section.specialization ? ` - ${section.specialization}` : ''}`;
+  text('Track (SHS only):', 46.6, 167.4); text(track, 108, 167, 'bold', 'left', 248); h(174.7, 106.1, 357.5);
+
+  text('Dear Parents,', 46.6, 185.3);
+  text("This Performance Report presents your child's progress and achievement", 80.9, 194.3);
+  text('in the different learning areas.', 46.6, 203.3);
+  text('The school welcomes you to reach out should you wish to know more about your', 80.9, 212.2, 'normal', 'left', 276);
+  text("child's learning and performance.", 46.6, 221.2);
+
+  text(head, 119.5, 238, 'bold', 'center', 145); h(246.5, 46, 193.1); text('School Head', 119.5, 248.1, 'normal', 'center');
+  text(adviser, 288.8, 238, 'bold', 'center', 135); h(246.5, 220, 357.5); text('Adviser', 288.8, 248.1, 'normal', 'center');
+
+  /* ---------- Left: grades ---------- */
+  text('LEARNING PROGRESS AND ACHIEVEMENT', 201.8, 262.6, 'bold', 'center');
+  [270, 299, 313.5, 331.5, 346, 360.5, 375.1, 389.6, 404.1, 422.5, 437, 451.5, 466.1].forEach((y) => h(y, 45.8, 357.7));
+  h(284.5, 163.9, 249.2);
+  v(46, 270, 466.3); v(357.5, 270, 466.3);
+  [164.1, 249, 277.9, 309.5].forEach((x) => v(x, 270, 299.2));
+  [193.1, 220].forEach((x) => v(x, 284.3, 299.2));
+  [164.1, 193.1, 220, 249, 277.9, 309.5].forEach((x) => { v(x, 313.3, 422.7); if (x < 249) v(x, 436.8, 451.7); });
+  [249, 277.9, 309.5].forEach((x) => v(x, 436.8, 466.3));
+
+  text('Learning Areas', 105, 282.6, 'bold', 'center');
+  text('TERM', 206.6, 275.4, 'bold', 'center');
+  TERMS.forEach((t, i) => text(t, [178.6, 206.5, 234.5][i], 289.9, 'bold', 'center'));
+  text('Units', 263.5, 282.6, 'bold', 'center');
+  text('Final', 293.7, 277.7, 'bold', 'center'); text('Grade', 293.7, 287.7, 'bold', 'center');
+  text('Remarks', 333.5, 282.6, 'bold', 'center');
+  text('Core Subjects', 46.6, 304.5, 'bolditalic');
+  text('Elective Subjects', 46.6, 428, 'bolditalic');
+
+  const grade = (r: Sf9Line, y: number, units?: number) => {
+    r.terms.forEach((g, i) => text(g === null ? '' : String(g), [178.6, 206.5, 234.5][i], y, 'normal', 'center'));
+    if (units === undefined) return; // sub-rows show term grades only
+    text(String(units), 263.5, y, 'normal', 'center');
+    if (r.final === null) return;
+    text(String(r.final), 293.7, y, 'bold', 'center');
+    text(r.final >= 75 ? 'Passed' : 'Failed', 333.5, y, 'normal', 'center');
+  };
+  const { rows } = data;
+  text('Effective Communication', 46.6, 315.7); text('/Mabisang Komunikasyon', 46.6, 324.9);
+  grade(rows.communication, 320.3, 6);
+  text('Effective Communication', 60, 336.6, 'italic'); grade(rows.effcom, 336.6);
+  text('Mabisang Komunikasyon', 60, 351.1, 'italic'); grade(rows.mabkom, 351.1);
+  text('General Mathematics', 46.6, 365.6); grade(rows.genmath, 365.6, 6);
+  text('General Science', 46.6, 380.1); grade(rows.gensci, 380.1, 6);
+  text('Life and Career Skills', 46.6, 394.6); grade(rows.lcs, 394.6, 6);
+  text('Pag-Aaral ng Kasaysayan at', 46.6, 406.5); text('Lipunang Pilipino', 46.6, 415.6);
+  grade(rows.pklp, 411.1, 6);
+  const electiveId = state.assignments.find((a) => a.id === data.map.elective)?.subjectId;
+  text(state.subjects.find((s) => s.id === electiveId)?.title ?? 'TechPro Elective 1', 46.6, 442.1, 'normal', 'left', 114);
+  grade(rows.elective, 442.1, 12);
+
+  text('General Average', 213.8, 456.7, 'bolditalic', 'center', 0, 8.6);
+  text(String(data.units), 263.5, 456.9, 'bold', 'center');
+  if (data.average !== null) {
+    text(String(data.average), 293.7, 456.9, 'bold', 'center');
+    text(data.average >= 75 ? 'Passed' : 'Failed', 333.5, 456.9, 'bold', 'center');
+  }
+
+  text('PERFORMANCE DESCRIPTORS', 46.6, 505.7, 'bold');
+  text('Grading Scale', 122.2, 514.6, 'bold', 'center'); text('Descriptors', 192, 514.6, 'bold', 'center'); text('Remarks', 279.3, 514.6, 'bold', 'center');
+  [['90-100', 'Advancing', 'Passed'], ['80-89', 'Benchmarking', 'Passed'], ['75-79', 'Connecting', 'Passed'], ['65-74', 'Developing', 'Failed'], ['0-64', 'Emerging', 'Failed']]
+    .forEach((r, i) => r.forEach((s, n) => text(s, [122.2, 192, 279.3][n], 523.7 + i * 8.95, 'normal', 'center')));
+
+  /* ---------- Right: attendance ---------- */
+  const xs = [418, 464.4, 485, 505.5, 526.1, 546.7, 567.2, 587.8, 608.4, 628.9, 649.5, 670.1, 690.7, 730.7];
+  [44.9, 53.9, 71.8, 89.8, 107.7].forEach((y) => h(y, 417.8, 730.9));
+  xs.forEach((x) => v(x, 44.7, 107.9));
+  const mid = (i: number) => (xs[i] + xs[i + 1]) / 2;
+  ['Month', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'Total'].forEach((m, i) => text(m, mid(i), 45.8, 'bold', 'center'));
+  [['No. of Class', 'Days'], ['No. of Days', 'Present'], ['No. of Days', 'Absent']].forEach((label, i) => {
+    text(label[0], mid(0), 55.4 + i * 18, 'bold', 'center'); text(label[1], mid(0), 64.4 + i * 18, 'bold', 'center');
+  });
+  (['classDays', 'present', 'absent'] as const).forEach((key, row) => {
+    const y = 60 + row * 18;
+    data.months.forEach((m, i) => text(m ? String(m[key]) : '', mid(i + 1), y, 'normal', 'center'));
+    if (data.months.some(Boolean)) text(String(data.months.reduce((n, m) => n + (m?.[key] ?? 0), 0)), mid(12), y, 'bold', 'center');
+  });
+
+  /* ---------- Right: comments, signatures, certificates ---------- */
+  text("TEACHER'S COMMENTS / REMARKS", 574.4, 122.5, 'bold', 'center');
+  [129.9, 165.8, 201.6, 237.5].forEach((y) => h(y, 417.8, 730.9));
+  v(418, 129.7, 237.7); v(730.7, 129.7, 237.7);
+  TERMS.forEach((t, i) => {
+    const y = [133.6, 169.4, 205.3][i];
+    text(`Term ${i + 1}`, 418.8, y, 'bold');
+    const comment = learner.sf9Comments?.[t]?.trim();
+    if (!comment) return;
+    pdf.setFont('times', 'normal'); pdf.setFontSize(7.4);
+    (pdf.splitTextToSize(comment, 304) as string[]).slice(0, 3).forEach((l, n) => text(l, 422, y + 9 + n * 8, 'normal'));
+  });
+
+  text("PARENT/S GUARDIAN'S SIGNATURE", 574.4, 249.1, 'bold', 'center');
+  [270, 284.5, 299].forEach((y, i) => { text(`Term ${i + 1}`, 479.6, y - 7.4, 'bold'); h(y, 505.5, 690.7); });
+
+  text('CERTIFICATE OF TRANSFER', 574.4, 320.7, 'bold', 'center');
+  text('This is to certify that the above-named learner has satisfactorily completed the requirements', 418.6, 334.4, 'normal', 'left', 311);
+  text('for the grade level indicated.', 418.6, 343.5);
+  text('Admitted to Grade:', 418.6, 382.3); h(389.6, 485, 526.1);
+  text('Eligible for Admission to Grade:', 418.6, 396.8); h(404.1, 526.1, 608.4);
+  if (data.promoted) {
+    text('11', 505.5, 382, 'bold', 'center');
+    text('12', 567, 396.5, 'bold', 'center');
+  }
+  text(adviser, 659.2, 414.5, 'bold', 'center', 140); h(422.5, 587.8, 730.7); text('Adviser', 659.2, 425.4, 'normal', 'center');
+  text('Approved:', 418.6, 429.7);
+  text(head, 492.6, 458, 'bold', 'center', 145); h(466.1, 418, 567.2); text('School  Head', 492.6, 473.3, 'normal', 'center');
+
+  text('CANCELLATION OF ELIGIBILITY TO TRANSFER', 574.4, 497.7, 'bold', 'center');
+  text('Admitted in:', 418.6, 514.7); h(522, 464.4, 587.8);
+  text('Date:', 588.4, 514.7); h(522, 608.4, 690.7);
+  text(head, 492.6, 541, 'bold', 'center', 145); h(548.9, 418, 567.2); text('School Head', 492.6, 550.6, 'normal', 'center');
+}

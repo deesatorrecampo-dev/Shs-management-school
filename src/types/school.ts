@@ -109,6 +109,8 @@ export interface Learner {
   firstName: string;
   middleInitial: string;
   middleName?: string; // full middle name, printed on school forms
+  birthDate?: string; // YYYY-MM-DD
+  sf9Comments?: Partial<Record<TermId, string>>; // adviser's remarks on the report card
   gender: 'Male' | 'Female';
   sectionId: string;
   guardianName: string;
@@ -533,7 +535,7 @@ export interface GeneratedFormRecord {
   generatedAt: string;
 }
 
-export type SchoolFormKey = 'SF2' | 'SF5';
+export type SchoolFormKey = 'SF2' | 'SF5' | 'SF9';
 
 export interface FormSignatories {
   headName: string;
@@ -556,6 +558,7 @@ export interface SchoolMeta {
   adminAvatarDataUrl?: string;
   classProgramSignatories?: string[][]; // [label, name, position]
   formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
+  sf9Map?: Record<string, Record<string, string>>; // sectionId → SF9 row → assignment id
   attendanceDeadlineDay?: number; // 1–31 (default 30)
   attendanceAutoSubmit?: boolean; // default true
   currentWeekNumber?: number; // 1–12 (default 6)

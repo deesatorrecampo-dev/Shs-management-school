@@ -82,7 +82,7 @@ export function buildSf5a(state: SchoolState, sectionId: string, opt: Sf5Options
   };
 }
 
-async function loadImage(url: string): Promise<string | null> {
+export async function loadImage(url: string): Promise<string | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
@@ -100,7 +100,7 @@ async function loadImage(url: string): Promise<string | null> {
 
 export async function downloadSf5a(state: SchoolState, sectionId: string, opt: Sf5Options, sig: FormSignatories) {
   const { jsPDF } = await import('jspdf');
-  const [seal, deped] = await Promise.all([loadImage('/assets/logos/division.png'), loadImage('/assets/logos/deped.png')]);
+  const [seal, deped] = await Promise.all([loadImage('/assets/logos/kagawaran.png'), loadImage('/assets/logos/deped.png')]);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
   drawSf5a(pdf, state, sectionId, opt, sig, { seal, deped });
   const name = state.sections.find((s) => s.id === sectionId)!.name.replace(/[^\w-]+/g, '_');

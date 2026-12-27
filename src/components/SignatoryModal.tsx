@@ -17,17 +17,18 @@ export const SignatoryModal: React.FC<{ form: SchoolFormKey; onClose: () => void
   );
 
   return (
-    <Modal open title={`${form === 'SF5' ? 'SF 5A' : 'SF 2'} Signatories`} subtitle="The class adviser is filled in automatically." onClose={onClose}>
+    <Modal open title={`${form === 'SF5' ? 'SF 5A' : form === 'SF9' ? 'SF 9' : 'SF 2'} Signatories`} subtitle="The class adviser is filled in automatically." onClose={onClose}>
       <form
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           updateSchoolMeta({ formSignatories: { ...state.meta.formSignatories, [form]: draft } });
-          if (form === 'SF5') setSf4Settings({ district });
+          if (form !== 'SF2') setSf4Settings({ district });
           onClose();
         }}
       >
         {field('School Head', draft.headName, (headName) => setDraft({ ...draft, headName }))}
+        {form === 'SF9' && field('District (form header)', district, setDistrict)}
         {form === 'SF5' && (
           <>
             {field('District (form header)', district, setDistrict)}

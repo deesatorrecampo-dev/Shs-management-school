@@ -2934,6 +2934,7 @@ export const UserManagementModule: React.FC<{
     firstName: '',
     lastName: '',
     middleInitial: '',
+    birthDate: '',
     gender: 'Female' as 'Male' | 'Female',
     sectionId: state.sections[0]?.id ?? '',
     guardianName: '',
@@ -3385,6 +3386,7 @@ export const UserManagementModule: React.FC<{
               firstName: '',
               lastName: '',
               middleInitial: '',
+              birthDate: '',
               guardianName: '',
               guardianContact: '',
             });
@@ -3446,6 +3448,15 @@ export const UserManagementModule: React.FC<{
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
               />
             </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Birthdate</label>
+            <input
+              type="date"
+              value={lForm.birthDate}
+              onChange={(e) => setLForm({ ...lForm, birthDate: e.target.value })}
+              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
