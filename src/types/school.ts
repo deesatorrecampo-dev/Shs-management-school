@@ -173,6 +173,7 @@ export interface PostedGrade {
   gradingMode: GradingMode;
   postedAt: string;
   postedByTeacherId: string;
+  manual?: boolean;
 }
 
 export interface TermInfo {

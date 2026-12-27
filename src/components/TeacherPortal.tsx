@@ -161,6 +161,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const [tab, setTab] = useState<TeacherTab>('dashboard');
   const [fullscreenRecord, setFullscreenRecord] = useState(false);
   const [approvalReplyDraft, setApprovalReplyDraft] = useState('');
+  const [manualDraft, setManualDraft] = useState<Record<string, string>>({});
 
   // Modals
   const [showAddAsmt, setShowAddAsmt] = useState(false);
@@ -274,6 +275,25 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     state.lackingItems,
     activeTerm,
   ]);
+
+  const draftKey = (learnerId: string) => `${activeAssignment?.id}::${activeTerm}::${learnerId}`;
+
+  const postManualGrades = () => {
+    if (!activeAssignment) return;
+    const manual: Record<string, number | null> = {};
+    for (const { learner } of rows) {
+      const raw = manualDraft[draftKey(learner.id)];
+      if (raw === undefined) continue;
+      if (raw !== '' && (Number(raw) < 60 || Number(raw) > 100)) {
+        notify(`${formatLearnerFullName(learner)}: grade must be 60 to 100.`, 'warning');
+        return;
+      }
+      manual[learner.id] = raw === '' ? null : Number(raw);
+    }
+    const res = postFinalGrades(activeAssignment.id, activeTerm, manual);
+    if (!res.ok) notify(res.error ?? 'Could not post grades.', 'warning');
+    else setManualDraft({});
+  };
 
   const classStats = useMemo(() => {
     const finals = rows.map((r) => r.calc.finalGrade).filter((g): g is number => g !== null);
@@ -1653,6 +1673,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                   </button>
                   <button
                     type="button"
+                    disabled={locked || !rows.some((r) => manualDraft[draftKey(r.learner.id)] !== undefined)}
+                    onClick={postManualGrades}
+                    className="gp-btn-line rounded-full px-4 py-2.5 text-xs font-extrabold whitespace-nowrap disabled:opacity-45"
+                  >
+                    Post Manual Grades
+                  </button>
+                  <button
+                    type="button"
                     disabled={locked}
                     onClick={() => {
                       const res = submitGradesForApproval(activeAssignment.id, activeTerm);
@@ -1817,6 +1845,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                       <th className="px-4 py-3 text-right">Scored Items</th>
                       <th className="gp-cr-init px-4 py-3 text-right">Initial Grade</th>
                       <th className="gp-cr-final px-4 py-3 text-right">Computed Final</th>
+                      <th className="px-4 py-3 text-right">Manual Input</th>
                       <th className="px-4 py-3 text-right">Currently Posted</th>
                       <th className="px-4 py-3 text-right">Remarks</th>
                     </tr>
@@ -1837,10 +1866,25 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                           {calc.finalGrade ?? '—'}
                           <Desc grade={calc.finalGrade} />
                         </td>
+                        <td className="px-4 py-3 text-right">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            disabled={locked}
+                            aria-label={`Manual grade for ${formatLearnerFullName(learner)}`}
+                            placeholder="—"
+                            value={manualDraft[draftKey(learner.id)] ?? (posted?.manual ? String(posted.finalGrade) : '')}
+                            onChange={(e) => {
+                              const v = e.target.value.replace(/\D/g, '').slice(0, 3);
+                              setManualDraft((d) => ({ ...d, [draftKey(learner.id)]: v }));
+                            }}
+                            className="w-16 rounded-lg border border-[#cfdceb] px-2 py-1.5 text-center font-mono text-sm font-bold text-[#0f2748] disabled:opacity-50"
+                          />
+                        </td>
                         <td className="px-4 py-3 text-right text-xs">
                           {posted ? (
                             <span className="font-mono font-bold text-emerald-700 tabular-nums">
-                              {posted.finalGrade}{' '}
+                              {posted.finalGrade}{posted.manual ? ' (manual)' : ''}{' '}
                               <span className="font-sans font-normal text-[#5a6a86]">
                                 ({formatDateTime(posted.postedAt)})
                               </span>

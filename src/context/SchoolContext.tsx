@@ -249,7 +249,12 @@ interface SchoolContextValue {
   }) => { ok: boolean; error?: string };
   updateLackingStatus: (lackingId: string, status: LackingItem['status']) => { ok: boolean; error?: string };
   deleteLackingItem: (lackingId: string) => { ok: boolean; error?: string };
-  postFinalGrades: (assignmentId: string, termId: TermId) => { ok: boolean; count?: number; error?: string };
+  postFinalGrades: (
+    assignmentId: string,
+    termId: TermId,
+    // learnerId -> typed grade; null = go back to the class record grade
+    manual?: Record<string, number | null>
+  ) => { ok: boolean; count?: number; error?: string };
   submitGradesForApproval: (assignmentId: string, termId: TermId) => { ok: boolean; error?: string };
   reviewGradeSubmission: (
     submissionId: string,
@@ -2046,7 +2051,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const postFinalGrades = useCallback(
-    (assignmentId: string, termId: TermId) => {
+    (assignmentId: string, termId: TermId, manual?: Record<string, number | null>) => {
       if (isTermLocked(termId)) {
         return { ok: false, error: `${termId} is closed by Admin. Grades cannot be re-posted.` };
       }
@@ -2056,14 +2061,39 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const termAssessments = state.assessments.filter(
         (a) => a.assignmentId === assignmentId && a.termId === termId
       );
-      if (termAssessments.length === 0) {
+      if (!manual && termAssessments.length === 0) {
         return { ok: false, error: 'Add at least one graded assessment before posting final grades.' };
       }
 
       const sectionLearners = state.learners.filter((l) => l.sectionId === asgn.sectionId);
       const now = new Date().toISOString();
+      const existing = new Map(
+        state.postedGrades
+          .filter((pg) => pg.assignmentId === assignmentId && pg.termId === termId)
+          .map((pg) => [pg.learnerId, pg])
+      );
       const newPostedEntries = sectionLearners
         .map((learner) => {
+          const typed = manual?.[learner.id];
+          const old = existing.get(learner.id);
+          // Posting typed grades leaves everyone else as they were.
+          if (manual && typed === undefined) return old ?? null;
+          // Syncing never overwrites a typed grade.
+          if (!manual && old?.manual) return old;
+          if (typeof typed === 'number') {
+            return {
+              id: `pg-${assignmentId}-${termId}-${learner.id}`,
+              assignmentId,
+              termId,
+              learnerId: learner.id,
+              initialGrade: typed,
+              finalGrade: typed,
+              gradingMode: state.gradingMode,
+              postedAt: now,
+              postedByTeacherId: asgn.teacherId,
+              manual: true,
+            };
+          }
           const calc = calculateLearnerGrade(
             learner.id,
             termAssessments,
@@ -2072,13 +2102,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             state.gradingMode
           );
           if (calc.initialGrade === null || calc.finalGrade === null) return null;
+          const plus = state.plusPoints?.[`${assignmentId}::${termId}::${learner.id}`] ?? 0;
           return {
             id: `pg-${assignmentId}-${termId}-${learner.id}`,
             assignmentId,
             termId,
             learnerId: learner.id,
             initialGrade: calc.initialGrade,
-            finalGrade: calc.finalGrade,
+            finalGrade: plus ? Math.max(60, Math.min(100, calc.finalGrade + plus)) : calc.finalGrade,
             gradingMode: state.gradingMode,
             postedAt: now,
             postedByTeacherId: asgn.teacherId,
@@ -2086,7 +2117,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
 
-      if (newPostedEntries.length === 0) {
+      if (!manual && newPostedEntries.length === 0) {
         return { ok: false, error: 'Enter at least one student score before posting final grades.' };
       }
 
@@ -2123,6 +2154,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       state.learners,
       state.scores,
       state.gradingMode,
+      state.postedGrades,
+      state.plusPoints,
       getActorInfo,
       getSectionName,
       getSubjectById,

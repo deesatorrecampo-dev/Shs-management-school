@@ -305,6 +305,74 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
     [locked, termId, orderedLearners, orderedColumns, onSetScoreBatch, onNotify]
   );
 
+  const selectColumn = (c: number) => {
+    if (orderedLearners.length === 0) return;
+    setSelStart({ r: 0, c });
+    setSelEnd({ r: orderedLearners.length - 1, c });
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  const selectRow = (r: number) => {
+    if (orderedColumns.length === 0) return;
+    setSelStart({ r, c: 0 });
+    setSelEnd({ r, c: orderedColumns.length - 1 });
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  const clearSelection = () => {
+    setSelStart(null);
+    setSelEnd(null);
+  };
+
+  const pasteAnchor = normalizedRange
+    ? { r: normalizedRange.rMin, c: normalizedRange.cMin }
+    : { r: 0, c: 0 };
+
+  // One copied value fills every selected cell.
+  const pasteIntoSelection = (text: string) => {
+    const single = text.trim();
+    if (normalizedRange && selectedCellCount > 1 && single && !/[\t\n,]/.test(single)) {
+      const row = Array(normalizedRange.cMax - normalizedRange.cMin + 1).fill(single).join('\t');
+      const block = Array(normalizedRange.rMax - normalizedRange.rMin + 1).fill(row).join('\n');
+      applyPastedMatrix(block, pasteAnchor, 'auto');
+      return;
+    }
+    applyPastedMatrix(text, pasteAnchor, 'auto');
+  };
+
+  const handlePasteButton = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) return pasteIntoSelection(text);
+    } catch {
+      // Browser blocked clipboard reading: use the paste box instead.
+    }
+    setShowPasteModal(true);
+  };
+
+  // Ctrl+C / Ctrl+V also work after selecting a whole row or column.
+  useEffect(() => {
+    if (!normalizedRange || showPasteModal) return;
+    const typing = (t: EventTarget | null) =>
+      t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
+    const onCopy = (e: ClipboardEvent) => {
+      if (typing(e.target)) return;
+      e.preventDefault();
+      void handleCopySelection();
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (typing(e.target)) return;
+      e.preventDefault();
+      pasteIntoSelection(e.clipboardData?.getData('text/plain') ?? '');
+    };
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('paste', onPaste);
+    return () => {
+      document.removeEventListener('copy', onCopy);
+      document.removeEventListener('paste', onPaste);
+    };
+  });
+
   const handleGridPaste = (e: React.ClipboardEvent, r: number, c: number) => {
     const text = e.clipboardData.getData('text/plain');
     // Only intercept multi-cell pastes (tab, newline, or comma)
@@ -458,7 +526,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
             colSpan={totalColSpan}
             className="border-y border-[#c7d4e6] bg-[#e9f0fa] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#14308f]"
           >
-            {label} ({groupLearners.length})
+            <span className="sticky left-4 inline-block">{label} ({groupLearners.length})</span>
           </td>
         </tr>
         {groupLearners.map((learner, localIdx) => {
@@ -467,8 +535,16 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
           return (
             <tr key={learner.id} className="group transition-colors hover:bg-[#f6faff]">
               {/* # Index */}
-              <td className="sticky left-0 z-10 w-10 border-b border-r border-[#dce4f0] bg-white px-2 py-2 text-center font-mono text-[11px] font-bold text-[#5a6a86] group-hover:bg-[#f6faff]">
-                {localIdx + 1}
+              <td className="sticky left-0 z-10 w-10 border-b border-r border-[#dce4f0] bg-white p-0 text-center font-mono text-[11px] font-bold text-[#5a6a86] group-hover:bg-[#f6faff]">
+                <button
+                  type="button"
+                  onClick={() => selectRow(rIdx)}
+                  aria-label={`Select all scores of ${learner.lastName}`}
+                  title="Select whole row"
+                  className="h-11 w-full hover:bg-[#dbeafe]"
+                >
+                  {localIdx + 1}
+                </button>
               </td>
               {/* Learner Avatar + Name */}
               <td className="sticky left-10 z-10 min-w-[210px] border-b border-r-2 border-[#cbd6e7] bg-white px-3 py-1.5 group-hover:bg-[#f6faff]">
@@ -698,23 +774,26 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
               {/* Final w/ Plus Points */}
               <td className="border-b border-r border-[#c8e3d0] bg-[#e3f5e9] p-1 text-center">
                 <input
+                  key={info.finalWithPlus ?? 'none'}
                   type="text"
                   inputMode="numeric"
                   disabled={locked || info.finalGrade === null}
-                  value={info.finalWithPlus ?? ''}
-                  title="Adjust Final Grade with Plus Points (type only)"
-                  onWheel={(e) => e.currentTarget.blur()}
-                  onChange={(e) => {
+                  defaultValue={info.finalWithPlus ?? ''}
+                  title="Adjust Final Grade with Plus Points (type, then press Enter)"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                  }}
+                  onBlur={(e) => {
                     if (info.finalGrade === null) return;
                     const raw = e.target.value.trim();
-                    if (raw === '') {
-                      onSetPlusPoints(learner.id, 0);
-                      return;
+                    const next = Number(raw);
+                    if (raw === '') onSetPlusPoints(learner.id, 0);
+                    else if (/^\d+$/.test(raw) && next >= 60 && next <= 100) {
+                      if (next !== info.finalWithPlus) onSetPlusPoints(learner.id, next - info.finalGrade);
+                    } else {
+                      onNotify('Final grade must be 60 to 100.', 'warning');
+                      e.target.value = String(info.finalWithPlus ?? '');
                     }
-                    if (!/^\d+$/.test(raw)) return;
-                    const nextFinal = Number(raw);
-                    if (Number.isNaN(nextFinal)) return;
-                    onSetPlusPoints(learner.id, nextFinal - info.finalGrade);
                   }}
                   className="no-spinner h-8 w-20 rounded-lg border border-[#b5d6c0] bg-white px-2 text-center font-mono text-xs font-extrabold text-[#0f2748] tabular-nums disabled:opacity-50"
                 />
@@ -800,29 +879,6 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
               )}
             </button>
           )}
-          {selectedCellCount > 0 && (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold text-[#14308f]">
-              <span>{selectedCellCount} cell{selectedCellCount > 1 ? 's' : ''}</span>
-              <button
-                type="button"
-                onClick={handleCopySelection}
-                className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] hover:bg-blue-100"
-              >
-                <Copy className="h-3 w-3" />
-                Copy
-              </button>
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => setShowPasteModal(true)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#14308f] px-2 py-0.5 text-[11px] text-white hover:bg-[#0f2748]"
-              >
-                <ClipboardPaste className="h-3 w-3" />
-                Paste
-              </button>
-            </div>
-          )}
-
           {deleteMode && (
             <div className="inline-flex items-center gap-2 rounded-full border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-800">
               <span>{selectedColIds.length} col(s)</span>
@@ -979,7 +1035,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       {/* Helper hint strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ecf5] bg-[#f6f9fe] px-5 py-1.5 text-[11px] text-[#4d6282]">
         <span>
-          Typing-only score entry (arrows disabled to protect against accidental trackpad shifts). Drag cells to select &amp; <strong>Ctrl+C / Ctrl+V</strong>.
+          Typing-only score entry (arrows disabled to protect against accidental trackpad shifts). Tap a column header (WW1, PT1) or a row number to select it, then <strong>Copy / Paste</strong>.
         </span>
         <div className="flex items-center gap-2.5">
           {!locked && qaItems.length < 3 && (
@@ -1075,7 +1131,14 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                         className="h-3.5 w-3.5 accent-rose-600"
                       />
                     )}
-                    <span>WW{idx + 1}</span>
+                    <button
+                        type="button"
+                        onClick={() => selectColumn(idx)}
+                        title="Select whole column"
+                        className="w-full rounded-md py-1 underline decoration-dotted underline-offset-4 hover:bg-white"
+                      >
+                        WW{idx + 1}
+                      </button>
                   </div>
                 </th>
               ))}
@@ -1097,7 +1160,14 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                         className="h-3.5 w-3.5 accent-rose-600"
                       />
                     )}
-                    <span>PT{idx + 1}</span>
+                    <button
+                        type="button"
+                        onClick={() => selectColumn(wwItems.length + idx)}
+                        title="Select whole column"
+                        className="w-full rounded-md py-1 underline decoration-dotted underline-offset-4 hover:bg-white"
+                      >
+                        PT{idx + 1}
+                      </button>
                   </div>
                 </th>
               ))}
@@ -1135,7 +1205,14 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                         className="h-3.5 w-3.5 accent-rose-600"
                       />
                     )}
-                    <span>{badge}</span>
+                    <button
+                        type="button"
+                        onClick={() => selectColumn(wwItems.length + ptItems.length + idx)}
+                        title="Select whole column"
+                        className="w-full rounded-md py-1 underline decoration-dotted underline-offset-4 hover:bg-white"
+                      >
+                        {badge}
+                      </button>
                   </div>
                 </th>
                 );
@@ -1330,6 +1407,23 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
         </table>
       </div>
 
+      {selectedCellCount > 0 && !showPasteModal && (
+        <div className="fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-blue-200 bg-white px-3 py-2 text-xs font-extrabold text-[#14308f] shadow-2xl">
+          <span>{selectedCellCount} cell{selectedCellCount > 1 ? 's' : ''}</span>
+          <button type="button" onClick={() => void handleCopySelection()} className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-4 py-2.5">
+            <Copy className="h-4 w-4" />
+            Copy
+          </button>
+          <button type="button" disabled={locked} onClick={() => void handlePasteButton()} className="inline-flex items-center gap-1 rounded-full bg-[#14308f] px-4 py-2.5 text-white disabled:opacity-40">
+            <ClipboardPaste className="h-4 w-4" />
+            Paste
+          </button>
+          <button type="button" onClick={clearSelection} aria-label="Clear selection" className="rounded-full p-2 hover:bg-slate-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Paste / Import Scores Modal (Horizontal or Vertical) */}
       <Modal
         open={showPasteModal}
@@ -1377,7 +1471,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
             <button
               type="button"
               onClick={() => {
-                applyPastedMatrix(pasteText, selStart ?? { r: 0, c: 0 }, pasteDirection);
+                applyPastedMatrix(pasteText, pasteAnchor, pasteDirection);
                 setPasteText('');
                 setShowPasteModal(false);
               }}

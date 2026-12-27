@@ -32,6 +32,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   const markRef = useRef<'P' | 'L'>('P');
   const audio = useRef<AudioContext | null>(null);
   const [flash, setFlash] = useState('');
+  const [warn, setWarn] = useState('');
   const overlay = useRef<HTMLCanvasElement>(null);
   const [mirror, setMirror] = useState(() => {
     try { return localStorage.getItem('gp_camera_mirror') !== 'off'; } catch { return true; }
@@ -92,6 +93,19 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     o.start();
     o.stop(a.currentTime + 0.18);
   };
+  const buzz = () => {
+    const a = audio.current;
+    if (a) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'square';
+      o.frequency.value = 220;
+      g.gain.value = 0.2;
+      o.connect(g).connect(a.destination);
+      o.start();
+      o.stop(a.currentTime + 0.45);
+    }
+    navigator.vibrate?.([200, 100, 200]);
+  };
   const snap = () => {
     const v = video.current;
     if (!v?.videoWidth) return undefined;
@@ -127,7 +141,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     const api = await loadFaceApi();
     const v = video.current;
     if (!v?.videoWidth) return { api, found: [] as any[] };
-    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
       .withFaceLandmarks(true).withFaceDescriptors();
     return { api, found };
   };
@@ -155,20 +169,45 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     let last = '';
     let stopped = false;
     let timer = 0;
+    let crowd = 0; // frames in a row with 2+ faces
+    let alone = 0; // frames in a row without a second face
+    let unknown = 0;
+    let warned = '';
+    const alarm = (text: string) => {
+      if (warned !== text) { warned = text; setWarn(text); buzz(); }
+    };
+    const calm = () => { warned = ''; setWarn(''); };
+    setWarn('');
     const tick = async () => {
       try {
         const { api, found } = await read();
         if (stopped) return;
         const boxes = found.map((f: any) => f.detection.box);
-        if (found.length !== 1) {
+        if (found.length > 1) {
           last = '';
-          draw(boxes, found.length ? 'One face at a time' : '', '#dc2626');
+          alone = 0;
+          unknown = 0;
+          if (++crowd >= 2) alarm(`${found.length} people detected. Only one person at a time.`);
+          draw(boxes, 'Another person detected', '#dc2626');
+        } else if (++alone < 3 && crowd > 0) {
+          // Wait until the second person has really left before marking anyone.
+          last = '';
+          draw(boxes, 'Checking…', '#facc15');
+        } else if (!found.length) {
+          crowd = 0;
+          unknown = 0;
+          last = '';
+          calm();
+          draw(boxes);
         } else {
+          crowd = 0;
           const ranked = learners.filter((l) => faces[l.id])
             .map((l) => ({ l, d: Math.min(...faces[l.id].map((a) => api.euclideanDistance(a, found[0].descriptor))) }))
             .sort((a, b) => a.d - b.d);
           const [best, next] = ranked;
           if (best && best.d < 0.5 && (!next || next.d - best.d > 0.05)) {
+            unknown = 0;
+            calm();
             const done = announced.current.has(best.l.id);
             if (done || best.d < 0.4 || last === best.l.id) {
               if (!done) {
@@ -183,6 +222,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
             last = best.l.id;
           } else {
             last = '';
+            if (++unknown >= 5) alarm('Person not recognized. Register the face or mark manually.');
             draw(boxes, 'Not recognized', '#dc2626');
           }
         }
@@ -301,6 +341,11 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                   <video ref={video} autoPlay muted playsInline className={`aspect-[3/4] max-h-[58vh] w-full rounded-2xl object-cover sm:aspect-video sm:max-h-none sm:object-contain bg-black ${mirror ? '-scale-x-100' : ''}`} />
                   <canvas ref={overlay} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl object-cover sm:object-contain" />
                 </div>
+                {scan && warn && (
+                  <div role="alert" className="mt-2 rounded-xl border-2 border-rose-600 bg-rose-50 px-4 py-3 text-base font-extrabold text-rose-700">
+                    ⚠ {warn}
+                  </div>
+                )}
                 <p className="my-2 text-sm font-bold">{msg}</p>
                 {!scan && (
                   <>
