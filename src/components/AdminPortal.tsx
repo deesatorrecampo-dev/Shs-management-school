@@ -1,3 +1,4 @@
+import { HomeDashboard } from './HomeDashboard';
 import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
 import { ParentProofs } from './ParentConfirmations';
@@ -370,43 +371,20 @@ export const AdminPortal: React.FC = () => {
     >
       {tab === 'overview' && (
         <div className="space-y-6">
+          <HomeDashboard
+            name="Deesa M. Torrecampo"
+            teacherId={state.teachers.find((t) => t.name.includes('Torrecampo'))?.id}
+            onStudents={() => setTab('users')}
+            onRecords={() => setTab('class-record')}
+            onAttendance={() => setTab('class-record')}
+            onSchedule={() => setTab('class-record')}
+          />
           <>
           <AnnouncementSpotlight audience="faculty" />
           <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
           </>
 
-          <WelcomeBanner
-            name="Deesa M. Torrecampo"
-            subtitle="Your classes, grades & school overview"
-            schoolYear={state.meta.schoolYear}
-            actions={
-              <>
-                <button
-                  type="button"
-                  onClick={() => setTab('class-record')}
-                  className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold whitespace-nowrap"
-                >
-                  <ClipboardCheck className="h-3.5 w-3.5" />
-                  Open Class Record
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('cs-learners')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 whitespace-nowrap"
-                >
-                  + Add learners
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('users')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 whitespace-nowrap"
-                >
-                  Access codes
-                </button>
-              </>
-            }
-          />
 
           {/* Summary KPI strip */}
           <div className="gp-card grid grid-cols-2 divide-y divide-[#e9eef6] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">

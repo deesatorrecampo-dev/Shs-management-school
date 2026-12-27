@@ -1,3 +1,4 @@
+import { HomeDashboard } from './HomeDashboard';
 import { useSeen } from './ChatExtras';
 import { ParentProofs } from './ParentConfirmations';
 import { StatusGate, useDueStatusMonth } from './StatusGate';
@@ -935,65 +936,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {/* Teacher Dashboard: Highlighted Today's Classes + Announcements Feed + Royal Navy Welcome Banner */}
       {tab === 'dashboard' && (
         <div className="space-y-6">
-          <WelcomeBanner name={teacher?.name ?? firstName} decorative={false} />
-
-          {/* Highlighted Today's Classes Card */}
-          <section className="overflow-hidden rounded-2xl border-2 border-[#e8b93a] bg-gradient-to-r from-[#fffaf0] via-white to-[#f3f7ff] p-5 shadow-[0_8px_22px_rgba(15,39,72,0.08)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0f2748] text-[#fae28c] shadow-sm">
-                  <CalendarDays className="h-5 w-5" />
-                </span>
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#9b6a0a]">
-                    Today&apos;s Classes · {todayDayName}
-                  </div>
-                  <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-                    {todayHoliday
-                      ? `No classes today (${todayHoliday})`
-                      : todaysDashboardClasses.length > 0
-                      ? `${todaysDashboardClasses.length} ${
-                          todaysDashboardClasses.length === 1 ? 'class' : 'classes'
-                        } scheduled today`
-                      : `No classes scheduled on ${todayDayName}`}
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTab('schedule')}
-                className="gp-btn-navy rounded-full px-4 py-1.5 text-xs font-extrabold whitespace-nowrap"
-              >
-                View My Schedule
-              </button>
-            </div>
-            {!todayHoliday && todaysDashboardClasses.length > 0 && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {todaysDashboardClasses.map((slot) => {
-                  const sub =
-                    slot.subjectId === 'homeroom'
-                      ? { code: 'HOMEROOM', title: 'Homeroom Guidance' }
-                      : getSubjectById(slot.subjectId);
-                  return (
-                    <div
-                      key={slot.id}
-                      className="rounded-xl border border-[#d9e4f3] bg-white px-4 py-3 shadow-xs"
-                    >
-                      <div className="font-mono text-xs font-extrabold text-[#14308f]">
-                        {slot.startTime} – {slot.endTime}
-                      </div>
-                      <div className="mt-0.5 text-sm font-extrabold text-[#0f2748]">
-                        {sub?.code ?? 'SUBJ'} — {sub?.title ?? 'Subject'}
-                      </div>
-                      <div className="mt-0.5 text-xs text-[#5a6a86]">
-                        {getSectionName(slot.sectionId)} · {slot.room}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <HomeDashboard
+            name={teacher?.name ?? firstName}
+            teacherId={teacherId}
+            onStudents={() => setTab('record')}
+            onRecords={() => setTab('record')}
+            onAttendance={() => setTab('attendance')}
+            onSchedule={() => setTab('schedule')}
+          />
 
           <>
           <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
