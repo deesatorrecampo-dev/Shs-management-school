@@ -106,38 +106,3 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
     </>
   );
 };
-
-export const ParentProofs: React.FC<{ sectionId?: string }> = ({ sectionId }) => {
-  const { state } = useSchool();
-  const learnerName = (id: string) => {
-    const l = state.learners.find((x) => x.id === id);
-    return l ? `${l.lastName}, ${l.firstName}` : id;
-  };
-  const [rows, setRows] = useState<any[]>([]);
-  const [msg, setMsg] = useState('Loading…');
-  const [zoom, setZoom] = useState('');
-  useEffect(() => {
-    let q = supabase?.from('parent_confirmations').select('*');
-    if (sectionId) q = q?.in('learner_id', state.learners.filter((l) => l.sectionId === sectionId).map((l) => l.id));
-    void q?.order('confirmed_at', { ascending: false }).limit(100)
-      .then(({ data, error }) => { setRows(data ?? []); setMsg(error ? 'Could not load the confirmations.' : data?.length ? '' : 'No confirmations yet.'); });
-  }, [sectionId]);
-  return (
-    <section className="gp-card p-5">
-      <h2 className="text-lg font-extrabold text-[#0f2748]">Parent Confirmations</h2>
-      {msg && <p className="text-sm text-[#506581]">{msg}</p>}
-      {rows.map((r) => (
-        <div key={`${r.learner_id}-${r.term_id}`} className="flex flex-wrap items-center gap-3 border-t border-[#eef2f8] py-3 text-sm">
-          <button type="button" onClick={() => setZoom(r.photo)}><img src={r.photo} alt="Parent (tap to enlarge)" className="h-20 rounded-lg" /></button>
-          <button type="button" onClick={() => setZoom(r.signature)}><img src={r.signature} alt="Signature (tap to enlarge)" className="h-16 rounded-lg border border-[#e5ecf5]" /></button>
-          <div><strong>{learnerName(r.learner_id)}</strong>, {r.term_id}<br />{r.guardian_name} ({r.relation})<br />{new Date(r.confirmed_at).toLocaleString('en-PH')}</div>
-        </div>
-      ))}
-      {zoom && (
-        <button type="button" onClick={() => setZoom('')} aria-label="Close picture" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4">
-          <img src={zoom} alt="Enlarged" className="max-h-full w-full max-w-lg rounded-xl bg-white object-contain" />
-        </button>
-      )}
-    </section>
-  );
-};

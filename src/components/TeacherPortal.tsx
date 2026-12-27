@@ -1,4 +1,4 @@
-import { ParentProofs } from './ParentConfirm';
+import { ParentProofs } from './ParentConfirmations';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
@@ -96,6 +96,7 @@ type TeacherTab =
   | 'lead-scheduler'
   | 'top'
   | 'adv-summary'
+  | 'parent-confirm'
   | 'adv-setup'
   | 'adv-pins'
   | 'lead-itl'
@@ -513,6 +514,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       icon: UserMinus,
       group: 'My teaching',
     },
+    ...(advisorySection ? [{ id: 'parent-confirm', label: 'Parent Confirmations', icon: UserCheck, group: 'My teaching' }] : []),
     {
       id: 'dll',
       label: 'My DLL Status',
@@ -820,6 +822,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Learner Messages'
       : tab === 'faculty-chat'
       ? 'Faculty Chat Box'
+      : tab === 'parent-confirm'
+      ? 'Parent Confirmations'
       : tab === 'status'
       ? 'Learner Status'
       : tab === 'dll'
@@ -1083,7 +1087,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'adv-setup' && advisorySection && (
         <AdviserClassSetupModule teacherId={teacherId} />
       )}
-      {tab === 'adv-pins' && advisorySection && <ParentProofs sectionId={advisorySection.id} />}
+      {tab === 'parent-confirm' && advisorySection && <ParentProofs sectionId={advisorySection.id} />}
 
       {(tab === 'adv-summary' || tab === 'adv-pins') && (
         <AdviserSectionView

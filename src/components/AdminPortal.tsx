@@ -1,5 +1,5 @@
 import { TopPerformers } from './Extras';
-import { ParentProofs } from './ParentConfirm';
+import { ParentProofs } from './ParentConfirmations';
 import { ChatBubble } from './ChatBubble';
 import { AnnouncementSpotlight } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
