@@ -1,4 +1,5 @@
 import { ChangePasswordButton } from './FacultyLoginControls';
+import { MyProfileButton } from './MyProfileButton';
 import { resizeImageFileToDataUrl } from '../utils/image';
 import React, { useEffect, useState } from 'react';
 import { Bell, ChevronDown, ChevronLeft, Lock, LogOut, Menu, X } from 'lucide-react';
@@ -689,7 +690,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                       </label>
                     )}
                     <div className="[&>button]:w-full">
-                      <ChangePasswordButton />
+                      <MyProfileButton />
+            <ChangePasswordButton />
                     </div>
                     <button type="button" onClick={signOut} className="gp-btn-line flex w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold">
                       <LogOut className="h-3.5 w-3.5" />

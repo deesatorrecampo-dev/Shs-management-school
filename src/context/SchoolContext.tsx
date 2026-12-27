@@ -128,6 +128,7 @@ interface SchoolContextValue {
   setTeacherGradeLeader: (teacherId: string, gradeLevel: string) => void;
   setTeacherShsCoordinator: (teacherId: string, isCoordinator: boolean) => void;
   saveLeaveRequest: (request: LeaveRequest) => void;
+  updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
   getEffectivePermissions: (teacherId: string) => TeacherPermissions;
   addTrackSpecialization: (trackId: string, specialization: string) => { ok: boolean; error?: string };
@@ -1329,6 +1330,23 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       };
     });
   }, []);
+
+  const updateMyProfile = useCallback(
+    (patch: { name: string; birthDate: string; department: string }) => {
+      if (session?.role !== 'teacher' && session?.role !== 'adviser') return;
+      const id = session.userId;
+      setState((prev) => ({
+        ...prev,
+        teachers: prev.teachers.map((t) =>
+          t.id === id
+            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department }
+            : t
+        ),
+      }));
+      notify('Profile saved.');
+    },
+    [session, notify]
+  );
 
   const setTeacherGradeLeader = useCallback(
     (teacherId: string, gradeLevel: string) => {
@@ -4635,6 +4653,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setTeacherGradeLeader,
         setTeacherShsCoordinator,
         saveLeaveRequest,
+        updateMyProfile,
         updateTeacherPermissions,
         getEffectivePermissions,
         addTrackSpecialization,

@@ -289,6 +289,8 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
     let last = '', first = '', middle = '';
     if (full.includes(',')) {
       [last, first = ''] = full.split(',').map((s) => s.trim());
+      const initial = first.match(/^(.*\S)\s+([A-ZÑ]\.)$/);
+      if (initial) [, first, middle] = initial;
     } else {
       const parts = full.trim().split(/\s+/);
       last = parts.length > 1 ? parts.pop()! : parts.join('');

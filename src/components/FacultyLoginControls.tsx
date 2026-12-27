@@ -56,32 +56,38 @@ export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }
   );
 };
 
+// Creates only missing logins; existing passwords are never reset. Downloads a CSV.
+export async function createFacultyLogins(teachers: Teacher[], onStatus: (s: string) => void) {
+  if (!supabase) return onStatus('Cloud is not set up, so logins were not created.');
+  const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const rows = ['Name,Username,Password'];
+  let failed = 0, reason = '';
+  for (const [i, teacher] of teachers.entries()) {
+    onStatus(`Creating login ${i + 1} of ${teachers.length}…`);
+    const { data, error } = await supabase.functions.invoke('faculty-accounts', {
+      body: { action: 'ensure', teacher },
+    });
+    if (error) {
+      failed++;
+      const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      reason = detail?.error ?? error.message;
+    } else rows.push(`${quote(teacher.name)},${data.code},${data.password}`);
+  }
+  if (rows.length > 1) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
+    link.download = 'teacher-logins.csv';
+    link.click();
+  }
+  onStatus(`Done: ${rows.length - 1} login(s) in the CSV${failed ? `, ${failed} failed (${reason})` : ''}.`);
+}
+
 export const BulkFacultyLogins: React.FC<{ teachers: Teacher[] }> = ({ teachers }) => {
   const [status, setStatus] = useState('');
 
-  // Creates only missing logins; existing passwords are never reset
-  const run = async () => {
-    if (!supabase) return;
-    const rows = ['Name,Username,Password'];
-    let failed = 0;
-    for (const [i, teacher] of teachers.entries()) {
-      setStatus(`Working ${i + 1} of ${teachers.length}…`);
-      const { data, error } = await supabase.functions.invoke('faculty-accounts', {
-        body: { action: 'ensure', teacher },
-      });
-      if (error) failed++;
-      else rows.push(`"${teacher.name}",${data.code},${data.password}`);
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
-    link.download = 'teacher-logins.csv';
-    link.click();
-    setStatus(`Done: ${rows.length - 1} listed, ${failed} failed.`);
-  };
-
   return (
     <div className="flex items-center gap-3 px-4 py-2">
-      <button type="button" onClick={() => void run()} className="rounded-lg bg-[#14308f] px-3 py-2 text-xs font-bold text-white">
+      <button type="button" onClick={() => void createFacultyLogins(teachers, setStatus)} className="rounded-lg bg-[#14308f] px-3 py-2 text-xs font-bold text-white">
         Create all logins (CSV)
       </button>
       <span className="text-xs text-[#5a6a86]">{status}</span>

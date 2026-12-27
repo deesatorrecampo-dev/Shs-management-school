@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { parseFacultyList } from '../utils/facultyList';
+import { createFacultyLogins } from './FacultyLoginControls';
+import React, { useState, useEffect } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { getDepEdDescriptor412 } from '../utils/grading';
 
@@ -235,35 +237,47 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
   );
 };
 
-const toIsoDate = (v: string) => {
-  const us = v.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  const iso = us ? `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}` : v;
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(Date.parse(iso)) ? iso : '';
-};
-
 export const BulkFaculty: React.FC = () => {
-  const { addTeachersBulk } = useSchool();
+  const { state, addTeachersBulk } = useSchool();
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
-  const lines = text.split('\n').filter((l) => l.trim());
+  const [status, setStatus] = useState('');
+  const [pending, setPending] = useState<string[]>([]);
+  const rows = parseFacultyList(text);
+  const good = rows.filter((r) => !r.error);
+
+  // Logins are made once the new teachers are in the list.
+  useEffect(() => {
+    if (!pending.length) return;
+    const added = state.teachers.filter((t) => pending.includes(t.name));
+    if (!added.length) return;
+    setPending([]);
+    void createFacultyLogins(added, setStatus);
+  }, [pending, state.teachers]);
+
   return (
     <details className="border-b border-[#e5ecf5] p-4">
       <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add faculty in bulk (copy and paste)</summary>
-      <p className="my-2 text-xs text-[#506581]">One teacher per line, copied from Excel: Name, Birthday (MM/DD/YYYY), Department, Email. Department and email may be blank. If typing, separate with ;</p>
-      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="Faculty list" className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs" />
-      <button type="button" disabled={!lines.length} onClick={() => {
-        const bad: number[] = [];
-        const rows = lines.flatMap((l, i) => {
-          const [name = '', birthday = '', department = '', email = ''] = l.split(l.includes('\t') ? '\t' : ';').map((x) => x.trim());
-          const birthDate = toIsoDate(birthday);
-          if (!name || (birthday && !birthDate)) { bad.push(i); return []; }
-          return [{ line: i, name, birthDate, department, email }];
-        });
-        const skipped = [...bad, ...addTeachersBulk(rows)].sort((a, b) => a - b);
-        setResult(`${lines.length - skipped.length} teacher(s) added.${skipped.length ? ' The lines left in the box were skipped (duplicate, no name, or wrong birthday).' : ''}`);
-        setText(lines.filter((_, i) => skipped.includes(i)).join('\n'));
-      }} className="gp-btn-navy mt-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">Add {lines.length} teacher(s)</button>
+      <p className="my-2 text-xs text-[#506581]">One teacher per line: <b>Lastname, Firstname . MM/DD/YYYY</b>. Columns copied from Excel also work. A username and password are made for each and saved as a CSV file.</p>
+      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="Faculty list" placeholder={'Dela Cruz, Juan . 05/12/1990\nSantos, Maria . 11/03/1988'} className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs" />
+      {rows.length > 0 && (
+        <ul className="mt-2 max-h-48 overflow-y-auto text-xs">
+          {rows.map((r) => (
+            <li key={r.line} className={r.error ? 'font-bold text-rose-700' : 'text-[#0f2748]'}>
+              {r.error ? `${r.raw}: ${r.error}` : `✓ ${r.name} · ${r.birthDate || 'no birthday'}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" disabled={!good.length} onClick={() => {
+        const skipped = addTeachersBulk(good);
+        setPending(good.filter((r) => !skipped.includes(r.line)).map((r) => r.name));
+        const left = rows.filter((r) => r.error || skipped.includes(r.line));
+        setResult(`${good.length - skipped.length} teacher(s) added.${left.length ? ' Lines left in the box were skipped (already listed or not understood).' : ''}`);
+        setText(left.map((r) => r.raw).join('\n'));
+      }} className="gp-btn-navy mt-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">Add {good.length} teacher(s) + create logins</button>
       {result && <p role="status" className="mt-2 text-sm font-bold text-[#0f2748]">{result}</p>}
+      {status && <p role="status" className="text-xs font-bold text-[#14308f]">{status}</p>}
     </details>
   );
 };
