@@ -1,4 +1,5 @@
 import { HomeDashboard } from './HomeDashboard';
+import { LeaveModule } from './modules/LeaveModule';
 import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
 import { ParentProofs } from './ParentConfirmations';
@@ -86,6 +87,7 @@ import {
 } from './modules/CoordinationAndFormsModules';
 
 type AdminTab =
+  | 'leave'
   | 'overview'
   // TEACHING
   | 'schedule'
@@ -277,6 +279,7 @@ export const AdminPortal: React.FC = () => {
         { id: 'lead-sf4', label: 'SF4 Monthly Report' },
         { id: 'lead-dll', label: 'DLL Monitoring' },
         { id: 'lead-jdvp', label: 'JDVP / OJT Monitor' },
+        { id: 'leave', label: 'Leave Scheduler' },
       ],
     },
     {
@@ -313,6 +316,7 @@ export const AdminPortal: React.FC = () => {
 
   const metaByTab: Record<AdminTab, { section: string; page: string }> = {
     overview: { section: 'Admin Console', page: 'Overview' },
+    leave: { section: 'ADMIN SETTINGS', page: 'Leave Scheduler' },
     schedule: { section: 'TEACHING', page: 'Class Schedule & ITL' },
     attendance: { section: 'TEACHING', page: 'Attendance' },
     'class-record': { section: 'TEACHING', page: 'Class Record' },
@@ -613,6 +617,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'system' && <ReportsExportModule />}
       {tab === 'schedule' && <ClassScheduleModule mode="admin" />}
       {tab === 'attendance' && <AttendanceModule mode="admin" />}
+      {tab === 'leave' && <LeaveModule teacherId={null} />}
       {tab === 'class-record' && <AdminClassRecordModule />}
       {tab === 'assessment-record' && <AssessmentRecordModule />}
 

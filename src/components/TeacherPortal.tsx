@@ -64,6 +64,7 @@ import {
 } from './modules/LeadershipModules';
 import { ClassRecordExcelModal } from './ClassRecordExcelModal';
 import { SpreadsheetClassRecord } from './SpreadsheetClassRecord';
+import { LeaveModule, nextLeaveActions } from './modules/LeaveModule';
 import {
   AdviserClassProgramModule,
   AdviserClassSetupModule,
@@ -83,6 +84,7 @@ import {
 } from '../utils/grading';
 
 type TeacherTab =
+  | 'leave'
   | 'dashboard'
   | 'record'
   | 'attendance'
@@ -474,6 +476,20 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     pendingMedicalCount,
   ]);
 
+  const leaveForAction = (state.leaveRequests ?? []).filter(
+    (r) => nextLeaveActions(r, { isAdmin: false, teacherId, gradeLeaderLevel: teacher?.gradeLeaderLevel, isShsCoordinator }).length
+  ).length;
+  const leaveNotes: HeaderNotification[] = [];
+  if (leaveForAction > 0) {
+    leaveNotes.push({
+      id: `leave-${leaveForAction}`,
+      title: `${leaveForAction} leave request(s) waiting`,
+      detail: 'Open Leave Scheduler to note or approve.',
+      tone: 'alert',
+      targetTab: 'leave',
+    });
+  }
+
   const baseNavItems: NavItem[] = [
     {
       id: 'dashboard',
@@ -667,6 +683,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : []),
   ];
 
+  baseNavItems.push({
+    id: 'leave',
+    label: 'Leave Scheduler',
+    icon: CalendarDays,
+    group: 'Home',
+    badge: leaveForAction || undefined,
+    badgeTone: leaveForAction ? 'alert' : 'default',
+  });
   if (isGradeLeader) {
     baseNavItems.push({ id: 'lead-scheduler', label: 'Scheduler', icon: CalendarDays, group: `${teacher?.gradeLeaderLevel} Coordination` });
   }
@@ -897,10 +921,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         navItems={navItems}
         activeNav={tab}
         onSelectNav={(id) => setTab(id as TeacherTab)}
+        notifications={leaveNotes}
         breadcrumbSection="Teacher Portal"
         breadcrumbPage="Assigned Classes"
       >
-        <div className="gp-card p-10 text-center">
+        {tab === 'leave' ? <LeaveModule teacherId={teacherId} /> : <div className="gp-card p-10 text-center">
           <BookOpen className="mx-auto h-8 w-8 text-slate-400" />
           <h1 className="mt-3 font-display text-lg font-extrabold text-[#0f2748]">
             No Classes Assigned Yet
@@ -908,7 +933,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           <p className="mt-1 text-sm text-[#5a6a86]">
             Ask the School Admin to tag your account to a section and subject before entering scores.
           </p>
-        </div>
+        </div>}
       </AppShell>
     );
   }
@@ -928,7 +953,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       navItems={navItems}
       activeNav={tab}
       onSelectNav={(id) => setTab(id as TeacherTab)}
-      notifications={teacherNotifications}
+      notifications={[...leaveNotes, ...teacherNotifications]}
       breadcrumbSection={
         tab.startsWith('adv-')
           ? advisorySection?.name ?? 'Advisory'
@@ -954,6 +979,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         ) : undefined
       }
     >
+      {tab === 'leave' && <LeaveModule teacherId={teacherId} />}
+
       {/* Teacher Dashboard: Highlighted Today's Classes + Announcements Feed + Royal Navy Welcome Banner */}
       {tab === 'dashboard' && (
         <div className="space-y-6">

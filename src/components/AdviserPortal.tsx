@@ -12,16 +12,18 @@ import {
   RotateCcw,
   Send,
   Table2,
+  CalendarDays,
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, NavItem } from './AppShell';
+import { LeaveModule } from './modules/LeaveModule';
 import {
   formatDateTime,
   formatLearnerFullName,
   getHonorsLabel,
 } from '../utils/grading';
 
-type AdviserTab = 'summary' | 'pins';
+type AdviserTab = 'summary' | 'pins' | 'leave';
 
 interface AdviserSectionViewProps {
   teacherId: string;
@@ -616,6 +618,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
       badge: learnerCount,
       group: 'Advisory Section',
     },
+    { id: 'leave', label: 'Leave Scheduler', icon: CalendarDays, group: 'Advisory Section' },
   ];
 
   return (
@@ -628,9 +631,9 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
       activeNav={tab}
       onSelectNav={(id) => setTab(id as AdviserTab)}
       breadcrumbSection={section?.name ?? 'Adviser'}
-      breadcrumbPage={tab === 'summary' ? 'Grade Summary' : 'Learner Accounts'}
+      breadcrumbPage={tab === 'summary' ? 'Grade Summary' : tab === 'leave' ? 'Leave Scheduler' : 'Learner Accounts'}
     >
-      <AdviserSectionView teacherId={teacherId} mode={tab} />
+      {tab === 'leave' ? <LeaveModule teacherId={teacherId} /> : <AdviserSectionView teacherId={teacherId} mode={tab} />}
     </AppShell>
   );
 };

@@ -565,7 +565,24 @@ export interface SchoolMeta {
   currentWeekNumber?: number; // 1–12 (default 6)
 }
 
+export type LeaveStatus = 'pending' | 'noted' | 'recommended' | 'approved' | 'disapproved' | 'cancelled';
+
+export interface LeaveRequest {
+  id: string;
+  teacherId: string;
+  gradeLevel: string;
+  type: string;
+  otherType?: string;
+  dates: string[]; // YYYY-MM-DD working days
+  filedAt: string;
+  status: LeaveStatus;
+  noted?: { by: string; at: string };
+  recommended?: { by: string; at: string };
+  approved?: { by: string; at: string };
+}
+
 export interface SchoolState {
+  leaveRequests?: LeaveRequest[];
   meta: SchoolMeta;
   gradingMode: GradingMode;
   teachers: Teacher[];
