@@ -951,7 +951,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
 
           {/* 7-column scrollable grid on narrow screens */}
           <div className="overflow-x-auto">
-            <div className="overflow-hidden sm:min-w-[760px] rounded-xl border border-[#d9e3f0]">
+            <div className="min-w-0 overflow-hidden rounded-xl border border-[#d9e3f0]">
               {/* Day headers */}
               <p className="px-3 py-2 text-xs text-[#5a6a86] sm:hidden">Orange: holiday. Blue: class. Purple: event. Tap a day for details.</p>
               <div className="grid grid-cols-7 border-b border-[#d9e3f0] bg-[#eef2f8]/90 text-center text-xs font-extrabold text-[#334b6b]">
@@ -967,7 +967,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                 {Array.from({ length: firstDay }).map((_, idx) => (
                   <div
                     key={`lead-${idx}`}
-                    className="min-h-[56px] sm:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f8fafc]/80"
+                    className="min-h-[56px] sm:min-h-[84px] lg:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f8fafc]/80"
                   />
                 ))}
 
@@ -983,7 +983,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                       key={cell.iso}
                       type="button"
                       onClick={() => setSelectedDay(cell.iso)}
-                      className={`flex min-h-[56px] min-w-0 flex-col items-stretch border-b border-r border-[#e1e8f2] p-1 sm:min-h-[112px] sm:p-1.5 text-left align-top transition-colors ${bgClass}`}
+                      className={`flex min-h-[56px] min-w-0 flex-col items-stretch border-b border-r border-[#e1e8f2] p-1 sm:min-h-[84px] lg:min-h-[112px] sm:p-1.5 text-left align-top transition-colors ${bgClass}`}
                     >
                       <span
                         className={`text-xs font-extrabold leading-none ${
@@ -1072,7 +1072,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                 {Array.from({ length: trailingEmpties }).map((_, idx) => (
                   <div
                     key={`trail-${idx}`}
-                    className="min-h-[56px] sm:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f1f5f9]/70"
+                    className="min-h-[56px] sm:min-h-[84px] lg:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f1f5f9]/70"
                   />
                 ))}
               </div>

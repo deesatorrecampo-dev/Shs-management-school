@@ -67,14 +67,33 @@ Deno.serve(async (req) => {
     return reply({ error: 'Confirmation was not saved.' });
   }
 
+  // Unsend: a learner can only wipe their own message.
+  if (body.unsend) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { data: row } = await db.from('school_data_slices')
+        .select('payload, updated_at').eq('slice_key', 'workspace').single();
+      if (!row) break;
+      const payload = row.payload as Row;
+      payload.chatMessages = (payload.chatMessages ?? []).map((m: Row) =>
+        m.id === body.unsend && m.senderId === learner.id ? { ...m, text: '', image: '', deleted: true } : m);
+      const { data: written } = await db.from('school_data_slices')
+        .update({ payload, updated_by: null, updated_at: new Date().toISOString() })
+        .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
+      if (written?.length) return reply({ saved: true });
+    }
+    return reply({ error: 'Message was not unsent.' });
+  }
+
   // Save a chat message written by the learner.
   if (body.chat) {
     const c = body.chat;
     const text = String(c.text ?? '').trim().slice(0, 2000);
     const assignment = list('assignments').find((a) => a.id === c.assignmentId && a.sectionId === learner.sectionId);
-    if (!text || !assignment || !['private', 'group'].includes(c.channelType)) return reply({ error: 'Message was not sent.' });
+    const image = typeof c.image === 'string' && c.image.startsWith('data:image/jpeg;base64,') && c.image.length < 120_000 ? c.image : undefined;
+    if ((!text && !image) || !assignment || !['private', 'group'].includes(c.channelType)) return reply({ error: 'Message was not sent.' });
     const message = {
-      id: `msg-${crypto.randomUUID()}`,
+      id: /^msg-[a-z0-9-]{8,60}$/.test(c.id) && !(s.chatMessages ?? []).some((m: Row) => m.id === c.id) ? c.id : `msg-${crypto.randomUUID()}`,
+      image,
       channelType: c.channelType,
       assignmentId: assignment.id,
       teacherId: assignment.teacherId,

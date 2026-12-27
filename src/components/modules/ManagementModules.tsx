@@ -1669,6 +1669,11 @@ export const IdGeneratorModule: React.FC = () => {
                   </div>
                   <div className="mt-2.5 font-display text-sm font-extrabold text-[#0f2748]">
                     {formatLearnerFullName(l)}
+{state.learnerStatuses?.[l.id] && state.learnerStatuses[l.id].status !== 'active' && (
+  <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">
+    {state.learnerStatuses[l.id].status === 'dropped' ? 'Dropped' : 'Transferred out'}
+  </span>
+)}
                   </div>
                   <div className="text-[11px] font-bold text-[#14308f]">
                     {getSectionName(l.sectionId)}
@@ -3140,6 +3145,11 @@ export const UserManagementModule: React.FC<{
                         <td className="px-5 py-3">
                           <div className="font-bold text-[#0f2748]">
                             {formatLearnerFullName(l)}
+{state.learnerStatuses?.[l.id] && state.learnerStatuses[l.id].status !== 'active' && (
+  <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">
+    {state.learnerStatuses[l.id].status === 'dropped' ? 'Dropped' : 'Transferred out'}
+  </span>
+)}
                           </div>
                           <div className="font-mono text-[10.5px] text-[#5a6a86]">
                             LRN (ID only): {l.lrn}
@@ -3213,6 +3223,11 @@ export const UserManagementModule: React.FC<{
                   </div>
                   <div className="mt-2 font-bold text-[#0f2748]">
                     {formatLearnerFullName(l)}
+{state.learnerStatuses?.[l.id] && state.learnerStatuses[l.id].status !== 'active' && (
+  <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">
+    {state.learnerStatuses[l.id].status === 'dropped' ? 'Dropped' : 'Transferred out'}
+  </span>
+)}
                   </div>
                   <div className="mt-1 font-mono font-bold">Username: {l.portalUsername}</div>
                   <div className="font-mono font-bold tracking-widest">

@@ -1,6 +1,8 @@
+import { AttachPhoto, MessageContent, markSeen } from '../ChatExtras';
+import { AvatarCircle } from './CommunityModules';
 import { schoolWeek, weekInfo } from '../../utils/schoolWeek';
 import { DLL_LABEL } from '../DashboardCards';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BellRing,
@@ -42,6 +44,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
   const [term, setTerm] = useState<TermId>(activeTerm);
   const [weekNumber, setWeekNumber] = useState<number>(defaultWeek);
   const [copied, setCopied] = useState(false);
+  const [dllFilter, setDllFilter] = useState<'all' | 'missing' | 'done'>('all');
   const infoFor = (w: number) => weekInfo(w, state.meta.schoolYearStart, state.holidays, state.depEdCalendar);
   const selected = infoFor(weekNumber);
   const remarkText = [selected.noClasses ? 'No classes this week' : '', selected.remarks].filter(Boolean).join('. ');
@@ -223,121 +226,34 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       {/* SHS Coordinator / Admin Synced Tracker */}
       {isMonitorView && (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="gp-card p-4">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#5a6a86]">
-                Total Teachers
-              </div>
-              <div className="mt-1 font-display text-3xl font-extrabold text-[#0f2748]">
-                {trackerRows.length}
-              </div>
-              <div className="text-xs text-[#5a6a86]">
-                {term} · Week #{weekNumber}
-              </div>
-            </div>
-            <div className="gp-card border-l-4 border-l-emerald-500 p-4">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                Submitted
-              </div>
-              <div className="mt-1 font-display text-3xl font-extrabold text-emerald-700">
-                {submittedRows.length}
-              </div>
-              <div className="text-xs text-[#5a6a86]">Synced directly from faculty portals</div>
-            </div>
-            <div className="gp-card border-l-4 border-l-rose-500 p-4">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-                Not Yet Submitted
-              </div>
-              <div className="mt-1 font-display text-3xl font-extrabold text-rose-700">
-                {missingRows.length}
-              </div>
-              <button
-                type="button"
-                disabled={missingRows.length === 0}
-                onClick={() =>
-                  notifyMissingDllTeachers(
-                    term,
-                    weekNumber,
-                    missingRows.map((r) => r.teacher.id)
-                  )
-                }
-                className="mt-2 inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1 text-[11px] font-extrabold text-white hover:bg-rose-700 disabled:opacity-40"
-              >
-                <BellRing className="h-3 w-3" />
-                Notify Missing ({missingRows.length})
-              </button>
-            </div>
-          </div>
-
           <section className="gp-card overflow-hidden">
-            <div className="border-b border-[#e5ecf5] bg-[#f4f7fc] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0f2748]">
-              Teacher Compliance List — {term} · Week #{weekNumber}
+            <div className="space-y-3 border-b border-[#e5ecf5] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-extrabold text-[#0f2748]">{term} · Week {weekNumber}: {submittedRows.length} of {trackerRows.length} submitted</h2>
+                <button type="button" disabled={!missingRows.length} onClick={() => notifyMissingDllTeachers(term, weekNumber, missingRows.map((r) => r.teacher.id))} className="inline-flex items-center gap-1 rounded-lg bg-[#0f2748] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                  <BellRing className="h-3.5 w-3.5" /> Notify missing
+                </button>
+              </div>
+              <div className="h-2 rounded-full bg-[#e5ecf5]"><div className="h-2 rounded-full bg-emerald-600" style={{ width: `${trackerRows.length ? (submittedRows.length / trackerRows.length) * 100 : 0}%` }} /></div>
+              <div className="flex gap-2">
+                {([['all', 'All', trackerRows.length], ['missing', 'Missing', missingRows.length], ['done', 'Submitted', submittedRows.length]] as const).map(([k, label, n]) => (
+                  <button key={k} type="button" aria-pressed={dllFilter === k} onClick={() => setDllFilter(k)} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${dllFilter === k ? 'border-[#0f2748] bg-[#0f2748] text-white' : 'border-[#d5deee] text-[#0f2748]'}`}>{label} ({n})</button>
+                ))}
+              </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#e5ecf5] text-xs font-extrabold text-[#334b6b]">
-                    <th className="px-5 py-3">Teacher</th>
-                    <th className="px-4 py-3">Topic / Subject</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#eef2f8]">
-                  {trackerRows.map(({ teacher: t, submission, reminded }) => (
-                    <tr key={t.id} className="hover:bg-[#f8fbff]">
-                      <td className="px-5 py-3">
-                        <div className="font-bold text-[#0f2748]">{t.name}</div>
-                        <div className="text-[11px] text-[#5a6a86]">{t.department}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[#334b6b]">
-                        {submission ? (
-                          <div>
-                            <div className="font-bold text-[#0f2748]">{submission.topic}</div>
-                            <div className="text-[11px] text-[#5a6a86]">
-                              {submission.subjectCode ? `${submission.subjectCode} · ` : ''}
-                              {formatDateTime(submission.submittedAt)}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="italic text-[#94a3b8]">No submission yet</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {submission ? (
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                              submission.status === 'reviewed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-blue-100 text-[#14308f]'
-                            }`}
-                          >
-                            {DLL_LABEL[submission.status]}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
-                            Not Yet Submitted
-                            {reminded && ' · Notified'}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <select aria-label={`DLL status for ${t.name}`} value={submission?.status ?? 'none'} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.value as 'none' | 'submitted' | 'reviewed' | 'returned')} className="rounded-lg border border-[#a9b8cf] bg-white px-2 py-1 text-xs font-bold">
-                            {(['none', 'submitted', 'reviewed', 'returned'] as const).map((v) => <option key={v} value={v}>{DLL_LABEL[v]}</option>)}
-                          </select>
-                          {!submission && (
-                            <button type="button" onClick={() => notifyMissingDllTeachers(term, weekNumber, [t.id])} className="rounded-lg border border-rose-300 px-3 py-1 text-xs font-bold text-rose-700">
-                              Notify
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="divide-y divide-[#eef2f8]">
+              {trackerRows.filter((r) => dllFilter === 'all' || (dllFilter === 'done' ? submittedRows : missingRows).some((x) => x.teacher.id === r.teacher.id)).map(({ teacher: t, submission, reminded }) => (
+                <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <div className="min-w-[180px] flex-1">
+                    <div className="text-sm font-bold text-[#0f2748]">{t.name}</div>
+                    <div className="text-xs text-[#5a6a86]">{submission ? `${submission.topic} · ${formatDateTime(submission.submittedAt)}` : reminded ? 'Notified, awaiting submission' : 'No submission yet'}</div>
+                  </div>
+                  <select aria-label={`DLL status for ${t.name}`} value={submission?.status ?? 'none'} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.value as 'none' | 'submitted' | 'reviewed' | 'returned')} className={`w-40 rounded-lg border px-2 py-1.5 text-xs font-bold ${submission?.status === 'reviewed' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : submission?.status === 'submitted' ? 'border-blue-300 bg-blue-50 text-[#14308f]' : 'border-rose-300 bg-rose-50 text-rose-800'}`}>
+                    {(['none', 'submitted', 'reviewed', 'returned'] as const).map((v) => <option key={v} value={v}>{DLL_LABEL[v]}</option>)}
+                  </select>
+                </li>
+              ))}
+            </ul>
           </section>
 
           {/* Copy & Paste Report Card */}
@@ -682,6 +598,7 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
     return list;
   }, [state.teachers, mode, selfId]);
 
+  useEffect(() => { markSeen(`f:${selfId}`); }, [selfId, state.facultyChatMessages]);
   const activePeer = peers.find((p) => p.peerKey === activePeerKey) ?? peers[0];
 
   const threadMessages = useMemo(
@@ -689,15 +606,19 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
     [messages, activePeer]
   );
 
+  const [image, setImage] = useState('');
+  const { unsendMessage } = useSchool();
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim() || !activePeer) return;
+    if ((!draft.trim() && !image) || !activePeer) return;
     sendFacultyChatMessage({
       channelType: activePeer.isGroup ? 'group' : 'dm',
       peerKey: activePeer.peerKey,
       text: draft,
+        image,
     });
     setDraft('');
+    setImage('');
   };
 
   return (
@@ -783,7 +704,14 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
                     className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                   >
                     <div className="mb-0.5 text-[10.5px] font-bold text-[#5a6a86]">
-                      {mine ? 'You' : m.senderName} · {formatDateTime(m.timestamp)}
+                      <span className="inline-flex items-center gap-1.5 align-middle">
+                        <AvatarCircle
+                          size="xs"
+                          name={m.senderName}
+                          src={m.senderId === 'admin' ? state.meta.adminAvatarDataUrl : state.teachers.find((t) => t.id === m.senderId)?.avatarDataUrl}
+                        />
+                        {mine ? 'You' : m.senderName} · {formatDateTime(m.timestamp)}
+                      </span>
                     </div>
                     <div
                       className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${
@@ -792,7 +720,7 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
                           : 'rounded-tl-sm border border-[#d5deee] bg-white text-[#0f2748]'
                       }`}
                     >
-                      {m.text}
+                      <MessageContent m={m} mine={mine} onUnsend={() => unsendMessage(m.id)} />
                     </div>
                   </div>
                 );
@@ -804,7 +732,8 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
             onSubmit={handleSend}
             className="flex items-center gap-2 border-t border-[#e5ecf5] bg-white p-3"
           >
-            <input
+            <AttachPhoto image={image} onChange={setImage} />
+                <input
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -813,7 +742,7 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
             />
             <button
               type="submit"
-              disabled={!draft.trim()}
+              disabled={!draft.trim() && !image}
               className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-45"
             >
               <Send className="h-3.5 w-3.5" />

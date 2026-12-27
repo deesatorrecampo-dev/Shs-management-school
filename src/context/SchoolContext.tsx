@@ -184,6 +184,7 @@ interface SchoolContextValue {
     updates: Array<{ assessmentId: string; learnerId: string; score: number | null }>
   ) => { ok: boolean; updated: number; error?: string };
   setPlusPoints: (assignmentId: string, termId: TermId, learnerId: string, points: number) => void;
+  unsendMessage: (id: string) => void;
   updateLearnerAvatar: (learnerId: string, avatarDataUrl: string | null) => void;
   updateTeacherAvatar: (teacherId: string, avatarDataUrl: string | null) => void;
   updateLearnerLrns: (updates: Record<string, string>) => void;
@@ -209,6 +210,7 @@ interface SchoolContextValue {
     teacherId?: string;
     learnerId?: string;
     text: string;
+    image?: string;
   }) => void;
   // Learner Status (Active / Dropped out / Transferred out) synced to Class Record & Attendance
   setLearnerStatus: (
@@ -355,6 +357,7 @@ interface SchoolContextValue {
     channelType: 'group' | 'dm';
     peerKey: string;
     text: string;
+    image?: string;
   }) => void;
   submitMedicalRequest: (payload: {
     learnerId: string;
@@ -602,7 +605,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const { data } = await sb.from('school_data_slices').select('updated_at').eq('slice_key', 'workspace').maybeSingle();
       if (active && data && data.updated_at !== seen) queuePull();
     };
-    const timer = window.setInterval(() => void check(), 10000);
+    const timer = window.setInterval(() => void check(), 3000);
     const onShow = () => void check();
     document.addEventListener('visibilitychange', onShow);
 
@@ -988,7 +991,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setState((prev) => ({ ...prev, ...(data.data as Partial<SchoolState>) }));
       }
     };
-    const timer = window.setInterval(() => void refresh(), 10000);
+    const timer = window.setInterval(() => void refresh(), 5000);
     const onShow = () => void refresh();
     document.addEventListener('visibilitychange', onShow);
     return () => {
@@ -2840,11 +2843,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const sendFacultyChatMessage = useCallback(
-    (payload: { channelType: 'group' | 'dm'; peerKey: string; text: string }) => {
+    (payload: { channelType: 'group' | 'dm'; peerKey: string; text: string; image?: string }) => {
       const trimmed = payload.text.trim();
-      if (!trimmed) return;
+      if (!trimmed && !payload.image) return;
       const actor = getActorInfo();
       const msg: FacultyChatMessage = {
+        ...(payload.image ? { image: payload.image } : {}),
         id: `fchat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         channelType: payload.channelType,
         peerKey: payload.peerKey,
@@ -4239,11 +4243,13 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       teacherId?: string;
       learnerId?: string;
       text: string;
+      image?: string;
     }) => {
       const clean = payload.text.trim();
-      if (!clean) return;
+      if (!clean && !payload.image) return;
       const actor = getActorInfo();
       const msg: ChatMessage = {
+        image: payload.image,
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         channelType: payload.channelType,
         assignmentId: payload.assignmentId,
@@ -4262,7 +4268,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (session?.role === 'learner' && supabase && learnerLoginRef.current) {
         learnerWritesRef.current++;
         void supabase.functions
-          .invoke('learner-portal', { body: { ...learnerLoginRef.current, chat: payload } })
+          .invoke('learner-portal', { body: { ...learnerLoginRef.current, chat: { ...payload, id: msg.id } } })
           .then(({ data, error }) => {
             learnerWritesRef.current--;
             if (error || !data?.saved) notify('Message was not delivered. Please send it again.', 'warning');
@@ -4271,6 +4277,21 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [getActorInfo, session, notify]
   );
+
+  const unsendMessage = useCallback((id: string) => {
+    const wipe = <T extends { id: string; text: string; image?: string; deleted?: boolean }>(list: T[] = []) =>
+      list.map((m) => (m.id === id ? { ...m, text: '', image: '', deleted: true } : m));
+    setState((prev) => ({ ...prev, chatMessages: wipe(prev.chatMessages), facultyChatMessages: wipe(prev.facultyChatMessages) }));
+    if (session?.role === 'learner' && supabase && learnerLoginRef.current) {
+      learnerWritesRef.current++;
+      void supabase.functions
+        .invoke('learner-portal', { body: { ...learnerLoginRef.current, unsend: id } })
+        .then(({ data, error }) => {
+          learnerWritesRef.current--;
+          if (error || !data?.saved) notify('Message was not unsent. Please try again.', 'warning');
+        });
+    }
+  }, [session, notify]);
 
   const termRank = (t: TermId) => (t === 'T1' ? 1 : t === 'T2' ? 2 : 3);
 
@@ -4492,6 +4513,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setScoreBatch,
         setPlusPoints,
         updateLearnerAvatar,
+        unsendMessage,
         updateTeacherAvatar,
         createAnnouncement,
         togglePinAnnouncement,

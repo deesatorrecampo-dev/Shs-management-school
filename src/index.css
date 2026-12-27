@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-navy-950: #06142a;
@@ -383,3 +383,9 @@
 @media (prefers-reduced-motion: reduce) {
   .gp-scan-pop, .gp-scan-ring, .gp-scan-tick { animation: none; }
 }
+
+/* Floating chat: stack list above thread so nothing is squeezed */
+.gp-chat-panel section { display: flex !important; flex-direction: column; min-height: 0 !important; overflow: visible !important; }
+.gp-chat-panel section > div:first-child { flex: none; max-height: 150px; overflow-y: auto; border-right: 0 !important; }
+.gp-chat-panel section > div { min-width: 0; }
+.gp-chat-panel .overflow-y-auto.flex-1 { max-height: 45dvh; }

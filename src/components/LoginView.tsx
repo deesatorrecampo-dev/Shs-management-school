@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { SchoolSeals } from './SchoolSeals';
+import { supabase } from '../supabase';
 import { getPhilippineTimeInfo } from '../utils/grading';
 import buildingBg from '../assets/images/lnhs_school_building_1797933889434.jpg';
 
@@ -74,6 +75,12 @@ export const LoginView: React.FC = () => {
   const [teacherHelpOpen, setTeacherHelpOpen] = useState(false);
 
   const [error, setError] = useState('');
+  const [learnerBusy, setLearnerBusy] = useState(false);
+
+  // Wake the sign-in service early so the first login is not slowed by a cold start.
+  useEffect(() => {
+    void supabase?.functions.invoke('learner-portal', { body: {} });
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -98,7 +105,9 @@ export const LoginView: React.FC = () => {
   const handleLearnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = await signInLearnerWithPin(lrn, pin, learnerAudience);
+    if (learnerBusy) return;
+    setLearnerBusy(true);
+    const res = await signInLearnerWithPin(lrn, pin, learnerAudience).finally(() => setLearnerBusy(false));
     if (!res.ok) {
       setError(res.error ?? 'Sign-in failed.');
       return;
@@ -393,9 +402,10 @@ export const LoginView: React.FC = () => {
 
                 <button
                   type="submit"
+                  disabled={learnerBusy}
                   className="gp-depth bg-gradient-to-b from-[#f3d46d] to-[#dcab2e] text-[#0f2748] flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold"
                 >
-                  Sign in as {learnerAudience === 'parent' ? 'Parent' : 'Learner'}
+                  {learnerBusy ? 'Signing in…' : `Sign in as ${learnerAudience === 'parent' ? 'Parent' : 'Learner'}`}
                   <ArrowRight className="h-4 w-4" />
                 </button>
 

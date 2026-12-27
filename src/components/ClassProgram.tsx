@@ -41,7 +41,7 @@ const SIGNERS = [
 const cell = 'border border-black px-1 py-0.5 text-center align-middle';
 
 export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
-  const { state, getSubjectById, getTeacherName, updateSchoolMeta } = useSchool();
+  const { session, state, getSubjectById, getTeacherName, updateSchoolMeta } = useSchool();
   const [wholeLevel, setWholeLevel] = useState(false);
   const [editing, setEditing] = useState(false);
   const [signers, setSigners] = useState<string[][]>([]);
@@ -114,12 +114,6 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
               )}
             </tr>
           ))}
-          <tr>
-            <td colSpan={7} className={`${cell} text-[10px]`}>
-              NOTE: ALL SUBJECTS FALL ON FRIDAYS SHALL EMPLOY STRATEGIES FOR CATCH-UP FRIDAYS (TOPICS RELATED TO VALUES,
-              PEACE, AND HEALTH SHALL BE INCORPORATED/ INTEGRATED)
-            </td>
-          </tr>
         </tbody>
       </table>
     );
@@ -130,15 +124,17 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
     <div className="space-y-4">
       <div className="no-print gp-card flex flex-wrap items-center gap-2 px-5 py-4">
         <h1 className="mr-auto font-display text-lg font-extrabold text-[#0f2748]">Class Program</h1>
-        <button type="button" onClick={() => setWholeLevel(!wholeLevel)} className={btn}>
+        {session?.role === 'admin' && (
+          <button type="button" onClick={() => setWholeLevel(!wholeLevel)} className={btn}>
           {wholeLevel ? 'Show my section only' : `Show all ${section.gradeLevel} sections`}
         </button>
+        )}
         <button type="button" onClick={() => { setSigners(signatories.map((s) => [...s])); setEditing(!editing); }} className={btn}>
           Edit signatories
         </button>
         <button
           type="button"
-          onClick={() => sheet.current && printA4(sheet.current, wholeLevel ? '13in 8.5in' : 'A4 landscape')}
+          onClick={() => sheet.current && printA4(sheet.current, 'A4 portrait')}
           className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold"
         >
           Print
@@ -184,7 +180,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
             <div className="text-sm">GENERAL CLASS PROGRAM</div>
             <div className="text-lg">{section.gradeLevel.toUpperCase()} LEVEL</div>
           </div>
-          <div className={wholeLevel ? 'grid grid-cols-1 gap-2 xl:grid-cols-2 print:grid-cols-3' : ''}>
+          <div className={wholeLevel ? 'grid grid-cols-1 gap-2 xl:grid-cols-2 print:grid-cols-1' : ''}>
             {sections.map(block)}
           </div>
           <div className="mt-5 flex flex-wrap justify-between gap-x-6 gap-y-4 text-xs">

@@ -1,3 +1,4 @@
+import { useSeen } from './ChatExtras';
 import { ParentProofs } from './ParentConfirmations';
 import { StatusGate, useDueStatusMonth } from './StatusGate';
 import { scheduleLabel } from '../utils/scheduleLabel';
@@ -356,15 +357,17 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       (g) => secAsgnIds.has(g.assignmentId) && g.status === 'submitted'
     ).length;
   }, [advisorySection, state.assignments, state.gradeApprovals]);
+  const seenLearners = useSeen(`l:${teacherId}`);
+  const seenFaculty = useSeen(`f:${teacherId}`);
   const learnerMessagesCount = useMemo(() => {
     const myAsgnIds = new Set(myAssignments.map((a) => a.id));
     return (state.chatMessages ?? []).filter(
-      (m) => myAsgnIds.has(m.assignmentId) && m.senderRole === 'learner'
+      (m) => myAsgnIds.has(m.assignmentId) && m.senderRole === 'learner' && m.timestamp > seenLearners && !m.deleted
     ).length;
-  }, [myAssignments, state.chatMessages]);
+  }, [myAssignments, state.chatMessages, seenLearners]);
   const facultyChatCount = useMemo(
-    () => (state.facultyChatMessages ?? []).filter((m) => m.senderId !== teacherId).length,
-    [state.facultyChatMessages, teacherId]
+    () => (state.facultyChatMessages ?? []).filter((m) => m.senderId !== teacherId && m.timestamp > seenFaculty && !m.deleted).length,
+    [state.facultyChatMessages, teacherId, seenFaculty]
   );
   const pendingMedicalCount = useMemo(
     () => (state.medicalRequests ?? []).filter((m) => m.status === 'pending').length,

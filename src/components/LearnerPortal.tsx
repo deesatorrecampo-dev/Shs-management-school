@@ -1,3 +1,4 @@
+import { useSeen } from './ChatExtras';
 import { ParentConfirm } from './ParentConfirm';
 import { scheduleLabel } from '../utils/scheduleLabel';
 import { ChatBubble } from './ChatBubble';
@@ -173,12 +174,13 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
     [state.announcements, learner]
   );
 
+  const seenChat = useSeen(`l:${learnerId}`);
   const learnerMsgCount = useMemo(() => {
     const asgnIds = new Set(sectionAssignments.map((a) => a.id));
     return (state.chatMessages ?? []).filter(
-      (m) => asgnIds.has(m.assignmentId) && m.senderRole !== 'learner'
+      (m) => asgnIds.has(m.assignmentId) && m.senderRole !== 'learner' && m.timestamp > seenChat && !m.deleted
     ).length;
-  }, [sectionAssignments, state.chatMessages]);
+  }, [sectionAssignments, state.chatMessages, seenChat]);
 
   const learnerNotifications = useMemo<HeaderNotification[]>(() => {
     const list: HeaderNotification[] = [];
@@ -236,7 +238,6 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       badge: learnerMsgCount > 0 ? learnerMsgCount : undefined,
       badgeTone: learnerMsgCount > 0 ? 'alert' : 'default',
     },
-    { id: 'report-card', label: 'Report Card (SF9)', icon: FileText },
   ];
 
   if (!learner) return null;
@@ -356,16 +357,6 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                 : `${getSectionName(learner.sectionId)} · LRN ${learner.lrn}`
             }
             subtitle={`Adviser: ${adviserName} · S.Y. ${state.meta.schoolYear}`}
-            actions={
-              <button
-                type="button"
-                onClick={() => setTab('report-card')}
-                className="gp-btn-gold inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold whitespace-nowrap"
-              >
-                <FileText className="h-4 w-4" />
-                View SF9 Report Card
-              </button>
-            }
           />
 
           {/* Compact Profile Photo Card (syncs live across Class Record & Adviser views) */}
@@ -620,7 +611,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
 
       {/* MESSAGES & SUBJECT GROUP CHATS TAB */}
       {tab === 'calendar' && <SchoolCalendarModule role="learner" learnerId={learnerId} />}
-      {tab !== 'messages' && <ChatBubble mode="learner" learnerId={learnerId} />}
+      {tab !== 'messages' && <ChatBubble mode="learner" learnerId={learnerId} unread={learnerMsgCount} />}
 
       {tab === 'messages' && (
         <LearnerMessagesModule
@@ -646,14 +637,6 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                     {getSectionName(learner.sectionId)} · Only teacher-posted grades appear here.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setTab('report-card')}
-                  className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Open SF9 Card
-                </button>
               </div>
 
               {activeTermAverage !== null && activeTermAverage >= 90 && (

@@ -88,7 +88,7 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
           <div role="status" className="space-y-3 py-4 text-center">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-4xl text-white">✓</div>
             <h3 className="text-xl font-extrabold text-[#0f2748]">Thank you!</h3>
-            <p className="text-sm text-[#42526b]">Thank you for verifying your child’s grades. Your informed support means so much to your learner.</p>
+            <p className="text-sm text-[#42526b]">Thank you for verifying your child’s grades. Your informed decisions are very much appreciated and mean a lot to your learner.</p>
             <button type="button" onClick={closeThanks} className="gp-btn-navy rounded-full px-8 py-2.5 text-sm font-bold">Done</button>
           </div>
         ) : (

@@ -439,6 +439,8 @@ export interface DllReminder {
 }
 
 export interface FacultyChatMessage {
+  image?: string;
+  deleted?: boolean;
   id: string;
   channelType: 'group' | 'dm';
   peerKey: string; // 'faculty-all' or sorted 'idA::idB'
@@ -638,6 +640,8 @@ export interface Announcement {
 }
 
 export interface ChatMessage {
+  image?: string;
+  deleted?: boolean;
   id: string;
   channelType: 'private' | 'group';
   assignmentId: string;

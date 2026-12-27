@@ -1,9 +1,10 @@
+import { AttachPhoto, MessageContent, markSeen } from '../ChatExtras';
 import { SubjectOptions } from '../Extras';
 import { ClassProgram } from '../ClassProgram';
 import { BulkLrn } from '../BulkLrn';
 import { scheduleLabel } from '../../utils/scheduleLabel';
 import { resizeImageFileToDataUrl } from '../../utils/image';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   CalendarDays,
@@ -37,7 +38,7 @@ function formatShortAnnDate(iso?: string): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function AvatarCircle({
+export function AvatarCircle({
   src,
   name,
   size = 'sm',
@@ -693,14 +694,17 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
     );
   };
 
+  const [image, setImage] = useState('');
+  const { unsendMessage } = useSchool();
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() && !image) return;
     if (channel === 'group' && activeGroup) {
       sendChatMessage({
         channelType: 'group',
         assignmentId: activeGroup.assignmentId,
         text: draft,
+        image,
       });
     } else if (channel === 'private' && activePrivate) {
       sendChatMessage({
@@ -709,12 +713,15 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
         teacherId: activePrivate.teacherId,
         learnerId: activePrivate.learnerId,
         text: draft,
+        image,
       });
     }
     setDraft('');
+    setImage('');
   };
 
   const myActorId = mode === 'learner' ? learnerId : mode === 'teacher' ? teacherId : 'admin';
+  useEffect(() => { markSeen(`l:${myActorId}`); }, [myActorId, state.chatMessages]);
 
   const getSenderAvatar = (senderId: string, senderRole: string) => {
     if (senderRole === 'learner') return state.learners.find((l) => l.id === senderId)?.avatarDataUrl;
@@ -931,7 +938,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
                               {m.senderName}
                             </div>
                           )}
-                          <div className="whitespace-pre-wrap leading-relaxed">{m.text}</div>
+                          <MessageContent m={m} mine={isMine} onUnsend={() => unsendMessage(m.id)} />
                           <div
                             className={`mt-1 text-[9.5px] ${
                               isMine ? 'text-blue-200/80' : 'text-[#7888a0]'
@@ -950,6 +957,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
                 onSubmit={handleSend}
                 className="flex items-center gap-2 border-t border-[#e5ecf5] bg-white px-4 py-3"
               >
+                <AttachPhoto image={image} onChange={setImage} />
                 <input
                   type="text"
                   value={draft}
