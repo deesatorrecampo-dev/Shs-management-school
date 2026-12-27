@@ -130,6 +130,7 @@ interface SchoolContextValue {
   addTrackSpecialization: (trackId: string, specialization: string) => { ok: boolean; error?: string };
   removeTrackSpecialization: (trackId: string, specialization: string) => void;
   updateTrackName: (trackId: string, name: string) => void;
+  addTeachersBulk: (rows: { line: number; name: string; birthDate: string; department: string; email: string }[]) => number[];
   addTeacher: (payload: {
     name: string;
     employeeId: string;
@@ -1411,6 +1412,37 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return { ok: true };
     },
     [state.teachers, getActorInfo, notify, authUser]
+  );
+
+  const addTeachersBulk = useCallback<SchoolContextValue['addTeachersBulk']>(
+    (rows) => {
+      const taken = new Set(state.teachers.flatMap((t) => [t.name.toLowerCase(), (t.email ?? '').toLowerCase()]));
+      const skipped: number[] = [];
+      const stamp = Date.now();
+      const made = rows.flatMap((r, i) => {
+        const employeeId = `LNHS-${stamp}-${i}`;
+        const email = (r.email || `${employeeId}@lnhs.edu.ph`).toLowerCase();
+        if (taken.has(r.name.toLowerCase()) || taken.has(email)) { skipped.push(r.line); return []; }
+        taken.add(r.name.toLowerCase());
+        taken.add(email);
+        return [{ id: `t-${stamp}-${i}`, name: r.name, employeeId, birthDate: r.birthDate || undefined, department: r.department || 'Senior High School', email }];
+      });
+      if (!made.length) return skipped;
+      const actor = getActorInfo();
+      setState((prev) => ({
+        ...prev,
+        teachers: [...prev.teachers, ...made],
+        activityLogs: appendLog(prev, { ...actor, action: 'Added Faculty in Bulk', category: 'assignment', details: `Added ${made.length} teachers.` }),
+      }));
+      if (authUser && supabase) {
+        void supabase
+          .from('teachers')
+          .upsert(made.map((t) => ({ id: t.id, name: t.name, employee_id: t.employeeId, department: t.department, email: t.email, updated_at: new Date().toISOString() })), { onConflict: 'id' })
+          .then(({ error }) => { if (error) console.error('Supabase teacher sync error:', error.message); });
+      }
+      return skipped;
+    },
+    [state.teachers, getActorInfo, authUser]
   );
 
   const addLearner = useCallback(
@@ -4504,6 +4536,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         removeTrackSpecialization,
         updateTrackName,
         addTeacher,
+        addTeachersBulk,
         addLearner,
         addLearnersBulk,
         getLearnerLogin,

@@ -1,4 +1,4 @@
-import { schoolWeek } from '../utils/schoolWeek';
+import { schoolWeek, weekInfo } from '../utils/schoolWeek';
 import React from 'react';
 import { Megaphone } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -42,11 +42,12 @@ export const DllStatusCard: React.FC<{ teacherId: string; onOpen: () => void }> 
   const { state, activeTerm } = useSchool();
   const week = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd).week;
   const sub = state.dllSubmissions?.find((d) => d.teacherId === teacherId && d.termId === activeTerm && d.weekNumber === week);
-  const tone = !sub || sub.status === 'returned' ? 'border-l-rose-600' : sub.status === 'reviewed' ? 'border-l-emerald-600' : 'border-l-blue-600';
+  const info = weekInfo(week, state.meta.schoolYearStart, state.holidays, state.depEdCalendar);
+  const tone = info.noClasses && !sub ? 'border-l-amber-500' : !sub || sub.status === 'returned' ? 'border-l-rose-600' : sub.status === 'reviewed' ? 'border-l-emerald-600' : 'border-l-blue-600';
   return (
     <button type="button" onClick={onOpen} className={`gp-card block w-full border-l-4 p-4 text-left ${tone}`}>
-      <div className="text-sm text-[#506581]">DLL hard copy, {activeTerm} Week {week}</div>
-      <div className="text-base font-extrabold text-[#0f2748]">{DLL_LABEL[sub?.status ?? 'none']}</div>
+      <div className="text-sm text-[#506581]">DLL hard copy, {activeTerm} Week {week} ({info.range})</div>
+      <div className="text-base font-extrabold text-[#0f2748]">{info.noClasses && !sub ? 'No DLL needed (no classes)' : DLL_LABEL[sub?.status ?? 'none']}</div>
     </button>
   );
 };

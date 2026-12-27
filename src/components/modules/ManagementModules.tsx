@@ -1,4 +1,4 @@
-import { BulkLearners, SubjectOptions } from '../Extras';
+import { BulkFaculty, BulkLearners, SubjectOptions } from '../Extras';
 import { schoolWeek } from '../../utils/schoolWeek';
 import { BulkLrn } from '../BulkLrn';
 import { scheduleLabel } from '../../utils/scheduleLabel';
@@ -3243,6 +3243,7 @@ export const UserManagementModule: React.FC<{
       {/* FACULTY ACCOUNTS */}
       {subTab === 'faculty' && (
         <section className="gp-card overflow-hidden">
+          <BulkFaculty />
           <BulkFacultyLogins teachers={state.teachers} />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

@@ -136,3 +136,68 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
     </section>
   );
 };
+
+const toIsoDate = (v: string) => {
+  const us = v.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  const iso = us ? `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}` : v;
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(Date.parse(iso)) ? iso : '';
+};
+
+export const BulkFaculty: React.FC = () => {
+  const { addTeachersBulk } = useSchool();
+  const [text, setText] = useState('');
+  const [result, setResult] = useState('');
+  const lines = text.split('\n').filter((l) => l.trim());
+  return (
+    <details className="border-b border-[#e5ecf5] p-4">
+      <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add faculty in bulk (copy and paste)</summary>
+      <p className="my-2 text-xs text-[#506581]">One teacher per line, copied from Excel: Name, Birthday (MM/DD/YYYY), Department, Email. Department and email may be blank. If typing, separate with ;</p>
+      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="Faculty list" className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs" />
+      <button type="button" disabled={!lines.length} onClick={() => {
+        const bad: number[] = [];
+        const rows = lines.flatMap((l, i) => {
+          const [name = '', birthday = '', department = '', email = ''] = l.split(l.includes('\t') ? '\t' : ';').map((x) => x.trim());
+          const birthDate = toIsoDate(birthday);
+          if (!name || (birthday && !birthDate)) { bad.push(i); return []; }
+          return [{ line: i, name, birthDate, department, email }];
+        });
+        const skipped = [...bad, ...addTeachersBulk(rows)].sort((a, b) => a - b);
+        setResult(`${lines.length - skipped.length} teacher(s) added.${skipped.length ? ' The lines left in the box were skipped (duplicate, no name, or wrong birthday).' : ''}`);
+        setText(lines.filter((_, i) => skipped.includes(i)).join('\n'));
+      }} className="gp-btn-navy mt-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">Add {lines.length} teacher(s)</button>
+      {result && <p role="status" className="mt-2 text-sm font-bold text-[#0f2748]">{result}</p>}
+    </details>
+  );
+};
+
+const ANCILLARY = ['ICT Coordinator', 'LIS Coordinator', 'DRRM Coordinator', 'Guidance Designate', 'Property Custodian', 'Club Adviser', 'SSLG Adviser', 'Sports Coordinator'];
+
+export const AncillaryInput: React.FC<{ teacherId: string; load?: { id: string; designation: string; syHours: number } }> = ({ teacherId, load }) => {
+  const { addAdminLoad, updateAdminLoad, deleteAdminLoad } = useSchool();
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        key={`${teacherId}-${load?.id ?? 'new'}`}
+        list="gp-ancillary"
+        defaultValue={load?.designation ?? ''}
+        aria-label="Ancillary task"
+        placeholder="+ Add ancillary task"
+        onBlur={(e) => {
+          const v = e.target.value.trim();
+          if (!load && v && teacherId) { addAdminLoad({ teacherId, designation: v, syHours: 60 }); e.target.value = ''; }
+          else if (load && !v) deleteAdminLoad(load.id);
+          else if (load && v !== load.designation) updateAdminLoad(load.id, { designation: v });
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        className="min-w-0 flex-1 rounded border border-transparent px-1 py-0.5 hover:border-[#cfdceb] focus:border-[#14308f]"
+      />
+      {load && (
+        <label className="flex items-center gap-1 text-[10px]">
+          <input type="number" min={0} aria-label="Hours per school year" value={load.syHours} onChange={(e) => updateAdminLoad(load.id, { syHours: Number(e.target.value) })} className="w-14 rounded border border-[#cfdceb] px-1" />
+          hrs/SY
+        </label>
+      )}
+      <datalist id="gp-ancillary">{ANCILLARY.map((a) => <option key={a} value={a} />)}</datalist>
+    </div>
+  );
+};

@@ -219,7 +219,7 @@ export const AdminPortal: React.FC = () => {
       group: 'ADMIN SETTINGS',
       children: [
         { id: 'users', label: 'Learner Accounts' },
-        { id: 'faculty-accounts', label: 'Faculty Accounts' },
+        { id: 'faculty-accounts', label: 'Faculty' },
       ],
     },
     {
@@ -343,7 +343,7 @@ export const AdminPortal: React.FC = () => {
     coordination: { section: 'ADMIN SETTINGS', page: 'SHS Coordination' },
     communication: { section: 'ADMIN SETTINGS', page: 'Messages & Calendar' },
     system: { section: 'ADMIN SETTINGS', page: 'System & Reports' },
-    'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty Accounts' },
+    'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty' },
     top: { section: 'HOME', page: 'Top Performing Students' },
     proofs: { section: 'HOME', page: 'Parent Confirmations' },
     'learner-status': { section: 'CLASS MANAGEMENT', page: 'Learner Status' },

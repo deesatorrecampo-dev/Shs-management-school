@@ -1,4 +1,4 @@
-import { SubjectOptions } from '../Extras';
+import { AncillaryInput, SubjectOptions } from '../Extras';
 import { printA4, downloadA4 } from '../../utils/a4';
 import { supabase } from '../../supabase';
 import { ScanPhotos } from '../ScanPhotos';
@@ -1197,15 +1197,19 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                 </td>
                 <td className="border border-slate-700 px-2 py-1.5" />
               </tr>
-              {[0, 1, 2].map((i) => (
+              {Array.from({ length: Math.max(3, teacherAdminLoads.length + (canUpload ? 1 : 0)) }, (_, i) => i).map((i) => (
                 <tr key={`anc-${i}`}>
                   <td colSpan={2} className="border border-slate-700 px-2 py-1 text-center text-[10.5px] italic text-black">
                     {i === 0 ? 'ANCILLARY:' : ''}
                   </td>
                   <td colSpan={5} className="border border-slate-700 px-2 py-1 text-black">
-                    {teacherAdminLoads[i]
-                      ? `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
-                      : ''}
+                    {canUpload && i <= teacherAdminLoads.length ? (
+                      <AncillaryInput teacherId={currentTeacherId} load={teacherAdminLoads[i]} />
+                    ) : teacherAdminLoads[i] ? (
+                      `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
+                    ) : (
+                      ''
+                    )}
                   </td>
                   <td className="border border-slate-700 px-2 py-1" />
                 </tr>
