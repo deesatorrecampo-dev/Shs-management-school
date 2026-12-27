@@ -17,42 +17,120 @@ export const SubjectOptions: React.FC<{ subjects: { id: string; code: string; ti
   </>
 );
 
+/** Lines of a pasted list, without blank ones. */
+const pastedLines = (value: string) => value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+/** MM/DD/YYYY, YYYY-MM-DD or "March 15, 2009" → YYYY-MM-DD; null when it is not a real date. */
+const parseBirthDate = (value: string): string | null => {
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
+  const us = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(value);
+  let parts = iso ? [+iso[1], +iso[2], +iso[3]] : us ? [+us[3], +us[1], +us[2]] : null;
+  if (!parts && /[a-z]{3}/i.test(value)) {
+    const d = new Date(value);
+    if (!Number.isNaN(d.getTime())) parts = [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+  }
+  if (!parts) return null;
+  const [y, m, d] = parts;
+  const check = new Date(y, m - 1, d);
+  if (y < 1950 || check.getMonth() !== m - 1 || check.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+};
+
 export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds }) => {
   const { state, addLearnersBulk } = useSchool();
-  const [text, setText] = useState('');
+  const [lrnText, setLrnText] = useState('');
+  const [nameText, setNameText] = useState('');
+  const [birthText, setBirthText] = useState('');
   const [pick, setPick] = useState('');
   const [result, setResult] = useState('');
-  const [sexDefault, setSexDefault] = useState<'Male' | 'Female'>('Male');
+  const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const sectionId = pick || sectionIds[0] || '';
-  // A line reading MALE or FEMALE sets the sex for the lines under it.
-  let group: 'Male' | 'Female' | null = null;
-  const lineNo: number[] = [];
-  const rows = text.split('\n').filter((l) => l.trim()).flatMap((l, i) => {
-    const head = /^\s*(fe)?male\s*:?\s*$/i.exec(l);
-    if (head) { group = head[1] ? 'Female' : 'Male'; return []; }
-    const p = l.split(l.includes('\t') ? '\t' : ',').map((x) => x.trim());
-    const [lrn = '', lastName = '', firstName = '', middleInitial = ''] = p;
-    const sex = /^(m|f|male|female)$/i.test(p[p.length - 1]) && p.length > 3 ? p[p.length - 1] : '';
-    lineNo.push(i);
-    const gender: 'Male' | 'Female' = sex ? (/^f/i.test(sex) ? 'Female' : 'Male') : group ?? sexDefault;
-    return [{ lrn: lrn.replace(/\s/g, ''), lastName, firstName, middleInitial: middleInitial === sex ? '' : middleInitial, gender }];
+
+  const lrns = pastedLines(lrnText).map((x) => x.replace(/\D/g, ''));
+  const names = pastedLines(nameText);
+  const births = pastedLines(birthText);
+  const taken = new Set(state.learners.map((l) => l.lrn));
+
+  const rows = Array.from({ length: Math.max(lrns.length, names.length) }, (_, i) => {
+    const [lastName = '', firstName = '', middle = ''] = (names[i] ?? '')
+      .replace(/^\d+[.)]?\s+/, '')
+      .split(/[,\t]/)
+      .map((x) => x.trim());
+    const middleInitial = middle === '-' ? '' : middle;
+    const lrn = lrns[i] ?? '';
+    const typedBirth = births[i] && births[i] !== '-' ? births[i] : '';
+    const birthDate = typedBirth ? parseBirthDate(typedBirth) : '';
+    const error = !/^\d{6,14}$/.test(lrn) ? 'LRN must be 6 to 14 digits'
+      : taken.has(lrn) || lrns.indexOf(lrn) !== i ? 'LRN already used'
+        : !lastName || !firstName ? 'Write the name as Last, First, Middle'
+          : birthDate === null ? 'Birthdate not understood'
+            : '';
+    return { error, data: { lrn, lastName, firstName, middleInitial, gender, birthDate: birthDate || undefined } };
   });
+  const mismatch = lrns.length !== names.length
+    ? `LRN has ${lrns.length} line(s) but Names has ${names.length}. They must be equal.`
+    : births.length && births.length !== names.length
+      ? `Birthdate has ${births.length} line(s) but Names has ${names.length}. Put - where there is none.`
+      : '';
+  const good = rows.filter((r) => !r.error);
+
+  const box = (label: string, hint: string, value: string, set: (v: string) => void, placeholder: string) => (
+    <label className="mb-2 block text-xs font-bold text-[#0f2748]">
+      {label} <span className="font-normal text-[#506581]">{hint}</span>
+      <textarea
+        rows={4}
+        value={value}
+        onChange={(e) => { set(e.target.value); setResult(''); }}
+        placeholder={placeholder}
+        autoCapitalize="off"
+        spellCheck={false}
+        className="mt-1 w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-sm font-normal"
+      />
+    </label>
+  );
+
   return (
     <details className="gp-card p-4">
-      <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add learners in bulk (copy and paste)</summary>
-      <p className="my-2 text-xs text-[#506581]">One learner per line, copied from Excel: LRN, Last name, First name, then optional Middle name and Sex (M/F). For bulk sex, type MALE or FEMALE on its own line above each group.</p>
-      <select aria-label="Section" value={sectionId} onChange={(e) => setPick(e.target.value)} className="mb-2 rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
-        {state.sections.filter((s) => sectionIds.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
-      <label className="mb-2 ml-2 text-xs font-bold">If no sex is given:{' '}
-        <select value={sexDefault} onChange={(e) => setSexDefault(e.target.value as 'Male' | 'Female')} className="rounded-lg border border-[#a9b8cf] bg-white px-2 py-1.5"><option>Male</option><option>Female</option></select>
-      </label>
-      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="Learner list" className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs" />
-      <button type="button" disabled={!rows.length || !sectionId} onClick={() => {
-        const r = addLearnersBulk(rows, sectionId);
-        setResult(`${r.added} account(s) created. ${r.skipped.length ? `Skipped lines: ${r.skipped.join(', ')}` : ''}`);
-        setText(text.split('\n').filter((l) => l.trim()).filter((_, i) => r.skipped.includes(lineNo.indexOf(i) + 1)).join('\n'));
-      }} className="gp-btn-navy mt-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">Create {rows.length} account(s)</button>
+      <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add many learners (paste, one per line)</summary>
+      <p className="my-2 text-xs text-[#506581]">Line 1 of every box is the same learner. Do all the males first, then switch to Female and do the females.</p>
+      <div className="mb-2 flex flex-wrap gap-2">
+        <select aria-label="Section" value={sectionId} onChange={(e) => setPick(e.target.value)} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
+          {state.sections.filter((s) => sectionIds.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <select aria-label="Sex" value={gender} onChange={(e) => setGender(e.target.value as 'Male' | 'Female')} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
+          <option>Male</option>
+          <option>Female</option>
+        </select>
+      </div>
+      {box('LRN', '(one per line)', lrnText, setLrnText, '127943100001\n127943100002')}
+      {box('Names', '(Last, First, Middle)', nameText, setNameText, 'Dela Cruz, Juan, Santos\nReyes, Pedro, -')}
+      {box('Birthdate', '(optional, MM/DD/YYYY)', birthText, setBirthText, '03/15/2009\n-')}
+      {mismatch && <p role="alert" className="mb-2 text-xs font-bold text-red-700">{mismatch}</p>}
+      {rows.length > 0 && (
+        <ol className="mb-2 max-h-56 list-decimal overflow-y-auto rounded-lg border border-[#d9e3f0] py-2 pl-8 pr-2 text-xs">
+          {rows.map((r, i) => (
+            <li key={i} className={r.error ? 'text-red-700' : 'text-[#0f2748]'}>
+              <strong>{r.data.lastName || '?'}, {r.data.firstName || '?'} {r.data.middleInitial}</strong> · {r.data.lrn || 'no LRN'}
+              {r.data.birthDate ? ` · ${r.data.birthDate}` : ''}
+              {r.error ? ` (${r.error})` : ''}
+            </li>
+          ))}
+        </ol>
+      )}
+      <button
+        type="button"
+        disabled={!good.length || !!mismatch || good.length !== rows.length || !sectionId}
+        onClick={() => {
+          const r = addLearnersBulk(good.map((x) => x.data), sectionId);
+          setResult(`${r.added} ${gender.toLowerCase()} account(s) created.`);
+          setLrnText('');
+          setNameText('');
+          setBirthText('');
+        }}
+        className="gp-btn-navy rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40"
+      >
+        Create {good.length} {gender.toLowerCase()} account(s)
+      </button>
       {result && <p role="status" className="mt-2 text-sm font-bold text-[#0f2748]">{result}</p>}
     </details>
   );

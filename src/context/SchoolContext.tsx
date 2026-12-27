@@ -142,7 +142,7 @@ interface SchoolContextValue {
     isShsCoordinator?: boolean;
   }) => { ok: boolean; error?: string };
   updateLearnerDetails: (patches: Record<string, LearnerDetails>) => void;
-  addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female' }[], sectionId: string) => { added: number; skipped: number[] };
+  addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female'; birthDate?: string }[], sectionId: string) => { added: number; skipped: number[] };
   getLearnerLogin: () => { username: string; pin: string } | null;
   addLearner: (payload: {
     lrn: string;
