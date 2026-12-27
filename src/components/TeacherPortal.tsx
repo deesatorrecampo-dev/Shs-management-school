@@ -909,7 +909,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Advisory Grade Summary'
       : 'Advisory Learner Accounts';
 
-  if (myAssignments.length === 0 && !advisorySection) {
+  if (myAssignments.length === 0 && !advisorySection && !isShsCoordinator && !isGradeLeader) {
     return (
       <AppShell
         variant="teacher"
@@ -979,6 +979,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         ) : undefined
       }
     >
+      {leaveForAction > 0 && tab !== 'leave' && (
+        <button type="button" onClick={() => setTab('leave')}
+          className="mb-4 flex w-full items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-3 text-left shadow-[0_0_0_4px_rgba(251,191,36,.25)]">
+          <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-rose-600" />
+          <span className="flex-1 text-sm font-extrabold text-amber-950">{leaveForAction} leave request(s) waiting for your approval</span>
+          <span className="shrink-0 rounded-full bg-[#14308f] px-3 py-1.5 text-xs font-bold text-white">Review now</span>
+        </button>
+      )}
       {tab === 'leave' && <LeaveModule teacherId={teacherId} />}
 
       {/* Teacher Dashboard: Highlighted Today's Classes + Announcements Feed + Royal Navy Welcome Banner */}

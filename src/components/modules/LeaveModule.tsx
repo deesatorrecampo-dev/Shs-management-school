@@ -36,7 +36,8 @@ export function nextLeaveActions(
   me: { isAdmin: boolean; teacherId: string | null; gradeLeaderLevel?: string; isShsCoordinator?: boolean }
 ): { status: LeaveStatus; label: string }[] {
   const own = r.teacherId === me.teacherId;
-  if (own && !me.isAdmin) return [];
+  // The SHS Coordinator is the approver, so she can also act on her own request.
+  if (own && !me.isAdmin && !me.isShsCoordinator) return [];
   const head = me.isAdmin || me.isShsCoordinator;
   const no = { status: 'disapproved' as LeaveStatus, label: 'Disapprove' };
   if (r.status === 'pending' && (head || me.gradeLeaderLevel === r.gradeLevel))
@@ -257,8 +258,10 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
       </header>
 
       {forAction.length > 0 && (
-        <section className="gp-card overflow-hidden border-l-4 border-l-cyan-500">
-          <h2 className="px-5 pt-4 text-sm font-extrabold uppercase text-[#14305f]">Needs your action · {forAction.length}</h2>
+        <section className="gp-card overflow-hidden border-2 border-amber-400 shadow-[0_0_0_4px_rgba(251,191,36,.25)]">
+          <h2 className="flex items-center gap-2 bg-amber-100 px-5 py-3 text-sm font-extrabold uppercase text-amber-900">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-600" /> For your approval · {forAction.length}
+          </h2>
           <ul className="divide-y divide-[#eef2f8]">{forAction.map(row)}</ul>
         </section>
       )}
@@ -327,6 +330,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
           )}
         </section>
 
+        <div className="min-w-0 space-y-5">
         {!isAdmin && (
           <section className="gp-card h-fit space-y-3 p-5">
             <h2 className="font-display text-base font-extrabold text-[#0f2748]">File a leave</h2>
@@ -364,12 +368,13 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
             </button>
           </section>
         )}
-      </div>
-
       <section className="gp-card overflow-hidden">
         <h2 className="px-5 pt-4 text-sm font-extrabold uppercase text-[#14305f]">{isAdmin ? 'All Leave Status' : 'My Leave Status'}</h2>
         {mine.length ? <ul className="divide-y divide-[#eef2f8]">{mine.map(row)}</ul> : <p className="px-5 py-4 text-sm text-[#5a6a86]">Nothing here yet.</p>}
       </section>
+        </div>
+      </div>
+
 
       {/* Reserved wellness leave slots: grade leaders see their level, coordinator and admin see all */}
       {(isAdmin || teacher?.isShsCoordinator || teacher?.gradeLeaderLevel) && (() => {
