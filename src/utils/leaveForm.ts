@@ -37,6 +37,7 @@ export interface LeaveFormData {
   last: string; first: string; middle: string;
   filed: string; position: string; salary: string;
   type: string; otherType: string;
+  others?: string; // text printed beside "Others"
   detail: string; detailText: string;
   days: number; dates: string;
   commutation: boolean;
@@ -56,7 +57,7 @@ export function leaveFormHtml(d: LeaveFormData): string {
   const types = LEAVE_TYPES.filter((t) => t[0] !== 'wellness' && t[0] !== 'others')
     .map(([k, name, law]) => `<div class="row">${box(d.type === k)}<span>${name} <small>(${law})</small></span></div>`)
     .join('');
-  const others = d.type === 'wellness' || d.type === 'others' ? leaveLabel(d.type, d.otherType) : '';
+  const others = d.others ?? (d.type === 'wellness' || d.type === 'others' ? leaveLabel(d.type, d.otherType) : '');
   const routing = d.routing?.length
     ? `<div class="routing">${d.routing
         .map((r) => `<div><span>${esc(r.label)}:</span><b>${esc(r.name) || '&nbsp;'}</b><small>${esc(r.date) || 'Signature over printed name / date'}</small></div>`)

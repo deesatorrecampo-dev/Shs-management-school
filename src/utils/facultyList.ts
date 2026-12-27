@@ -1,7 +1,5 @@
-// Reads pasted lines such as "Dela Cruz, Juan . 05/12/1990" (or Excel columns).
+// Reads the pasted faculty names and birthdays.
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const DATE = /(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{1,2}-\d{1,2}|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{1,2}\s*,?\s*\d{4})\s*\.?$/i;
-
 export function toIsoDate(v: string): string {
   const s = v.trim().replace(/\.$/, '');
   let y = 0, m = 0, d = 0, x: RegExpMatchArray | null;
@@ -14,38 +12,27 @@ export function toIsoDate(v: string): string {
   return t.toISOString().slice(0, 10);
 }
 
-const cleanName = (s: string) =>
-  s.replace(/[\s;|,–-]+$/, '')
-    .replace(/\s+\.$/, '') // "Juan . 05/12/1990"
-    .replace(/([a-zñ]{3,})\.$/i, '$1')
-    .replace(/[\s;|,–-]+$/, '')
-    .trim();
-
 export interface FacultyLine {
-  line: number; raw: string; name: string; birthDate: string; department: string; email: string; error: string;
+  line: number; raw: string; birthday: string; name: string; birthDate: string; department: string; email: string; error: string;
 }
 
-export function parseFacultyList(text: string): FacultyLine[] {
-  return text.split('\n').map((l) => l.trim()).filter(Boolean).map((raw, line) => {
-    let name = '', birthday = '', department = '', email = '';
-    const cells = raw.split(raw.includes('\t') ? '\t' : ';').map((c) => c.trim());
-    if (cells.length > 1) {
-      let at = cells.findIndex((c, i) => i > 0 && (toIsoDate(c) !== '' || /\d/.test(c)));
-      if (at < 0) at = cells[0].includes(',') || cells.length < 2 ? 1 : 2;
-      name = cells.slice(0, at).filter(Boolean).join(', ');
-      [birthday = '', department = '', email = ''] = cells.slice(at);
-    } else {
-      const found = raw.match(DATE);
-      name = found ? raw.slice(0, found.index) : raw;
-      birthday = found?.[1] ?? '';
-    }
-    name = cleanName(name);
+const lines = (text: string) => text.replace(/\s+$/, '').split('\n').map((l) => l.trim());
+
+// Line N of the names box goes with line N of the birthdays box.
+export function parseFacultyList(names: string, birthdays: string): FacultyLine[] {
+  const n = lines(names), b = lines(birthdays);
+  return Array.from({ length: Math.max(n.length, b.length) }, (_, line) => {
+    const raw = n[line] ?? '', birthday = b[line] ?? '';
+    const name = raw.split('\t').map((c) => c.trim()).filter(Boolean).join(', ').replace(/[\s;,.]+$/, (end) =>
+      /(^|\s)([a-zñ]|jr|sr)\.$/i.test(raw) ? end.trim() : '');
     const birthDate = birthday ? toIsoDate(birthday) : '';
     const error = !name || !/[a-zñ]/i.test(name)
       ? 'No name'
-      : (birthday && !birthDate) || /\d/.test(name)
+      : /\d/.test(name)
+      ? 'Put the birthday in the other box'
+      : birthday && !birthDate
       ? 'Birthday not understood'
       : '';
-    return { line, raw, name, birthDate, department, email, error };
-  });
+    return { line, raw, birthday, name, birthDate, department: '', email: '', error };
+  }).filter((r) => r.raw || r.birthday);
 }

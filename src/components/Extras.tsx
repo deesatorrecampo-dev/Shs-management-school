@@ -240,11 +240,15 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
 export const BulkFaculty: React.FC = () => {
   const { state, addTeachersBulk } = useSchool();
   const [text, setText] = useState('');
+  const [birthdays, setBirthdays] = useState('');
   const [result, setResult] = useState('');
   const [status, setStatus] = useState('');
   const [pending, setPending] = useState<string[]>([]);
-  const rows = parseFacultyList(text);
-  const good = rows.filter((r) => !r.error);
+  const rows = parseFacultyList(text, birthdays);
+  const counts = [text, birthdays].map((v) => (v.trim() ? v.replace(/\s+$/, '').split('\n').length : 0));
+  // Unequal boxes would give teachers each other's birthdays.
+  const mismatch = counts[1] > 0 && counts[0] !== counts[1];
+  const good = mismatch ? [] : rows.filter((r) => !r.error);
 
   // Logins are made once the new teachers are in the list.
   useEffect(() => {
@@ -258,13 +262,21 @@ export const BulkFaculty: React.FC = () => {
   return (
     <details className="border-b border-[#e5ecf5] p-4">
       <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add faculty in bulk (copy and paste)</summary>
-      <p className="my-2 text-xs text-[#506581]">One teacher per line: <b>Lastname, Firstname . MM/DD/YYYY</b>. Columns copied from Excel also work. A username and password are made for each and saved as a CSV file.</p>
-      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="Faculty list" placeholder={'Dela Cruz, Juan . 05/12/1990\nSantos, Maria . 11/03/1988'} className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs" />
+      <p className="my-2 text-xs text-[#506581]">One teacher per line. The first birthday goes with the first name, and so on. A username and password are made for each and saved as a CSV file.</p>
+      <div className="grid grid-cols-[3fr_2fr] gap-2">
+        <label className="text-xs font-bold text-[#334b6b]">Names (Lastname, Firstname)
+          <textarea rows={8} wrap="off" value={text} onChange={(e) => setText(e.target.value)} placeholder={'Dela Cruz, Juan\nSantos, Maria'} className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs leading-5" />
+        </label>
+        <label className="text-xs font-bold text-[#334b6b]">Birthdays (MM/DD/YYYY)
+          <textarea rows={8} wrap="off" value={birthdays} onChange={(e) => setBirthdays(e.target.value)} placeholder={'05/12/1990\n11/03/1988'} className="w-full rounded-lg border border-[#cfdceb] p-3 font-mono text-xs leading-5" />
+        </label>
+      </div>
+      {mismatch && <p role="alert" className="text-xs font-bold text-rose-700">{counts[0]} name line(s) but {counts[1]} birthday line(s). Make them equal (a blank line is fine for no birthday).</p>}
       {rows.length > 0 && (
         <ul className="mt-2 max-h-48 overflow-y-auto text-xs">
           {rows.map((r) => (
             <li key={r.line} className={r.error ? 'font-bold text-rose-700' : 'text-[#0f2748]'}>
-              {r.error ? `${r.raw}: ${r.error}` : `✓ ${r.name} · ${r.birthDate || 'no birthday'}`}
+              {r.error ? `Line ${r.line + 1} ${r.raw}: ${r.error}` : `✓ ${r.name} · ${r.birthDate || 'no birthday'}`}
             </li>
           ))}
         </ul>
@@ -275,6 +287,7 @@ export const BulkFaculty: React.FC = () => {
         const left = rows.filter((r) => r.error || skipped.includes(r.line));
         setResult(`${good.length - skipped.length} teacher(s) added.${left.length ? ' Lines left in the box were skipped (already listed or not understood).' : ''}`);
         setText(left.map((r) => r.raw).join('\n'));
+        setBirthdays(left.map((r) => r.birthday).join('\n'));
       }} className="gp-btn-navy mt-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">Add {good.length} teacher(s) + create logins</button>
       {result && <p role="status" className="mt-2 text-sm font-bold text-[#0f2748]">{result}</p>}
       {status && <p role="status" className="text-xs font-bold text-[#14308f]">{status}</p>}

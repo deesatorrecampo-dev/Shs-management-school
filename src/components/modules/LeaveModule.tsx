@@ -244,6 +244,10 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
                 {LEAVE_TYPES.map((t) => <option key={t[0]} value={t[0]}>{t[1]}</option>)}
               </select>
             </label>
+            <button type="button" aria-pressed={type === 'wellness'} onClick={() => setType('wellness')}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-sm font-extrabold ${type === 'wellness' ? 'border-cyan-500 bg-cyan-50 text-[#0d2b5c]' : 'border-dashed border-[#9bbbe8] text-[#14308f]'}`}>
+              {type === 'wellness' ? '✓ Wellness Leave added' : '+ Wellness Leave'}
+            </button>
             {type === 'others' && <input value={otherType} maxLength={60} onChange={(e) => setOtherType(e.target.value)} placeholder="Kind of leave" className={field} />}
             <label className="block text-xs font-bold text-[#334b6b]">Grade level (who will note)
               <select value={gradeLevel} onChange={(e) => setLevel(e.target.value)} className={field}>
@@ -300,6 +304,7 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
     const leader = state.teachers.find((t) => t.gradeLeaderLevel === request.gradeLevel && t.id !== request.teacherId);
     return {
       last, first, middle, position: '', salary: '', detail: '', detailText: '', commutation: false,
+      others: request.type === 'wellness' || request.type === 'others' ? leaveLabel(request.type, request.otherType) : '',
       leader: request.noted?.by ?? leader?.name ?? '',
       recommender: request.recommended?.by ?? 'Ma’am Knoll',
       approver: request.approved?.by ?? 'Ma’am Knoll',
@@ -348,6 +353,16 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
             <input value={form.detailText} maxLength={45} onChange={(e) => setForm({ ...form, detailText: e.target.value })} className="w-full rounded-lg border border-[#cfdceb] px-2.5 py-2 text-sm" />
           </label>
         )}
+        <div className="col-span-2 sm:col-span-3">
+          <label className="block text-xs font-bold text-[#334b6b]">Reason (printed beside “Others” on Form 6, not saved)
+            <input value={form.others} maxLength={60} onChange={(e) => setForm({ ...form, others: e.target.value })} className="w-full rounded-lg border border-[#cfdceb] px-2.5 py-2 text-sm" />
+          </label>
+          <button type="button" disabled={form.others.includes('Wellness Leave')}
+            onClick={() => setForm({ ...form, others: ['Wellness Leave', form.others].filter(Boolean).join(' - ').slice(0, 60) })}
+            className="mt-1.5 rounded-full border border-cyan-500 px-3 py-1.5 text-xs font-extrabold text-[#0d2b5c] disabled:opacity-40">
+            + Wellness Leave
+          </button>
+        </div>
         {input('leader', 'Noted by')}{input('recommender', 'Recommending approval')}{input('approver', 'Approved by')}
       </div>
       <button type="button" onClick={() => { frame.current?.contentWindow?.focus(); frame.current?.contentWindow?.print(); }}
