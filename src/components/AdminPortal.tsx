@@ -38,6 +38,7 @@ import {
   UserCog,
   UserMinus,
   Users,
+  Trophy,
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
@@ -171,7 +172,7 @@ export const AdminPortal: React.FC = () => {
   const missingDllCount = state.teachers.filter(
     (t) =>
       !(state.dllSubmissions ?? []).some(
-        (d) => d.teacherId === t.id && d.termId === activeTerm && d.weekNumber === activeWeek
+        (d) => d.teacherId === t.id && d.termId === activeTerm && d.weekNumber === activeWeek && d.status !== 'returned'
       )
   ).length;
   const facultyChatCount = (state.facultyChatMessages ?? []).length;
@@ -210,7 +211,7 @@ export const AdminPortal: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },
-    { id: 'top', label: 'Top Performing Students', icon: Home, group: 'Home' },
+    { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' },
     { id: 'proofs', label: 'Parent Confirmations', icon: Home, group: 'Home' },
     {
       id: 'accounts',

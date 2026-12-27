@@ -58,6 +58,20 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
   );
 };
 
+const MEDALS = [
+  { icon: '🥇', label: '1st place', row: 'bg-[#fff4cc]' },
+  { icon: '🥈', label: '2nd place', row: 'bg-[#eceff4]' },
+  { icon: '🥉', label: '3rd place', row: 'bg-[#f9e6d6]' },
+];
+
+/** Equal scores share a rank, so tied learners get the same medal. */
+const rankOf = (score: number, all: number[]) => [...new Set(all.map((n) => n.toFixed(2)))].indexOf(score.toFixed(2));
+
+const RankMark: React.FC<{ rank: number }> = ({ rank }) =>
+  MEDALS[rank]
+    ? <span role="img" aria-label={MEDALS[rank].label} className="w-8 text-xl leading-none">{MEDALS[rank].icon}</span>
+    : <span className="w-8 text-center font-bold text-[#506581]">{rank + 1}</span>;
+
 export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds }) => {
   const { state, getSectionName, getSubjectById, notify } = useSchool();
   const [term, setTerm] = useState('');
@@ -98,7 +112,7 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
   const sel = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
   return (
     <section className="gp-card p-5">
-      <h2 className="text-lg font-extrabold text-[#0f2748]">Top Performing Students</h2>
+      <h2 className="text-lg font-extrabold text-[#0f2748]"><span aria-hidden="true">🏆 </span>Top Performing Students</h2>
       <p className="text-sm text-[#506581]">Posted term grades of 89 to 100.</p>
       <div className="my-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => void copy(rows.map((r) => r.name))} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-bold">Copy names</button>
@@ -117,18 +131,24 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
         <div key={name} className="mb-4">
           <h3 className="rounded-lg bg-[#f1f5fb] px-3 py-2 text-sm font-extrabold text-[#0f2748]">{name}</h3>
           <ol>
-            {rows.filter((r) => r.subject === name).map((r, i) => (
-              <li key={r.key} className="flex gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm"><span className="w-6 font-bold">{i + 1}</span><span className="flex-1 font-bold">{r.name}<span className="font-normal text-[#506581]"> ({r.section}, {r.term})</span></span><strong>{r.grade}</strong></li>
-            ))}
+            {rows.filter((r) => r.subject === name).map((r, _, list) => {
+              const rank = rankOf(r.grade, list.map((x) => x.grade));
+              return (
+                <li key={r.key} className={`flex items-center gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm ${MEDALS[rank]?.row ?? ''}`}><RankMark rank={rank} /><span className="flex-1 font-bold">{r.name}<span className="font-normal text-[#506581]"> ({r.section}, {r.term})</span></span><strong className="text-base">{r.grade}</strong></li>
+              );
+            })}
           </ol>
         </div>
       )) : (
         <>
           <p className="mb-2 text-xs text-[#506581]">General average of posted grades. The subject filter does not apply here.</p>
           <ol>
-            {overall.map((x, i) => (
-              <li key={x.id} className="flex gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm"><span className="w-6 font-bold">{i + 1}</span><span className="flex-1 font-bold">{x.name}<span className="font-normal text-[#506581]"> ({x.section}, {x.count} posted)</span></span><strong>{x.avg.toFixed(2)}</strong></li>
-            ))}
+            {overall.map((x) => {
+              const rank = rankOf(x.avg, overall.map((o) => o.avg));
+              return (
+                <li key={x.id} className={`flex items-center gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm ${MEDALS[rank]?.row ?? ''}`}><RankMark rank={rank} /><span className="flex-1 font-bold">{x.name}<span className="font-normal text-[#506581]"> ({x.section}, {x.count} posted)</span></span><strong className="text-base">{x.avg.toFixed(2)}</strong></li>
+              );
+            })}
           </ol>
         </>
       )}

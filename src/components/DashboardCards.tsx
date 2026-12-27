@@ -5,9 +5,9 @@ import { useSchool } from '../context/SchoolContext';
 import { Announcement } from '../types/school';
 
 export const DLL_LABEL = {
-  submitted: 'Hard copy submitted',
-  reviewed: 'Completed',
-  returned: 'Returned for revision',
+  submitted: 'Submitted',
+  reviewed: 'Submitted',
+  returned: 'Not yet submitted',
   none: 'Not yet submitted',
 } as const;
 
@@ -43,7 +43,7 @@ export const DllStatusCard: React.FC<{ teacherId: string; onOpen: () => void }> 
   const week = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd).week;
   const sub = state.dllSubmissions?.find((d) => d.teacherId === teacherId && d.termId === activeTerm && d.weekNumber === week);
   const info = weekInfo(week, state.meta.schoolYearStart, state.holidays, state.depEdCalendar);
-  const tone = info.noClasses && !sub ? 'border-l-amber-500' : !sub || sub.status === 'returned' ? 'border-l-rose-600' : sub.status === 'reviewed' ? 'border-l-emerald-600' : 'border-l-blue-600';
+  const tone = info.noClasses && !sub ? 'border-l-amber-500' : !sub || sub.status === 'returned' ? 'border-l-rose-600' : sub.status === 'reviewed' || sub.status === 'submitted' ? 'border-l-emerald-600' : 'border-l-blue-600';
   return (
     <button type="button" onClick={onOpen} className={`gp-card block w-full border-l-4 p-4 text-left ${tone}`}>
       <div className="text-sm text-[#506581]">DLL hard copy, {activeTerm} Week {week} ({info.range})</div>

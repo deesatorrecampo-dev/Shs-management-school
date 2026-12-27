@@ -80,9 +80,10 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
     });
   }, [state.teachers, dllSubmissions, dllReminders, term, weekNumber]);
 
-  const submittedRows = trackerRows.filter((r) => Boolean(r.submission));
+  const isIn = (s?: { status: string }) => Boolean(s) && s?.status !== 'returned';
+  const submittedRows = trackerRows.filter((r) => isIn(r.submission));
   // A week with no classes at all needs no DLL, so nobody is marked missing.
-  const missingRows = selected.noClasses ? [] : trackerRows.filter((r) => !r.submission);
+  const missingRows = selected.noClasses ? [] : trackerRows.filter((r) => !isIn(r.submission));
 
   const reportText = useMemo(() => {
     const lines: string[] = [
@@ -130,9 +131,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
             {isMonitorView ? 'DLL Submission Monitoring' : 'Daily Lesson Log (DLL) Submissions'}
           </h1>
           <p className="mt-0.5 text-sm text-[#5a6a86]">
-            {isMonitorView
-              ? 'Monitor weekly DLL compliance per Term & Week #, notify missing teachers, and copy ready-to-paste status reports.'
-              : 'Submit your weekly DLL once — synced automatically to the SHS Coordinator & School Admin.'}
+            {!isMonitorView && 'Submit your weekly DLL once — synced automatically to the SHS Coordinator & School Admin.'}
           </p>
         </div>
 
@@ -220,7 +219,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
                   {infoFor(w).noClasses && st === 'none' ? (
                     <strong className="text-amber-800">No DLL needed</strong>
                   ) : (
-                    <strong className={st === 'reviewed' ? 'text-emerald-700' : st === 'submitted' ? 'text-blue-800' : 'text-rose-700'}>{DLL_LABEL[st]}</strong>
+                    <strong className={st === 'reviewed' || st === 'submitted' ? 'text-emerald-700' : 'text-rose-700'}>{DLL_LABEL[st]}</strong>
                   )}
                 </li>
               );
@@ -255,23 +254,16 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
                 <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <div className="min-w-[180px] flex-1">
                     <div className="text-sm font-bold text-[#0f2748]">{t.name}</div>
-                    <div className="text-xs text-[#5a6a86]">{submission ? `${submission.topic} · ${formatDateTime(submission.submittedAt)}` : selected.noClasses ? 'No classes this week' : reminded ? 'Notified, awaiting submission' : 'No submission yet'}</div>
+                    <div className="text-xs text-[#5a6a86]">{submission && isIn(submission) ? `${submission.topic} · ${formatDateTime(submission.submittedAt)}` : selected.noClasses ? 'No classes this week' : reminded ? 'Notified, awaiting submission' : 'No submission yet'}</div>
                   </div>
-                  {selected.noClasses && !submission ? (
+                  {selected.noClasses && !isIn(submission) ? (
                     <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">{selected.remarks || 'No classes'}</span>
                   ) : (
-                    <div className="flex items-center gap-4 text-xs font-bold text-[#0f2748]">
+                    <div className="flex items-center gap-3 text-xs font-bold text-[#0f2748]">
                       <label className="flex cursor-pointer items-center gap-1.5">
-                        <input type="checkbox" className="h-6 w-6 accent-[#1d4f91]" checked={submission?.status === 'submitted' || submission?.status === 'reviewed'} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.checked ? 'submitted' : 'none')} />
-                        Submitted
+                        <input type="checkbox" className="h-6 w-6 accent-emerald-600" checked={isIn(submission)} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.checked ? 'submitted' : 'none')} />
+                        <span className={isIn(submission) ? 'text-emerald-700' : 'text-rose-700'}>{isIn(submission) ? 'Submitted' : 'Not yet submitted'}</span>
                       </label>
-                      <label className="flex cursor-pointer items-center gap-1.5">
-                        <input type="checkbox" className="h-6 w-6 accent-emerald-600" checked={submission?.status === 'reviewed'} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.checked ? 'reviewed' : 'submitted')} />
-                        Completed
-                      </label>
-                      <button type="button" aria-pressed={submission?.status === 'returned'} onClick={() => setDllStatus(t.id, term, weekNumber, submission?.status === 'returned' ? 'none' : 'returned')} className={`rounded-lg border px-2 py-1 ${submission?.status === 'returned' ? 'border-rose-600 bg-rose-600 text-white' : 'border-rose-300 text-rose-700'}`}>
-                        {submission?.status === 'returned' ? 'Returned' : 'Return'}
-                      </button>
                     </div>
                   )}
                 </li>

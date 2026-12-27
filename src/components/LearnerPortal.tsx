@@ -435,7 +435,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
               <span aria-hidden="true" className="text-5xl">🏆</span>
               <div>
                 <h2 className="text-xl font-extrabold">Congratulations, {learner.firstName}! 🎉</h2>
-                <p className="mt-1 text-sm">You are a <strong>Top Performing Student</strong> in <strong>{state.terms.find((t) => t.id === activeTerm)?.label}</strong>. Keep up the excellent work!</p>
+                <p className="mt-1 text-sm">🏆 You are a <strong>Top Performing Student</strong> in <strong>{state.terms.find((t) => t.id === activeTerm)?.label}</strong>. Keep up the excellent work!</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {reportCardRows.filter((r) => (r.gradesByTerm[activeTerm] ?? 0) >= 90).map((r) => (
                     <span key={r.assignment.id} className="rounded-full bg-[#0f2748] px-4 py-1.5 text-sm font-bold text-white">⭐ {r.subjectTitle}</span>
@@ -461,7 +461,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-[17px] font-extrabold text-[#13294b]">{row.subjectTitle}</span>
-                            {(grade ?? 0) >= 90 && <span className="rounded-full bg-[#e8b93a] px-3 py-0.5 text-xs font-extrabold text-[#13294b]">⭐ Top Performing</span>}
+                            {(grade ?? 0) >= 90 && <span className="rounded-full bg-[#e8b93a] px-3 py-0.5 text-xs font-extrabold text-[#13294b]">🏆 Top Performing</span>}
                           </div>
                           {desc && <span className={`mt-2 inline-block rounded-full border px-4 py-1 text-sm ${desc.badgeClass}`}><strong>{desc.en}</strong> {desc.fil}</span>}
                         </div>
