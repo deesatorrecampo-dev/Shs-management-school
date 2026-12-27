@@ -29,11 +29,60 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   const [msg, setMsg] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const announced = useRef(new Set<string>());
+  const markRef = useRef<'P' | 'L'>('P');
   const audio = useRef<AudioContext | null>(null);
   const [flash, setFlash] = useState('');
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const [mirror, setMirror] = useState(() => {
+    try { return localStorage.getItem('gp_camera_mirror') !== 'off'; } catch { return true; }
+  });
+  const flipped = useRef(mirror);
+  flipped.current = mirror;
+  const toggleMirror = () => {
+    setMirror(!mirror);
+    try { localStorage.setItem('gp_camera_mirror', mirror ? 'off' : 'on'); } catch { /* not saved */ }
+  };
+
+  // Load the face models early so the scanner opens without waiting.
+  useEffect(() => { void loadFaceApi().catch(() => {}); }, []);
+
+  // Corner brackets and a remark around each face.
+  const draw = (boxes: { x: number; y: number; width: number; height: number }[], label = '', color = '#ffffff') => {
+    const c = overlay.current;
+    const v = video.current;
+    if (!c || !v?.videoWidth) return;
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    const g = c.getContext('2d')!;
+    for (const b of boxes) {
+      const x = flipped.current ? c.width - b.x - b.width : b.x;
+      const len = b.width / 4;
+      g.strokeStyle = color;
+      g.lineWidth = Math.max(4, c.width / 130);
+      g.lineCap = 'round';
+      for (const [px, py, dx, dy] of [[x, b.y, 1, 1], [x + b.width, b.y, -1, 1], [x, b.y + b.height, 1, -1], [x + b.width, b.y + b.height, -1, -1]]) {
+        g.beginPath();
+        g.moveTo(px + dx * len, py);
+        g.lineTo(px, py);
+        g.lineTo(px, py + dy * len);
+        g.stroke();
+      }
+      if (!label) continue;
+      const size = Math.max(18, c.width / 30);
+      g.font = `800 ${size}px sans-serif`;
+      const w = Math.min(c.width, g.measureText(label).width + size);
+      const lx = Math.max(0, Math.min(c.width - w, x + b.width / 2 - w / 2));
+      const ly = Math.max(0, b.y - size * 2);
+      g.fillStyle = color;
+      g.fillRect(lx, ly, w, size * 1.6);
+      g.fillStyle = color === '#facc15' ? '#1f2937' : '#ffffff';
+      g.textBaseline = 'middle';
+      g.fillText(label, lx + size / 2, ly + size * 0.8, w - size);
+    }
+  };
   const announce = (who: string) => {
     setFlash(who);
-    window.setTimeout(() => setFlash(''), 2500);
+    window.setTimeout(() => setFlash(''), 1100);
     const a = audio.current;
     if (!a) return;
     const o = a.createOscillator(), g = a.createGain();
@@ -49,9 +98,20 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     const c = document.createElement('canvas');
     c.width = 240;
     c.height = Math.round((240 * v.videoHeight) / v.videoWidth);
-    c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
+    const g = c.getContext('2d');
+    if (!g) return undefined;
+    g.save();
+    if (flipped.current) { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(v, 0, 0, c.width, c.height);
+    g.restore();
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(0, c.height - 16, c.width, 16);
+    g.fillStyle = '#fff';
+    g.font = '10px sans-serif';
+    g.fillText(new Date().toLocaleString('en-PH'), 4, c.height - 5);
     return c.toDataURL('image/jpeg', 0.65);
   };
+  markRef.current = markAs;
   const mark = useRef((id: string, photo?: string) => onPresent(id, markAs, photo));
   mark.current = (id: string, photo?: string) => onPresent(id, markAs, photo);
   const name = (l: L) => `${l.lastName}, ${l.firstName}`;
@@ -67,7 +127,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     const api = await loadFaceApi();
     const v = video.current;
     if (!v?.videoWidth) return { api, found: [] as any[] };
-    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
+    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
       .withFaceLandmarks(true).withFaceDescriptors();
     return { api, found };
   };
@@ -79,7 +139,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     let off = false;
     void refresh();
     setMsg('Loading camera…');
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }).then(async (s) => {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } }).then(async (s) => {
       if (off) return s.getTracks().forEach((t) => t.stop());
       stream = s;
       video.current!.srcObject = s;
@@ -89,33 +149,50 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     return () => { off = true; stream?.getTracks().forEach((t) => t.stop()); };
   }, [mode]);
 
-  // Auto scan: the same learner must match twice in a row before being marked
+  // Auto scan: runs back to back. A close match is marked at once; a weaker one must match twice.
   useEffect(() => {
     if (mode !== 'scan') return;
     let last = '';
-    let busy = false;
-    const timer = setInterval(async () => {
-      if (busy) return;
-      busy = true;
+    let stopped = false;
+    let timer = 0;
+    const tick = async () => {
       try {
         const { api, found } = await read();
-        if (found.length === 1) {
+        if (stopped) return;
+        const boxes = found.map((f: any) => f.detection.box);
+        if (found.length !== 1) {
+          last = '';
+          draw(boxes, found.length ? 'One face at a time' : '', '#dc2626');
+        } else {
           const ranked = learners.filter((l) => faces[l.id])
             .map((l) => ({ l, d: Math.min(...faces[l.id].map((a) => api.euclideanDistance(a, found[0].descriptor))) }))
             .sort((a, b) => a.d - b.d);
           const [best, next] = ranked;
           if (best && best.d < 0.5 && (!next || next.d - best.d > 0.05)) {
-            if (last === best.l.id) {
-              if (!announced.current.has(best.l.id)) { announced.current.add(best.l.id); announce(name(best.l)); mark.current(best.l.id, snap()); }
-              setScanned((x) => (x.includes(best.l.id) ? x : [...x, best.l.id]));
-              setMsg(`✓ ${name(best.l)} marked present`);
-            }
+            const done = announced.current.has(best.l.id);
+            if (done || best.d < 0.4 || last === best.l.id) {
+              if (!done) {
+                announced.current.add(best.l.id);
+                announce(name(best.l));
+                mark.current(best.l.id, snap());
+                setScanned((x) => (x.includes(best.l.id) ? x : [...x, best.l.id]));
+                setMsg(`✓ ${name(best.l)} marked ${markRef.current === 'L' ? 'late' : 'present'}`);
+              }
+              draw(boxes, `✓ ${name(best.l)}${done ? ' (already scanned)' : ''}`, '#16a34a');
+            } else draw(boxes, 'Checking…', '#facc15');
             last = best.l.id;
-          } else last = '';
+          } else {
+            last = '';
+            draw(boxes, 'Not recognized', '#dc2626');
+          }
         }
-      } finally { busy = false; }
-    }, 700);
-    return () => clearInterval(timer);
+      } catch {
+        // Camera or model not ready yet; try again.
+      }
+      if (!stopped) timer = window.setTimeout(tick, 60);
+    };
+    void tick();
+    return () => { stopped = true; window.clearTimeout(timer); };
   }, [mode, faces, learners]);
 
   const step = (d: number) => {
@@ -221,9 +298,8 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-[3fr_2fr]">
               <div>
                 <div className="relative">
-                  <video ref={video} autoPlay muted playsInline className="aspect-[3/4] max-h-[58vh] w-full rounded-2xl bg-black object-cover sm:aspect-video sm:max-h-none sm:object-contain" />
-                  {['left-[32%] top-[12%] border-l-4 border-t-4', 'right-[32%] top-[12%] border-r-4 border-t-4', 'bottom-[12%] left-[32%] border-b-4 border-l-4', 'bottom-[12%] right-[32%] border-b-4 border-r-4'].map((c) => <span key={c} className={`pointer-events-none absolute h-10 w-10 ${flash ? 'border-emerald-400' : 'border-white'} ${c}`} />)}
-                  
+                  <video ref={video} autoPlay muted playsInline className={`aspect-[3/4] max-h-[58vh] w-full rounded-2xl object-cover sm:aspect-video sm:max-h-none sm:object-contain bg-black ${mirror ? '-scale-x-100' : ''}`} />
+                  <canvas ref={overlay} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl object-cover sm:object-contain" />
                 </div>
                 <p className="my-2 text-sm font-bold">{msg}</p>
                 {!scan && (
@@ -234,6 +310,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 )}
                 <div className="flex flex-wrap gap-2">
                   {!scan && <><button type="button" onClick={() => step(-1)} className={btn}>Back</button><button type="button" onClick={() => step(1)} className={btn}>Skip</button><button type="button" disabled={!faces[current]} onClick={() => void remove()} className={btn}>Delete face data</button></>}
+                  <button type="button" onClick={toggleMirror} className={btn}>Flip view</button>
                   <button type="button" onClick={() => void box.current?.requestFullscreen?.()} className={btn}>⛶ Full screen</button>
                                   </div>
               </div>

@@ -542,6 +542,7 @@ export interface SchoolMeta {
   address?: string;
   contactEmail?: string;
   adminAvatarDataUrl?: string;
+  classProgramSignatories?: string[][]; // [label, name, position]
   attendanceDeadlineDay?: number; // 1–31 (default 30)
   attendanceAutoSubmit?: boolean; // default true
   currentWeekNumber?: number; // 1–12 (default 6)

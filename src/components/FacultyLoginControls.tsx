@@ -104,7 +104,7 @@ export const ChangePasswordButton: React.FC = () => {
   if (!show) return null;
   return (
     <button type="button" onClick={() => void run()} className="gp-btn-line rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap">
-      Password
+      Change password
     </button>
   );
 };

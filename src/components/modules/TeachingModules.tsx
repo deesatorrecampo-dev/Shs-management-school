@@ -1,6 +1,7 @@
 import { SubjectOptions } from '../Extras';
 import { printA4, downloadA4 } from '../../utils/a4';
 import { supabase } from '../../supabase';
+import { ScanPhotos } from '../ScanPhotos';
 import { FaceAttendance } from '../FaceAttendance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -2218,7 +2219,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               present={new Set(state.attendance.filter((r) => r.assignmentId === activeAsgn.id && r.date === date && (r.status === 'P' || r.status === 'L')).map((r) => r.learnerId))}
               onPresent={(id, status, photo) => {
                 const who = learners.find((l) => l.id === id);
-                recordFaceScan(id, who ? getSectionName(who.sectionId) : sectionLabel, photo);
+                recordFaceScan(id, `${who ? getSectionName(who.sectionId) : sectionLabel} · ${getSubjectById(activeAsgn.subjectId)?.title ?? ''}`, photo);
                 if (!state.attendance.some((r) => r.assignmentId === activeAsgn.id && r.date === date && r.learnerId === id && r.status !== 'A'))
                   setAttendanceStatus(activeAsgn.id, activeTerm, date, id, status, 'Face scan');
               }}
@@ -2230,7 +2231,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             className="gp-btn-line inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
           >
             <Images className="h-3.5 w-3.5" />
-            View scan photos ({state.faceScans.length})
+            View scan photos ({state.faceScans.filter((sc) => learners.some((l) => l.id === sc.learnerId)).length})
           </button>
         </div>
       </section>
@@ -2957,31 +2958,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       {/* View Scan Photos Modal */}
       <Modal
         open={showPhotosModal}
-        title="Recent Biometric Scan Logs"
+        title="Attendance photos"
         onClose={() => setShowPhotosModal(false)}
       >
-        {state.faceScans.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#5a6a86]">
-            No face scans recorded yet.
-          </p>
-        ) : (
-          <div className="grid max-h-80 gap-3 overflow-y-auto sm:grid-cols-2">
-            {state.faceScans.map((sc) => (
-              <div key={sc.id} className="overflow-hidden rounded-xl border border-[#d5deee] bg-white">
-                {sc.photoDataUrl ? (
-                  <img src={sc.photoDataUrl} alt={sc.learnerName} className="h-28 w-full object-cover" />
-                ) : (
-                  <div className="flex h-20 items-center justify-center bg-[#eef4ff] text-[#14308f]">
-                    <ScanFace className="h-7 w-7" />
-                  </div>
-                )}
-                <div className="p-2.5 text-[11px]">
-                  <div className="font-extrabold text-[#0f2748]">{sc.learnerName}</div>
-                  <div className="text-[#5a6a86]">{sc.date} · {sc.time}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+        {showPhotosModal && (
+          <ScanPhotos scans={state.faceScans.filter((sc) => learners.some((l) => l.id === sc.learnerId))} initialDate={date} />
         )}
       </Modal>
     </div>

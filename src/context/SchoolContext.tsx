@@ -188,6 +188,7 @@ interface SchoolContextValue {
   updateTeacherAvatar: (teacherId: string, avatarDataUrl: string | null) => void;
   updateLearnerLrns: (updates: Record<string, string>) => void;
   confirmLearnerStatus: (sectionId: string, month: string) => void;
+  deleteFaceScans: (ids: string[]) => void;
   // Announcements
   createAnnouncement: (payload: {
     title: string;
@@ -2356,7 +2357,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             photoDataUrl,
           },
           ...prev.faceScans,
-        ].slice(0, 60),
+        ].slice(0, 200),
       }));
     },
     [state.learners]
@@ -4084,6 +4085,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [getActorInfo, notify]
   );
 
+  const deleteFaceScans = useCallback(
+    (ids: string[]) => {
+      setState((prev) => ({ ...prev, faceScans: prev.faceScans.filter((s) => !ids.includes(s.id)) }));
+      notify(`Deleted ${ids.length} photo(s).`, 'info');
+    },
+    [notify]
+  );
+
   const createAnnouncement = useCallback(
     (payload: {
       title: string;
@@ -4498,6 +4507,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         deleteDepEdCalendarEntry,
         updateLearnerLrns,
         confirmLearnerStatus,
+        deleteFaceScans,
         submitAttendanceToLis,
         verifyAttendanceSubmission,
         submitDll,

@@ -1,4 +1,5 @@
 import { SubjectOptions } from '../Extras';
+import { ClassProgram } from '../ClassProgram';
 import { BulkLrn } from '../BulkLrn';
 import { scheduleLabel } from '../../utils/scheduleLabel';
 import { resizeImageFileToDataUrl } from '../../utils/image';
@@ -1597,63 +1598,10 @@ export const SchoolArchivesModule: React.FC = () => {
 /* ============================================================================
    6. ADVISER CLASS PROGRAM (Printable Weekly Section Schedule Mon–Fri)
 ============================================================================ */
-const PROGRAM_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
-
-function parseDaysForProgram(days?: string[], fallback?: string): string[] {
-  if (days && days.length > 0) return days;
-  const raw = (fallback ?? '').toLowerCase();
-  const out: string[] = [];
-  if (raw.includes('mon–fri') || raw.includes('mon-fri')) return [...PROGRAM_DAYS];
-  if (raw.includes('mon–thu') || raw.includes('mon-thu')) return ['Mon', 'Tue', 'Wed', 'Thu'];
-  if (raw.includes('mon')) out.push('Mon');
-  if (raw.includes('tue')) out.push('Tue');
-  if (raw.includes('wed')) out.push('Wed');
-  if (raw.includes('thu')) out.push('Thu');
-  if (raw.includes('fri')) out.push('Fri');
-  return out.length > 0 ? out : ['Mon'];
-}
-
-function timeToMinutesForSort(label: string): number {
-  const m = label.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-  if (!m) return 9999;
-  let hh = Number(m[1]);
-  const mm = Number(m[2]);
-  const ap = (m[3] ?? '').toUpperCase();
-  if (ap === 'PM' && hh !== 12) hh += 12;
-  if (ap === 'AM' && hh === 12) hh = 0;
-  return hh * 60 + mm;
-}
-
 export const AdviserClassProgramModule: React.FC<{ teacherId: string }> = ({ teacherId }) => {
-  const { state, activeTerm, getSubjectById, getTeacherName } = useSchool();
+  const { state } = useSchool();
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-  const section = adviserTag
-    ? state.sections.find((s) => s.id === adviserTag.sectionId)
-    : undefined;
-  const adviser = state.teachers.find((t) => t.id === teacherId);
-
-  const sectionSchedules = useMemo(() => {
-    if (!section) return [];
-    return state.schedules.filter((s) => s.sectionId === section.id);
-  }, [state.schedules, section]);
-
-  const timeBands = useMemo(() => {
-    const map = new Map<string, { startTime: string; endTime: string; sortKey: number }>();
-    for (const s of sectionSchedules) {
-      const key = `${s.startTime}–${s.endTime}`;
-      if (!map.has(key)) {
-        map.set(key, {
-          startTime: s.startTime,
-          endTime: s.endTime,
-          sortKey: timeToMinutesForSort(s.startTime),
-        });
-      }
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => a[1].sortKey - b[1].sortKey)
-      .map(([key, info]) => ({ key, ...info }));
-  }, [sectionSchedules]);
-
+  const section = adviserTag ? state.sections.find((s) => s.id === adviserTag.sectionId) : undefined;
   if (!section) {
     return (
       <div className="gp-card p-10 text-center text-sm text-[#5a6a86]">
@@ -1661,131 +1609,5 @@ export const AdviserClassProgramModule: React.FC<{ teacherId: string }> = ({ tea
       </div>
     );
   }
-
-  return (
-    <div className="space-y-5">
-      <div className="no-print gp-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f2748] text-[#fae28c]">
-            <CalendarDays className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="font-display text-lg font-extrabold text-[#0f2748]">
-              Class Program — {section.name}
-            </h1>
-            <p className="text-xs text-[#5a6a86]">
-              Weekly Monday–Friday schedule across all subjects and subject teachers for {activeTerm} · S.Y. {state.meta.schoolYear}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold whitespace-nowrap"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          Print Class Program
-        </button>
-      </div>
-
-      <section className="gp-clean print-surface gp-card overflow-hidden">
-        <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#0f2748] to-[#1a3f75] px-6 py-4 text-white">
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#fae28c]">
-            {state.meta.name} · Official Section Schedule
-          </div>
-          <h2 className="mt-0.5 font-display text-xl font-extrabold">
-            Class Program — {section.name} ({section.gradeLevel})
-          </h2>
-          <p className="mt-0.5 text-xs text-blue-100/90">
-            Track: {section.track} · Specialization: {section.specialization ?? '—'} · Room: {section.room} · Adviser: {adviser?.name ?? '—'} · {activeTerm}
-          </p>
-        </div>
-
-        {sectionSchedules.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[#5a6a86]">
-            No schedules plotted for <strong>{section.name}</strong> yet. Once Grade Leaders or Admin plot your section&apos;s classes, the full weekly Class Program will appear here automatically.
-          </div>
-        ) : (
-          <div className="overflow-x-auto p-4">
-            <table className="w-full min-w-[780px] border-collapse border border-[#cbd7e8] text-xs">
-              <thead>
-                <tr className="bg-[#f1f5fb] text-[#0f2748]">
-                  <th className="w-36 border border-[#cbd7e8] px-3 py-2.5 text-center font-extrabold uppercase">
-                    Time
-                  </th>
-                  {PROGRAM_DAYS.map((d) => (
-                    <th
-                      key={d}
-                      className="border border-[#cbd7e8] px-3 py-2.5 text-center font-extrabold uppercase"
-                    >
-                      {d}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {timeBands.map((band) => (
-                  <tr key={band.key}>
-                    <td className="border border-[#cbd7e8] bg-[#f8fbff] px-3 py-3 text-center font-mono text-[11px] font-extrabold text-[#14308f] whitespace-nowrap">
-                      {band.startTime} – {band.endTime}
-                    </td>
-                    {PROGRAM_DAYS.map((day) => {
-                      const matches = sectionSchedules.filter(
-                        (s) =>
-                          `${s.startTime}–${s.endTime}` === band.key &&
-                          parseDaysForProgram(s.days, s.day).includes(day)
-                      );
-                      return (
-                        <td
-                          key={day}
-                          className={`border border-[#cbd7e8] px-2.5 py-2.5 align-top ${
-                            matches.length > 0 ? 'bg-white' : 'bg-slate-50/60'
-                          }`}
-                        >
-                          {matches.length === 0 ? (
-                            <div className="py-2 text-center text-[11px] text-slate-300">—</div>
-                          ) : (
-                            <div className="space-y-1.5">
-                              {matches.map((m) => {
-                                const sub =
-                                  m.subjectId === 'homeroom'
-                                    ? { code: 'HOMEROOM', title: 'Homeroom Guidance' }
-                                    : getSubjectById(m.subjectId);
-                                return (
-                                  <div
-                                    key={m.id}
-                                    className="rounded-lg border border-[#dce6f5] bg-[#eef4ff] p-2 text-left"
-                                  >
-                                    <div className="font-extrabold text-[#0f2748]">
-                                      {sub?.code ?? 'SUBJ'} — {sub?.title ?? 'Subject'}
-                                    </div>
-                                    <div className="mt-0.5 text-[11px] font-semibold text-[#334b6b]">
-                                      {getTeacherName(m.teacherId)}
-                                    </div>
-                                    <div className="mt-0.5 font-mono text-[10px] text-[#5a6a86]">
-                                      {m.room}
-                                      {m.isOverride && (
-                                        <span className="ml-1.5 rounded bg-amber-200 px-1 py-0.5 font-sans text-[9px] font-extrabold text-amber-900">
-                                          OVERRIDE
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
-  );
+  return <ClassProgram section={section} />;
 };
-

@@ -81,6 +81,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { state, activeTerm, setActiveTerm, signOut } = useSchool();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const seenKey = `gp_seen_${userName}`;
   const [seen, setSeen] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(seenKey) ?? '[]'); } catch { return []; }
@@ -498,7 +499,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="min-h-screen bg-[#f4f6fa]">
       {/* Sticky Official Institutional Top Header Bar (matches .lp-top / .gpa-top) */}
       <header className="no-print sticky top-0 z-30 border-b border-[#dde3ee] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,39,72,0.04)]">
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="flex items-center justify-between gap-3 px-4 h-[72px] sm:h-[84px] sm:px-6">
           {/* Left: Mobile toggle + 3 Official Seals + Brand Byline */}
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -518,14 +519,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div className="min-w-0 leading-tight">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-display text-[17px] font-extrabold tracking-tight text-[#14308f] whitespace-nowrap">
+                <span className="font-display text-xl font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
                   GRADE POINT
                 </span>
-                <span className="hidden text-[11px] font-semibold italic text-[#5a6a86] md:inline whitespace-nowrap">
+                <span className="hidden text-sm font-semibold italic text-[#5a6a86] md:inline whitespace-nowrap">
                   By Deesa M. Torrecampo
                 </span>
               </div>
-              <div className="truncate text-[11px] font-semibold text-[#5a6a86]">
+              <div className="truncate text-xs font-semibold text-[#5a6a86] sm:text-sm">
                 {variant === 'learner'
                   ? 'Senior High School Learner Portal'
                   : roleLabel === 'School Admin'
@@ -540,7 +541,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="flex items-center gap-2.5 shrink-0">
             {showTermSelector && (
               <div
-                className="hidden items-center gap-0.5 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1 md:flex"
+                className="hidden items-center gap-0.5 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1 lg:flex"
                 role="tablist"
                 aria-label="Term selector"
               >
@@ -644,49 +645,58 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 rounded-full border border-[#e3eaf4] bg-[#f8fafd] py-1 pr-1.5 pl-1.5 sm:pr-3.5">
-              <label title="Change profile photo" className={onAvatarChange ? 'cursor-pointer rounded-full focus-within:outline-2' : ''}>
-              {userAvatarUrl ? (
-                <img
-                  src={userAvatarUrl}
-                  alt={userName}
-                  className="h-8 w-8 shrink-0 rounded-full object-cover shadow-sm"
-                />
-              ) : (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-[11px] font-extrabold text-[#fae28c] shadow-sm">
-                  {getInitials(userName)}
-                </div>
-              )}
-                {onAvatarChange && (
-                  <input
-                    type="file"
-                    accept="image/*"
-                    aria-label="Change profile photo"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (file?.type.startsWith('image/'))
-                        resizeImageFileToDataUrl(file, onAvatarChange, () => alert('Could not load that image.'));
-                    }}
-                  />
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountOpen(!accountOpen)}
+                aria-label="Open account menu"
+                aria-expanded={accountOpen}
+                className="flex items-center gap-2.5 rounded-full border border-[#e3eaf4] bg-[#f8fafd] p-1 sm:pr-4"
+              >
+                {userAvatarUrl ? (
+                  <img src={userAvatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm sm:h-11 sm:w-11" />
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11">
+                    {getInitials(userName)}
+                  </span>
                 )}
-              </label>
-              <div className="hidden leading-tight max-w-[160px] sm:block">
-                <div className="truncate text-xs font-bold text-[#0f2748]">{userName}</div>
-                <div className="truncate text-[10.5px] text-[#5a6a86]">{userSubtext}</div>
-              </div>
+                <span className="hidden max-w-[180px] truncate text-sm font-bold text-[#0f2748] sm:block">{userName}</span>
+              </button>
+              {accountOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setAccountOpen(false)} aria-hidden="true" />
+                  <div className="absolute right-0 z-50 mt-2 w-64 max-w-[90vw] space-y-2 rounded-2xl border border-[#d5deee] bg-white p-3 shadow-2xl">
+                    <div>
+                      <div className="text-sm font-extrabold text-[#0f2748]">{userName}</div>
+                      <div className="text-xs text-[#5a6a86]">{userSubtext}</div>
+                    </div>
+                    {onAvatarChange && (
+                      <label className="gp-btn-line block cursor-pointer rounded-full px-3.5 py-2 text-center text-xs font-bold">
+                        Change profile photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file?.type.startsWith('image/'))
+                              resizeImageFileToDataUrl(file, onAvatarChange, () => alert('Could not load that image.'));
+                          }}
+                        />
+                      </label>
+                    )}
+                    <div className="[&>button]:w-full">
+                      <ChangePasswordButton />
+                    </div>
+                    <button type="button" onClick={signOut} className="gp-btn-line flex w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold">
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign out
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-
-            <ChangePasswordButton />
-            <button
-              type="button"
-              onClick={signOut}
-              className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
           </div>
         </div>
       </header>
@@ -695,7 +705,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="relative flex">
         {/* Desktop Sidebar */}
         <aside
-          className={`no-print hidden lg:fixed lg:top-[61px] lg:bottom-0 lg:left-0 lg:z-20 lg:block transition-[width] duration-200 ${sidebarWidthClass}`}
+          className={`no-print hidden lg:fixed lg:top-[85px] lg:bottom-0 lg:left-0 lg:z-20 lg:block transition-[width] duration-200 ${sidebarWidthClass}`}
         >
           {isTeacherShell
             ? renderTeacherSidebarContent(false)
@@ -719,7 +729,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* Main Scroll Area */}
         <div
-          className={`flex min-h-[calc(100vh-61px)] w-full flex-1 flex-col transition-[padding] duration-200 ${mainPadClass}`}
+          className={`flex min-h-[calc(100vh-85px)] w-full flex-1 flex-col transition-[padding] duration-200 ${mainPadClass}`}
         >
           {/* Compact Page Context Bar (breadcrumbs + mobile term pills + contextual CTA) */}
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ecf5] bg-[#f8fafd]/80 px-4 py-2.5 sm:px-6 lg:px-8">
