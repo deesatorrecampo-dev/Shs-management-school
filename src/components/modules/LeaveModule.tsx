@@ -161,7 +161,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     .filter((r) => (isAdmin ? !forAction.includes(r) : r.teacherId === teacherId))
     .sort((a, b) => b.filedAt.localeCompare(a.filedAt));
 
-  const head = state.teachers.find((t) => t.isShsCoordinator)?.name ?? 'Ma’am Knoll';
+  const head = state.teachers.find((t) => t.isShsCoordinator)?.name ?? 'SHS Coordinator';
   const tracker = (r: LeaveRequest) => {
     const leader = state.teachers.find((t) => t.gradeLeaderLevel === r.gradeLevel && t.id !== r.teacherId)?.name ?? 'Grade Leader';
     return (
