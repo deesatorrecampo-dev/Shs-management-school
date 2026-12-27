@@ -1,0 +1,497 @@
+diff --git a/index.html b/index.html
+index 5911453..3294015 100644
+--- a/index.html
++++ b/index.html
+@@ -12,7 +12,7 @@
+     <meta name="twitter:card" content="summary_large_image" />
+     <link rel="preconnect" href="https://fonts.googleapis.com" />
+     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
++    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+   </head>
+   <body class="bg-[#f4f6fa] text-[#0f2748] antialiased">
+     <div id="root"></div>
+diff --git a/src/components/ChatBubble.tsx b/src/components/ChatBubble.tsx
+index 7954620..c68bfb4 100644
+--- a/src/components/ChatBubble.tsx
++++ b/src/components/ChatBubble.tsx
+@@ -1,17 +1,47 @@
+-import React, { useState } from 'react';
++import React, { useRef, useState } from 'react';
+ import { MessageCircle, X } from 'lucide-react';
+ import { LearnerMessagesModule } from './modules/CommunityModules';
+ import { FacultyChatModule } from './modules/CoordinationAndFormsModules';
+ 
++// Drag with finger or mouse; stays on screen. A drag does not count as a tap.
++const useDrag = () => {
++  const [pos, setPos] = useState({ x: 0, y: 0 });
++  const start = useRef({ px: 0, py: 0, x: 0, y: 0, l: 0, t: 0, w: 0, h: 0 });
++  const moved = useRef(false);
++  const handlers = {
++    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
++      const r = e.currentTarget.getBoundingClientRect();
++      start.current = { px: e.clientX, py: e.clientY, ...pos, l: r.left, t: r.top, w: r.width, h: r.height };
++      moved.current = false;
++      e.currentTarget.setPointerCapture(e.pointerId);
++    },
++    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
++      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
++      const s = start.current;
++      const dx = e.clientX - s.px, dy = e.clientY - s.py;
++      if (Math.hypot(dx, dy) > 6) moved.current = true;
++      if (!moved.current) return;
++      const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
++      setPos({ x: s.x + clamp(dx, -s.l, window.innerWidth - s.l - s.w), y: s.y + clamp(dy, -s.t, window.innerHeight - s.t - s.h) });
++    },
++  };
++  return { style: { transform: `translate(${pos.x}px, ${pos.y}px)` }, handlers, moved };
++};
++
+ interface Props { mode: 'admin' | 'teacher' | 'learner'; teacherId?: string; learnerId?: string; unread?: number }
+ 
+ export const ChatBubble: React.FC<Props> = ({ mode, teacherId, learnerId, unread = 0 }) => {
+   const [open, setOpen] = useState(false);
+   const [view, setView] = useState<'learners' | 'faculty'>('learners');
++  const button = useDrag();
++  const panel = useDrag();
+   return (
+     <div className="no-print">
+       {open && (
+-        <div role="dialog" aria-label="Chat" className="fixed inset-x-2 bottom-20 top-16 z-40 flex flex-col rounded-xl border border-[#cfdceb] bg-[#f6f9fe] shadow-2xl sm:left-auto sm:right-4 sm:w-[420px]">
++        <div role="dialog" aria-label="Chat" style={panel.style} className="fixed inset-x-2 bottom-40 top-16 z-50 lg:bottom-20 flex flex-col rounded-xl border border-[#cfdceb] bg-[#f6f9fe] shadow-2xl sm:left-auto sm:right-4 sm:w-[420px]">
++          <div {...panel.handlers} className="flex cursor-move touch-none justify-center py-3" aria-label="Drag to move chat">
++            <span className="h-1.5 w-12 rounded-full bg-[#9fb1cc]" />
++          </div>
+           {mode !== 'learner' && (
+             <div className="flex gap-2 border-b border-[#dde6f3] p-2">
+               {(['learners', 'faculty'] as const).map((v) => (
+@@ -28,7 +58,7 @@ export const ChatBubble: React.FC<Props> = ({ mode, teacherId, learnerId, unread
+           </div>
+         </div>
+       )}
+-      <button type="button" onClick={() => setOpen(!open)} aria-label={open ? 'Close chat' : 'Open chat'} className="fixed bottom-4 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f2748] text-white shadow-lg">
++      <button type="button" {...button.handlers} style={button.style} onClick={() => { if (!button.moved.current) setOpen(!open); }} aria-label={open ? 'Close chat' : 'Open chat'} className="fixed bottom-24 right-4 z-50 touch-none lg:bottom-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f2748] text-white shadow-lg">
+         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+         {!open && unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-xs font-bold">{unread}</span>}
+       </button>
+diff --git a/src/components/FaceAttendance.tsx b/src/components/FaceAttendance.tsx
+index 43c4cf4..619820e 100644
+--- a/src/components/FaceAttendance.tsx
++++ b/src/components/FaceAttendance.tsx
+@@ -19,7 +19,7 @@ export const loadFaceApi = () =>
+ 
+ type L = { id: string; lastName: string; firstName: string };
+ 
+-export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; date: string; onPresent: (id: string, status: 'P' | 'L') => void }> = ({ learners, present, date, onPresent }) => {
++export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; date: string; onPresent: (id: string, status: 'P' | 'L', photo?: string) => void }> = ({ learners, present, date, onPresent }) => {
+   const [mode, setMode] = useState<'' | 'register' | 'scan'>('');
+   const [faces, setFaces] = useState<Record<string, number[][]>>({});
+   const [pick, setPick] = useState('');
+@@ -43,8 +43,17 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
+     o.start();
+     o.stop(a.currentTime + 0.18);
+   };
+-  const mark = useRef((id: string) => onPresent(id, markAs));
+-  mark.current = (id: string) => onPresent(id, markAs);
++  const snap = () => {
++    const v = video.current;
++    if (!v?.videoWidth) return undefined;
++    const c = document.createElement('canvas');
++    c.width = 240;
++    c.height = Math.round((240 * v.videoHeight) / v.videoWidth);
++    c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
++    return c.toDataURL('image/jpeg', 0.65);
++  };
++  const mark = useRef((id: string, photo?: string) => onPresent(id, markAs, photo));
++  mark.current = (id: string, photo?: string) => onPresent(id, markAs, photo);
+   const name = (l: L) => `${l.lastName}, ${l.firstName}`;
+   const current = pick || learners.find((l) => !faces[l.id])?.id || '';
+ 
+@@ -97,8 +106,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
+           const [best, next] = ranked;
+           if (best && best.d < 0.5 && (!next || next.d - best.d > 0.05)) {
+             if (last === best.l.id) {
+-              if (!announced.current.has(best.l.id)) { announced.current.add(best.l.id); announce(name(best.l)); }
+-              mark.current(best.l.id);
++              if (!announced.current.has(best.l.id)) { announced.current.add(best.l.id); announce(name(best.l)); mark.current(best.l.id, snap()); }
+               setScanned((x) => (x.includes(best.l.id) ? x : [...x, best.l.id]));
+               setMsg(`✓ ${name(best.l)} marked present`);
+             }
+@@ -184,6 +192,15 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
+       <button type="button" onClick={() => setMode('register')} className="gp-btn-line rounded-xl px-4 py-2 text-xs font-bold">Register face</button>
+       {mode && (
+         <div ref={box} className="fixed inset-0 z-50 overflow-auto bg-white">
++          {flash && (
++            <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-6">
++              <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl">
++                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-5xl text-white">✓</div>
++                <div className="mt-3 text-xl font-extrabold text-[#0f2748]">{flash}</div>
++                <div className="text-base font-bold text-emerald-700">{markAs === 'L' ? 'Late' : 'Present'}</div>
++              </div>
++            </div>
++          )}
+           <h2 className="bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-6 py-5 text-2xl font-extrabold text-white">{scan ? 'Face scan attendance' : 'Register face'}</h2>
+           <div className="p-5">
+             <p className="mb-3 text-sm text-[#5a6a86]">{scan ? `${date} · ` : ''}{count} of {learners.length} registered{scan ? '' : '. Written consent from learner and parent/guardian is required.'}</p>
+@@ -192,13 +209,13 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
+                 <div className="relative">
+                   <video ref={video} autoPlay muted playsInline className="aspect-video w-full rounded-2xl bg-black object-contain" />
+                   {['left-[32%] top-[12%] border-l-4 border-t-4', 'right-[32%] top-[12%] border-r-4 border-t-4', 'bottom-[12%] left-[32%] border-b-4 border-l-4', 'bottom-[12%] right-[32%] border-b-4 border-r-4'].map((c) => <span key={c} className={`pointer-events-none absolute h-10 w-10 ${flash ? 'border-emerald-400' : 'border-white'} ${c}`} />)}
+-                  {flash && <div role="status" className="absolute inset-x-4 bottom-4 rounded-xl bg-emerald-600 p-3 text-center text-lg font-extrabold text-white">✓ {flash}</div>}
++                  
+                 </div>
+                 <p className="my-2 text-sm font-bold">{msg}</p>
+                 {!scan && (
+                   <>
+                     <button type="button" onClick={() => void capture()} className="mb-2 w-full rounded-xl bg-gradient-to-r from-[#1f4da8] to-[#2b66c9] px-4 py-4 text-sm font-extrabold text-white">Consent on file: capture &amp; next · Space bar</button>
+-                    <p className="mb-2 text-xs text-[#5a6a86]">Data privacy (RA 10173): only a numeric face template is stored, for attendance. It is voluntary and can be deleted anytime.</p>
++                    <p className="mb-2 text-xs text-[#5a6a86]">Data privacy (RA 10173): a numeric face template is stored, plus a photo of each attendance scan. It is voluntary and can be deleted anytime.</p>
+                   </>
+                 )}
+                 <div className="flex flex-wrap gap-2">
+diff --git a/src/components/LoginView.tsx b/src/components/LoginView.tsx
+index f46d888..df9e9e6 100644
+--- a/src/components/LoginView.tsx
++++ b/src/components/LoginView.tsx
+@@ -169,7 +169,7 @@ export const LoginView: React.FC = () => {
+         <div className="relative z-10 flex w-full max-w-4xl flex-col items-center">
+           <SchoolSeals order="welcome" size="lg" onDark className="mb-6 scale-90 sm:scale-100" />
+ 
+-          <div className="text-[11px] font-extrabold tracking-[0.22em] uppercase text-[#e6c45c] drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-xs">
++          <div className="text-xs font-extrabold tracking-[0.22em] uppercase text-[#e6c45c] drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-xs">
+             Assessment &amp; Student Record System
+           </div>
+ 
+@@ -189,14 +189,14 @@ export const LoginView: React.FC = () => {
+             <button
+               type="button"
+               onClick={() => setStep('login')}
+-              className="inline-flex items-center gap-2.5 rounded-[16px] bg-gradient-to-b from-[#f3d46d] to-[#e4b946] px-8 py-3 text-sm font-extrabold tracking-tight text-[#101c2d] shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-all hover:brightness-105 active:translate-y-0.5 sm:text-base"
++              className="inline-flex items-center gap-2.5 gp-depth rounded-full bg-gradient-to-b from-[#f3d46d] to-[#e4b946] px-8 py-3.5 text-sm font-extrabold tracking-tight text-[#101c2d] hover:brightness-105 sm:text-base"
+             >
+               Enter the system
+               <ArrowRight className="h-5 w-5" />
+             </button>
+           </div>
+ 
+-          <footer className="mt-7 text-[11px] font-medium text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] sm:text-xs">
++          <footer className="mt-7 text-xs font-medium text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] sm:text-xs">
+             Department of Education · {state.meta.region} · Division of {state.meta.division}
+           </footer>
+         </div>
+@@ -232,14 +232,14 @@ export const LoginView: React.FC = () => {
+             <div className="mt-2 font-display text-lg font-extrabold tracking-tight text-[#14308f]">
+               GRADE POINT
+             </div>
+-            <div className="text-[10.5px] font-semibold italic text-[#5a6a86]">
++            <div className="text-xs font-semibold italic text-[#5a6a86]">
+               By Deesa M. Torrecampo
+             </div>
+-            <div className="mt-0.5 text-[11px] font-bold text-[#0f2748]">
++            <div className="mt-0.5 text-xs font-bold text-[#0f2748]">
+               {state.meta.name} · S.Y. {state.meta.schoolYear}
+             </div>
+-            <div className="mt-1.5 text-[11.5px] font-medium text-[#5a6a86]">
+-              {ph.greeting}! Sign in with your <strong className="text-[#0f2748]">Learner</strong> or{' '}
++            <div className="mt-1.5 text-[13px] font-medium text-[#5a6a86]">
++              {ph.greeting}. Sign in with your <strong className="text-[#0f2748]">Learner</strong> or{' '}
+               <strong className="text-[#0f2748]">Teacher</strong> account.
+             </div>
+           </div>
+@@ -300,7 +300,7 @@ export const LoginView: React.FC = () => {
+                     <button
+                       type="button"
+                       onClick={() => setLearnerAudience('student')}
+-                      className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
++                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                         learnerAudience === 'student'
+                           ? 'bg-[#0f2748] text-white'
+                           : 'text-[#5a6a86] hover:text-[#0f2748]'
+@@ -311,7 +311,7 @@ export const LoginView: React.FC = () => {
+                     <button
+                       type="button"
+                       onClick={() => setLearnerAudience('parent')}
+-                      className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
++                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                         learnerAudience === 'parent'
+                           ? 'bg-[#0f2748] text-white'
+                           : 'text-[#5a6a86] hover:text-[#0f2748]'
+@@ -334,12 +334,12 @@ export const LoginView: React.FC = () => {
+                     type="text"
+                     value={lrn}
+                     onChange={(e) => handleLearnerCodeChange(e.target.value)}
+-                    placeholder="e.g. andrea.alc21 (or paste slip text)"
++                    placeholder="Username or LRN"
+                     autoComplete="username"
+-                    className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
++                    className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 font-mono text-base font-semibold text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                   />
+-                  <p className="mt-1 text-[10.5px] text-[#5a6a86]">
+-                    Use your auto-generated username from your adviser (LRN also accepted).
++                  <p className="mt-1 text-xs text-[#5a6a86]">
++                    Enter the username issued by your adviser, or your LRN.
+                   </p>
+                 </div>
+ 
+@@ -351,7 +351,7 @@ export const LoginView: React.FC = () => {
+                     >
+                       Password
+                     </label>
+-                    <span className="font-mono text-[11px] font-semibold text-[#5a6a86] tabular-nums">
++                    <span className="font-mono text-xs font-semibold text-[#5a6a86] tabular-nums">
+                       {pin.length}/6
+                     </span>
+                   </div>
+@@ -365,10 +365,10 @@ export const LoginView: React.FC = () => {
+                         setPin(e.target.value.toUpperCase());
+                         setError('');
+                       }}
+-                      placeholder="Auto-generated password"
++                      placeholder="Enter your password"
+                       maxLength={10}
+                       autoComplete="current-password"
+-                      className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 font-mono text-sm font-bold tracking-[0.14em] uppercase text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
++                      className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 font-mono text-base font-bold tracking-[0.14em] uppercase text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                     />
+                     <button
+                       type="button"
+@@ -393,7 +393,7 @@ export const LoginView: React.FC = () => {
+ 
+                 <button
+                   type="submit"
+-                  className="gp-btn-gold flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold"
++                  className="gp-depth bg-gradient-to-b from-[#f3d46d] to-[#dcab2e] text-[#0f2748] flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold"
+                 >
+                   Sign in as {learnerAudience === 'parent' ? 'Parent' : 'Learner'}
+                   <ArrowRight className="h-4 w-4" />
+@@ -454,7 +454,7 @@ export const LoginView: React.FC = () => {
+                         }}
+                         placeholder="e.g., Deesa M. Torrecampo"
+                         autoComplete="name"
+-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
++                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 text-base font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                       />
+                     </div>
+                   )}
+@@ -478,7 +478,7 @@ export const LoginView: React.FC = () => {
+                         }}
+                         placeholder="Faculty code or email"
+                         autoComplete="username"
+-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
++                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-3.5 pl-10 text-base font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                       />
+                     </div>
+                   </div>
+@@ -502,7 +502,7 @@ export const LoginView: React.FC = () => {
+                         }}
+                         placeholder={staffMode === 'register' ? 'Minimum 6 characters' : 'Enter your password'}
+                         autoComplete={staffMode === 'register' ? 'new-password' : 'current-password'}
+-                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 text-sm font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
++                        className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] py-2.5 pr-11 pl-10 text-base font-semibold text-[#0f2748] placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
+                       />
+                       <button
+                         type="button"
+@@ -530,7 +530,7 @@ export const LoginView: React.FC = () => {
+                   <button
+                     type="submit"
+                     disabled={staffBusy}
+-                    className="gp-btn-navy flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold disabled:opacity-60"
++                    className="gp-depth bg-gradient-to-b from-[#234a82] to-[#14305a] text-white flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold disabled:opacity-60"
+                   >
+                     {staffBusy
+                       ? 'Please wait...'
+@@ -552,7 +552,7 @@ export const LoginView: React.FC = () => {
+                     className="text-xs font-bold text-[#14308f] hover:underline"
+                   >
+                     {staffMode === 'signin'
+-                      ? 'First time here? Register your Admin / Faculty email'
++                      ? 'Register an admin or faculty account'
+                       : 'Already registered? Back to Sign in'}
+                   </button>
+                 </div>
+@@ -587,7 +587,7 @@ export const LoginView: React.FC = () => {
+           </div>
+         </div>
+ 
+-        <p className="mt-3 text-center text-[10.5px] text-blue-200/75">
++        <p className="mt-3 text-center text-xs text-blue-200/75">
+           Department of Education · {state.meta.division} · School ID {state.meta.schoolId}
+         </p>
+       </div>
+diff --git a/src/components/ParentConfirm.tsx b/src/components/ParentConfirm.tsx
+index 34a8f9e..2767ec5 100644
+--- a/src/components/ParentConfirm.tsx
++++ b/src/components/ParentConfirm.tsx
+@@ -107,7 +107,7 @@ export const ParentConfirm: React.FC<Props> = ({ termId, guardianName, getLogin,
+   );
+ };
+ 
+-export const ParentProofs: React.FC = () => {
++export const ParentProofs: React.FC<{ sectionId?: string }> = ({ sectionId }) => {
+   const { state } = useSchool();
+   const learnerName = (id: string) => {
+     const l = state.learners.find((x) => x.id === id);
+@@ -116,9 +116,11 @@ export const ParentProofs: React.FC = () => {
+   const [rows, setRows] = useState<any[]>([]);
+   const [msg, setMsg] = useState('Loading…');
+   useEffect(() => {
+-    void supabase?.from('parent_confirmations').select('*').order('confirmed_at', { ascending: false }).limit(100)
++    let q = supabase?.from('parent_confirmations').select('*');
++    if (sectionId) q = q?.in('learner_id', state.learners.filter((l) => l.sectionId === sectionId).map((l) => l.id));
++    void q?.order('confirmed_at', { ascending: false }).limit(100)
+       .then(({ data, error }) => { setRows(data ?? []); setMsg(error ? 'Could not load the confirmations.' : data?.length ? '' : 'No confirmations yet.'); });
+-  }, []);
++  }, [sectionId]);
+   return (
+     <section className="gp-card p-5">
+       <h2 className="text-lg font-extrabold text-[#0f2748]">Parent Confirmations</h2>
+diff --git a/src/components/TeacherPortal.tsx b/src/components/TeacherPortal.tsx
+index 2f53b0d..ee05584 100644
+--- a/src/components/TeacherPortal.tsx
++++ b/src/components/TeacherPortal.tsx
+@@ -1,3 +1,4 @@
++import { ParentProofs } from './ParentConfirm';
+ import { BulkLearners, Desc, TopPerformers } from './Extras';
+ import { groupNav } from '../utils/groupNav';
+ import { ChatBubble } from './ChatBubble';
+@@ -618,11 +619,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
+           },
+           {
+             id: 'adv-summary',
+-            label: 'Received Grades',
++            label: 'Subject Grades',
+             icon: Table2,
+             badge: pendingGradeApprovalsCount > 0 ? pendingGradeApprovalsCount : undefined,
+             badgeTone: (pendingGradeApprovalsCount > 0 ? 'alert' : 'default') as 'alert' | 'default',
+-            group: `My advisory: ${advisorySection.name}`,
++            group: 'My teaching',
+           },
+           {
+             id: 'adv-pins',
+@@ -1082,6 +1083,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
+       {tab === 'adv-setup' && advisorySection && (
+         <AdviserClassSetupModule teacherId={teacherId} />
+       )}
++      {tab === 'adv-pins' && advisorySection && <ParentProofs sectionId={advisorySection.id} />}
++
+       {(tab === 'adv-summary' || tab === 'adv-pins') && (
+         <AdviserSectionView
+           teacherId={teacherId}
+diff --git a/src/components/WelcomeBanner.tsx b/src/components/WelcomeBanner.tsx
+index c2af1cc..7ad8235 100644
+--- a/src/components/WelcomeBanner.tsx
++++ b/src/components/WelcomeBanner.tsx
+@@ -30,6 +30,11 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
+ 
+   return (
+     <section className="gp-banner no-print relative overflow-hidden px-6 py-6 text-white sm:px-8 sm:py-7">
++      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-4 hidden w-64 sm:block">
++        {['📓', '✏️', '🎓'].map((e, n) => (
++          <span key={e} className="gp-float absolute text-5xl" style={{ right: n * 80, top: `${18 + (n % 2) * 36}%`, animationDelay: `${n * -1.6}s` }}>{e}</span>
++        ))}
++      </div>
+       <div className="relative">
+         <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-[32px] sm:leading-tight">
+           {ph.greeting}, {name}!
+diff --git a/src/components/modules/CommunityModules.tsx b/src/components/modules/CommunityModules.tsx
+index 7655925..d3b018b 100644
+--- a/src/components/modules/CommunityModules.tsx
++++ b/src/components/modules/CommunityModules.tsx
+@@ -1050,6 +1050,7 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
+   const startMonth = (r: { effectiveMonth?: string; updatedAt: string }) => r.effectiveMonth ?? r.updatedAt.slice(0, 7);
+   const [customReasonDrafts, setCustomReasonDrafts] = useState<Record<string, string>>({});
+ 
++  const [query, setQuery] = useState('');
+   const effectiveSectionId = sections.some((s) => s.id === selectedSectionId)
+     ? selectedSectionId
+     : sections[0]?.id ?? '';
+@@ -1095,8 +1096,10 @@ export const LearnerStatusModule: React.FC<LearnerStatusModuleProps> = ({ scopeS
+         </span>
+       </div>
+ 
++      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search learner by name" aria-label="Search learner by name" className="w-full rounded-xl border border-[#a9b8cf] bg-white px-4 py-3 text-base text-[#0f2748]" />
++
+       <div className="divide-y divide-[#e9eef6]">
+-        {learners.map((learner) => {
++        {learners.filter((l) => query.toLowerCase().split(/[\s,]+/).every((w) => `${l.firstName} ${l.lastName}`.toLowerCase().includes(w))).map((learner) => {
+           const rec = state.learnerStatuses?.[learner.id];
+           const val = getStatusForControl(learner);
+           const reasonsList = val === 'dropped' ? DROP_REASONS : TRANSFER_REASONS;
+diff --git a/src/components/modules/TeachingModules.tsx b/src/components/modules/TeachingModules.tsx
+index b805753..4b2494e 100644
+--- a/src/components/modules/TeachingModules.tsx
++++ b/src/components/modules/TeachingModules.tsx
+@@ -2216,7 +2216,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
+               learners={learners}
+               date={date}
+               present={new Set(state.attendance.filter((r) => r.assignmentId === activeAsgn.id && r.date === date && (r.status === 'P' || r.status === 'L')).map((r) => r.learnerId))}
+-              onPresent={(id, status) => {
++              onPresent={(id, status, photo) => {
++                const who = learners.find((l) => l.id === id);
++                recordFaceScan(id, who ? getSectionName(who.sectionId) : sectionLabel, photo);
+                 if (!state.attendance.some((r) => r.assignmentId === activeAsgn.id && r.date === date && r.learnerId === id && r.status !== 'A'))
+                   setAttendanceStatus(activeAsgn.id, activeTerm, date, id, status, 'Face scan');
+               }}
+diff --git a/src/context/SchoolContext.tsx b/src/context/SchoolContext.tsx
+index eb1d10e..012af61 100644
+--- a/src/context/SchoolContext.tsx
++++ b/src/context/SchoolContext.tsx
+@@ -2347,7 +2347,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
+             id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+             learnerId,
+             learnerName: `${learner.lastName}, ${learner.firstName}`,
+-            date: now.toISOString().slice(0, 10),
++            date: now.toLocaleDateString('en-CA'),
+             time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+             sectionName,
+             photoDataUrl,
+diff --git a/src/index.css b/src/index.css
+index 9b4bd48..75f9b56 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -1,8 +1,8 @@
+ @import "tailwindcss";
+ 
+ @theme {
+-  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
++  --font-display: "Figtree", ui-sans-serif, system-ui, sans-serif;
++  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+ 
+   --color-navy-950: #06142a;
+@@ -329,3 +329,21 @@
+ .gp-card { background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%); box-shadow: inset 0 1px 0 #fff, 0 14px 34px rgba(15,39,72,.09), 0 2px 4px rgba(15,39,72,.05); }
+ .gp-btn-navy, .gp-btn-gold { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(15,39,72,.18); }
+ .gp-banner { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 16px 36px rgba(15,39,72,.22); }
++
++/* Depth effect: soft top highlight and inner bottom shade; presses in on tap */
++.gp-depth {
++  box-shadow: inset 0 3px 6px rgb(255 255 255 / 0.28), inset 0 -8px 14px rgb(0 0 0 / 0.22);
++  transition: transform 0.08s, box-shadow 0.08s;
++}
++.gp-depth:active:not(:disabled) {
++  transform: scale(0.98);
++  box-shadow: inset 0 5px 12px rgb(0 0 0 / 0.32);
++}
++
++.gp-float { opacity: 0.85; filter: drop-shadow(0 10px 8px rgb(0 0 0 / 0.45)); animation: gp-float 5s ease-in-out infinite; }
++@keyframes gp-float { 50% { transform: translateY(-12px) rotate(6deg); } }
++@media (prefers-reduced-motion: reduce) { .gp-float { animation: none; } }
++@media (min-width: 1024px) {
++  .gp-btn-navy, .gp-btn-gold, .gp-btn-line { box-shadow: inset 0 3px 6px rgb(255 255 255 / 0.25), inset 0 -6px 12px rgb(0 0 0 / 0.14), 0 3px 8px rgb(15 39 72 / 0.18); }
++  .gp-card { box-shadow: 0 2px 4px rgb(15 39 72 / 0.08), 0 14px 30px rgb(15 39 72 / 0.12); }
++}
+diff --git a/src/utils/groupNav.ts b/src/utils/groupNav.ts
+index 4293a0a..4cf3eda 100644
+--- a/src/utils/groupNav.ts
++++ b/src/utils/groupNav.ts
+@@ -4,7 +4,7 @@ import type { NavItem } from '../components/AppShell';
+ // Folds related modules into one expandable item so the sidebar stays short.
+ const FOLDERS = [
+   { id: 'f-class', label: 'My Class', icon: Users, ids: ['adv-setup', 'adv-pins', 'status'] },
+-  { id: 'f-record', label: 'Grading', icon: ClipboardCheck, ids: ['record', 'feedback', 'post'] },
++  { id: 'f-record', label: 'Grading', icon: ClipboardCheck, ids: ['record', 'feedback', 'post', 'adv-summary'] },
+   { id: 'f-chat', label: 'Messages', icon: MessagesSquare, ids: ['messages', 'faculty-chat'] },
+   { id: 'f-more', label: 'Records and tools', icon: FolderOpen, ids: ['dll', 'medical', 'calendar', 'notebook'] },
+ ];
