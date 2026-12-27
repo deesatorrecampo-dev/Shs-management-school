@@ -1,4 +1,5 @@
 import { BulkLearners, SubjectOptions } from '../Extras';
+import { schoolWeek } from '../../utils/schoolWeek';
 import { BulkLrn } from '../BulkLrn';
 import { scheduleLabel } from '../../utils/scheduleLabel';
 import { FacultyLoginControls, BulkFacultyLogins } from '../FacultyLoginControls';
@@ -2484,7 +2485,7 @@ export const SignatoriesModule: React.FC = () => {
    7. SETTINGS MODULE (Term 1–3 Config + Close/Reopen + School Profile)
    ============================================================ */
 export const SettingsModule: React.FC = () => {
-  const { state, updateTermConfig, toggleTermLock, setGradingMode, updateSchoolMeta, runAutoAttendanceSubmit } =
+  const { state, updateTermConfig, toggleTermLock, setGradingMode, updateSchoolMeta, runAutoAttendanceSubmit, notify } =
     useSchool();
 
   const [termDrafts, setTermDrafts] = useState<
@@ -2726,7 +2727,14 @@ export const SettingsModule: React.FC = () => {
           </h2>
           <button
             type="button"
-            onClick={() => updateSchoolMeta(metaDraft)}
+            onClick={() => {
+              const { adminAvatarDataUrl: _photo, ...patch } = metaDraft;
+              if ((patch.schoolYearEnd ?? '2027-04-08') <= (patch.schoolYearStart ?? '2026-06-08')) {
+                notify('The school year must end after it starts.', 'warning');
+                return;
+              }
+              updateSchoolMeta(patch);
+            }}
             className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
           >
             <Save className="h-3.5 w-3.5" />
@@ -2790,7 +2798,7 @@ export const SettingsModule: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-              Monthly Attendance Deadline &amp; DLL Week
+              School Year &amp; Attendance Deadline
             </h2>
             <p className="mt-0.5 text-xs text-[#5a6a86]">
               Teachers and advisers receive a dashboard reminder before the deadline; unsubmitted attendance sheets auto-submit after the deadline day.
@@ -2823,24 +2831,28 @@ export const SettingsModule: React.FC = () => {
               className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm font-bold text-[#0f2748]"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#5a6a86]">
-              Current Academic Week # (DLL)
-            </label>
+          <label className="block text-xs font-bold text-[#5a6a86]">
+            First day of school year (Week #1)
             <input
-              type="number"
-              min={1}
-              max={12}
-              value={metaDraft.currentWeekNumber ?? 6}
-              onChange={(e) =>
-                setMetaDraft({
-                  ...metaDraft,
-                  currentWeekNumber: Math.min(12, Math.max(1, Number(e.target.value) || 1)),
-                })
-              }
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm font-bold text-[#0f2748]"
+              type="date"
+              value={metaDraft.schoolYearStart ?? '2026-06-08'}
+              onChange={(e) => setMetaDraft({ ...metaDraft, schoolYearStart: e.target.value || undefined })}
+              className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-bold text-[#0f2748]"
             />
-          </div>
+          </label>
+          <label className="block text-xs font-bold text-[#5a6a86]">
+            Last day of school year (last week)
+            <input
+              type="date"
+              value={metaDraft.schoolYearEnd ?? '2027-04-08'}
+              onChange={(e) => setMetaDraft({ ...metaDraft, schoolYearEnd: e.target.value || undefined })}
+              className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-bold text-[#0f2748]"
+            />
+          </label>
+          <p className="self-end text-xs font-bold text-[#0f2748]">
+            DLL today: week {schoolWeek(metaDraft.schoolYearStart, metaDraft.schoolYearEnd).week} of{' '}
+            {schoolWeek(metaDraft.schoolYearStart, metaDraft.schoolYearEnd).total}. Press Save to apply.
+          </p>
           <div className="flex items-end">
             <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-[#d5deee] bg-[#f8fbff] px-3.5 py-2.5 text-xs font-bold text-[#0f2748]">
               <input
@@ -2858,7 +2870,14 @@ export const SettingsModule: React.FC = () => {
         <div className="mt-3 flex justify-end">
           <button
             type="button"
-            onClick={() => updateSchoolMeta(metaDraft)}
+            onClick={() => {
+              const { adminAvatarDataUrl: _photo, ...patch } = metaDraft;
+              if ((patch.schoolYearEnd ?? '2027-04-08') <= (patch.schoolYearStart ?? '2026-06-08')) {
+                notify('The school year must end after it starts.', 'warning');
+                return;
+              }
+              updateSchoolMeta(patch);
+            }}
             className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
           >
             <Save className="h-3.5 w-3.5" />

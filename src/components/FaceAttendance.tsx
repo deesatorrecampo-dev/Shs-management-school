@@ -161,13 +161,13 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   };
 
   const count = learners.filter((l) => faces[l.id]).length;
-  const btn = 'rounded-xl bg-[#e8eef7] px-5 py-3 text-sm font-bold text-[#0f2748] disabled:opacity-40';
+  const btn = 'flex-1 rounded-xl bg-[#e8eef7] px-4 py-3 text-sm sm:flex-none sm:px-5 font-bold text-[#0f2748] disabled:opacity-40';
   const scan = mode === 'scan';
   const left = learners.filter((l) => (scan ? present.has(l.id) : !faces[l.id]));
   const right = learners.filter((l) => (scan ? !present.has(l.id) : faces[l.id]));
   const card = (n: React.ReactNode, label: string, tone: string) => (
-    <div className={`rounded-2xl border p-3 text-center ${tone}`}>
-      <div className="text-3xl font-extrabold">{n}</div>
+    <div className={`rounded-2xl border p-2 text-center sm:p-3 ${tone}`}>
+      <div className="text-2xl font-extrabold sm:text-3xl">{n}</div>
       <div className="text-xs font-extrabold uppercase">{label}</div>
     </div>
   );
@@ -176,7 +176,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   const list = (title: string, rows: L[], tone: string) => (
     <div>
       <h3 className="mb-2 text-sm font-extrabold uppercase text-[#14305f]">{title} · {rows.length}</h3>
-      <ul className="max-h-96 space-y-1.5 overflow-auto text-sm font-bold">
+      <ul className="max-h-60 space-y-1.5 sm:max-h-96 overflow-auto text-sm font-bold">
         {rows.map((l) => (
           <li key={l.id} onClick={() => !scan && setPick(l.id)} className={`cursor-pointer rounded-lg border-l-4 px-3 py-2 ${tone} ${!scan && l.id === current ? 'ring-2 ring-amber-400' : ''}`}>
             {name(l)}{scan && !faces[l.id] && <span className="font-normal text-slate-500"> · no face registered</span>}
@@ -194,20 +194,34 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
         <div ref={box} className="fixed inset-0 z-50 overflow-auto bg-white">
           {flash && (
             <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-6">
-              <div className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl">
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-5xl text-white">✓</div>
-                <div className="mt-3 text-xl font-extrabold text-[#0f2748]">{flash}</div>
-                <div className="text-base font-bold text-emerald-700">{markAs === 'L' ? 'Late' : 'Present'}</div>
+              <div className="gp-scan-pop w-full max-w-sm overflow-hidden rounded-[2rem] bg-white text-center shadow-2xl">
+                <div className={`flex justify-center bg-gradient-to-br py-10 ${markAs === 'L' ? 'from-amber-400 to-orange-600' : 'from-emerald-400 to-emerald-700'}`}>
+                  <div className="relative h-36 w-36">
+                    <span className="gp-scan-ring absolute inset-0 rounded-full border-4 border-white" />
+                    <svg viewBox="0 0 52 52" aria-hidden="true" className="relative h-36 w-36 rounded-full bg-white shadow-xl">
+                      <path className="gp-scan-tick" d="M14 27l8 8 16-17" fill="none" stroke={markAs === 'L' ? '#d97706' : '#059669'} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </div>
+                </div>
+                <div className="px-6 py-6">
+                  <div className="text-2xl font-extrabold text-[#0f2748]">{flash}</div>
+                  <div className={`mt-3 inline-block rounded-full px-5 py-1.5 text-lg font-extrabold ${markAs === 'L' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                    Marked {markAs === 'L' ? 'Late' : 'Present'}
+                  </div>
+                </div>
               </div>
             </div>
           )}
-          <h2 className="bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-6 py-5 text-2xl font-extrabold text-white">{scan ? 'Face scan attendance' : 'Register face'}</h2>
-          <div className="p-5">
+          <h2 className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-4 py-3 text-lg font-extrabold text-white sm:px-6 sm:py-5 sm:text-2xl">
+            <span>{scan ? 'Face scan attendance' : 'Register face'}</span>
+            <button type="button" onClick={() => setMode('')} className="rounded-full bg-white/20 px-4 py-2 text-sm">Close</button>
+          </h2>
+          <div className="p-3 sm:p-5">
             <p className="mb-3 text-sm text-[#5a6a86]">{scan ? `${date} · ` : ''}{count} of {learners.length} registered{scan ? '' : '. Written consent from learner and parent/guardian is required.'}</p>
-            <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+            <div className="grid gap-4 sm:gap-6 lg:grid-cols-[3fr_2fr]">
               <div>
                 <div className="relative">
-                  <video ref={video} autoPlay muted playsInline className="aspect-video w-full rounded-2xl bg-black object-contain" />
+                  <video ref={video} autoPlay muted playsInline className="aspect-[3/4] max-h-[58vh] w-full rounded-2xl bg-black object-cover sm:aspect-video sm:max-h-none sm:object-contain" />
                   {['left-[32%] top-[12%] border-l-4 border-t-4', 'right-[32%] top-[12%] border-r-4 border-t-4', 'bottom-[12%] left-[32%] border-b-4 border-l-4', 'bottom-[12%] right-[32%] border-b-4 border-r-4'].map((c) => <span key={c} className={`pointer-events-none absolute h-10 w-10 ${flash ? 'border-emerald-400' : 'border-white'} ${c}`} />)}
                   
                 </div>
@@ -221,8 +235,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 <div className="flex flex-wrap gap-2">
                   {!scan && <><button type="button" onClick={() => step(-1)} className={btn}>Back</button><button type="button" onClick={() => step(1)} className={btn}>Skip</button><button type="button" disabled={!faces[current]} onClick={() => void remove()} className={btn}>Delete face data</button></>}
                   <button type="button" onClick={() => void box.current?.requestFullscreen?.()} className={btn}>⛶ Full screen</button>
-                  <button type="button" onClick={() => setMode('')} className={btn}>Close</button>
-                </div>
+                                  </div>
               </div>
               <div className="space-y-3">
                 <label className="block text-sm font-bold text-[#334b6b]">{scan ? 'Mark as' : 'Student'}
@@ -232,12 +245,12 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                     <select value={current} onChange={(e) => setPick(e.target.value)} className="w-full rounded-xl border-2 border-[#9bbbe8] px-3 py-2">{learners.map((l) => <option key={l.id} value={l.id}>{name(l)}</option>)}</select>
                   )}
                 </label>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
                   {scan ? card(left.length, 'Present', green) : card(left.length, 'Not yet', red)}
                   {scan ? card(right.length, 'Absent', red) : card(right.length, 'Registered', green)}
                   {card(`${scan ? scanned.length : count}/${scan ? count : learners.length}`, scan ? 'Scanned' : 'Progress', 'border-blue-200 bg-blue-50 text-[#14305f]')}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {list(scan ? 'Present' : 'Not yet registered', left, scan ? 'border-emerald-600 bg-emerald-50' : 'border-rose-600 bg-rose-50')}
                   {list(scan ? 'Absent' : 'Registered', right, scan ? 'border-rose-600 bg-rose-50' : 'border-emerald-600 bg-emerald-50')}
                 </div>

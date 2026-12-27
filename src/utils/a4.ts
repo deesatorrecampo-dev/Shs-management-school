@@ -22,7 +22,7 @@ export async function downloadA4(el: HTMLElement, fileName: string) {
     backgroundColor: '#ffffff',
     windowWidth: 1100,
     ignoreElements: (n) => n.classList.contains('no-print'),
-    onclone: (_d, clone) => { clone.style.width = '780px'; },
+    onclone: (_d, clone) => { clone.style.width = '780px'; clone.classList.add('gp-noscale'); },
   });
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const ratio = Math.min(190 / canvas.width, 277 / canvas.height);
