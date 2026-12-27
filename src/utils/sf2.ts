@@ -3,6 +3,7 @@ import { SchoolState } from '../types/school';
 import { MonthLearner, monthAttendance } from './monthAttendance';
 import { cell, colName, colNo, openRow, parseRow } from './sf4';
 import { termsInMonth } from './terms';
+import { formSignatories } from './signatories';
 
 /* Fills the official SF2-SHS template (public/templates/sf2_shs.xlsx) without restyling it. */
 
@@ -132,7 +133,7 @@ export function fillSf2(template: Uint8Array, state: SchoolState, sectionId: str
     AD12: /tvl|tech/i.test(section.track) ? section.specialization ?? '' : '', BN11: monthLabel,
     BI40: `Month : ${monthLabel.split(' ')[0]}`, BO40: `No. of Days of Classes: ${classDays.length}`,
     BJ76: (state.teachers.find((t) => t.id === data.adviserId)?.name ?? '').toUpperCase(),
-    BK80: state.meta.principalName.toUpperCase(),
+    BK80: formSignatories(state, 'SF2').headName.toUpperCase(),
   };
 
   // Summary columns: male (BU), female (BW), total (BX).

@@ -3,6 +3,10 @@ import { AvatarCircle } from './CommunityModules';
 import { schoolWeek, weekInfo } from '../../utils/schoolWeek';
 import { DLL_LABEL } from '../DashboardCards';
 import { fillSf2 } from '../../utils/sf2';
+import { buildSf5a, downloadSf5a, Sf5Options, Sf5Semester } from '../../utils/sf5a';
+import { formSignatories } from '../../utils/signatories';
+import { SignatoryModal } from '../SignatoryModal';
+import { MiddleNameModal } from '../MiddleNameModal';
 import { monthAttendance } from '../../utils/monthAttendance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,7 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
-import { MedicalRequestStatus, MedicalUrgency, TermId } from '../../types/school';
+import { MedicalRequestStatus, MedicalUrgency, SchoolFormKey, TermId } from '../../types/school';
 import { formatDateTime, formatLearnerFullName } from '../../utils/grading';
 
 /* ============================================================================
@@ -786,9 +790,9 @@ const SCHOOL_FORM_DEFS = [
   {
     key: 'SF5',
     formType: 'SF5 Promotion Report' as const,
-    title: 'SF 5',
-    subtitle: 'Report on Promotion & Level of Proficiency',
-    description: 'End-of-term promotion summary, retained, and general average proficiency table.',
+    title: 'SF 5A',
+    subtitle: 'End of Semester and School Year Status of Learners',
+    description: 'Official SF5A-SHS layout as PDF, filled from posted grades. No template upload needed.',
   },
   {
     key: 'SF9',
@@ -841,6 +845,31 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
     notify(`Template "${file.name}" attached for ${key}. Ready when final mapping is provided.`);
   };
 
+  const [signing, setSigning] = useState<SchoolFormKey | null>(null);
+  const [sf5, setSf5] = useState<Sf5Options>({ semester: 'First Semester', firstTerms: ['T1', 'T2'], secondTerms: ['T3'] });
+  const [editingNames, setEditingNames] = useState(false);
+  const sf5Data = useMemo(() => (section ? buildSf5a(state, section.id, sf5) : undefined), [state, section, sf5]);
+  const sf5Key = sf5.semester === 'First Semester' ? 'firstTerms' : 'secondTerms';
+
+  const generateSf5 = async () => {
+    if (!section || !sf5Data) return;
+    if (!sf5Data.males.length && !sf5Data.females.length) {
+      notify('No learners in this section yet.', 'warning');
+      return;
+    }
+    const problems = [
+      sf5Data.ungraded.length ? `No posted grades yet, so not counted: ${sf5Data.ungraded.join(', ')}.` : '',
+      sf5Data.pending ? `${sf5Data.pending} learner(s) have incomplete grades; their status will be blank.` : '',
+    ].filter(Boolean);
+    if (problems.length && !window.confirm(`${problems.join('\n')}\nGenerate anyway?`)) return;
+    try {
+      await downloadSf5a(state, section.id, sf5, formSignatories(state, 'SF5'));
+      recordGeneratedForm({ formType: 'SF5 Promotion Report', title: `SF 5A — ${section.name} (${sf5.semester})`, termId: activeTerm, sectionId: section.id });
+    } catch {
+      notify('Could not generate the SF5A. Check your connection and try again.', 'warning');
+    }
+  };
+
   const sf2 = useMemo(() => (section ? monthAttendance(state, section.id, sf2Month) : undefined), [state, section, sf2Month]);
 
   const downloadSf2 = async () => {
@@ -891,7 +920,7 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-extrabold text-amber-900">
           <FileSpreadsheet className="h-3.5 w-3.5" />
-          SF2 ready to generate
+          SF2 and SF5A ready to generate
         </span>
       </div>
 
@@ -918,6 +947,53 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
                 <button type="button" onClick={() => void downloadSf2()} className="gp-btn-gold inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-extrabold">
                   <Printer className="h-3.5 w-3.5" />
                   Generate SF2 (Excel)
+                </button>
+                <button type="button" onClick={() => setSigning('SF2')} className="gp-btn-line rounded-full px-3 py-2 text-[11.5px] font-extrabold">
+                  Signatories
+                </button>
+              </div>
+            );
+          }
+          if (f.key === 'SF5') {
+            return (
+              <div key={f.key} className="gp-card flex flex-col justify-between gap-3 p-5">
+                <div>
+                  <h2 className="font-display text-lg font-extrabold text-[#0f2748]">{f.title}</h2>
+                  <div className="text-xs font-bold text-[#14308f]">{f.subtitle}</div>
+                  <p className="mt-1.5 text-xs text-[#5a6a86]">{f.description}</p>
+                </div>
+                <label className="grid gap-1 text-xs font-bold text-[#0f2748]">
+                  Semester
+                  <select value={sf5.semester} onChange={(e) => setSf5({ ...sf5, semester: e.target.value as Sf5Semester })} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
+                    <option>First Semester</option>
+                    <option>Second Semester</option>
+                  </select>
+                </label>
+                <fieldset className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#0f2748]">
+                  <legend className="mb-1">Terms counted in this semester</legend>
+                  {(['T1', 'T2', 'T3'] as TermId[]).map((t) => (
+                    <label key={t} className="inline-flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={sf5[sf5Key].includes(t)}
+                        onChange={(e) => {
+                          const terms = e.target.checked ? [...sf5[sf5Key], t] : sf5[sf5Key].filter((x) => x !== t);
+                          if (terms.length) setSf5({ ...sf5, [sf5Key]: terms });
+                        }}
+                      />
+                      {t}
+                    </label>
+                  ))}
+                </fieldset>
+                <button type="button" onClick={() => void generateSf5()} className="gp-btn-gold inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-extrabold">
+                  <Printer className="h-3.5 w-3.5" />
+                  Export SF5A (PDF)
+                </button>
+                <button type="button" onClick={() => setEditingNames(true)} className="gp-btn-line rounded-full px-3 py-2 text-[11.5px] font-extrabold">
+                  Middle names
+                </button>
+                <button type="button" onClick={() => setSigning('SF5')} className="gp-btn-line rounded-full px-3 py-2 text-[11.5px] font-extrabold">
+                  Signatories
                 </button>
               </div>
             );
@@ -983,11 +1059,14 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
         })}
       </div>
 
+      {editingNames && section && <MiddleNameModal learners={state.learners.filter((l) => l.sectionId === section.id)} onClose={() => setEditingNames(false)} />}
+      {signing && <SignatoryModal key={signing} form={signing} onClose={() => setSigning(null)} />}
+
       <section className="gp-card flex flex-wrap items-center justify-between gap-3 bg-[#f8fbff] px-5 py-4 text-xs text-[#475569]">
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-4 w-4 text-[#14308f]" />
           <span>
-            Once you provide the official Excel/PDF layouts for SF5, SF9, SF10, Mastersheet,
+            Once you provide the official Excel/PDF layouts for SF9, SF10, Mastersheet,
             and Grade Sheet, each button will auto-populate your section’s live data.
           </span>
         </div>

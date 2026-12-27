@@ -3439,9 +3439,8 @@ export const UserManagementModule: React.FC<{
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#334b6b]">M.I.</label>
+              <label className="mb-1 block text-xs font-bold text-[#334b6b]">Middle Name</label>
               <input
-                maxLength={1}
                 value={lForm.middleInitial}
                 onChange={(e) => setLForm({ ...lForm, middleInitial: e.target.value })}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"

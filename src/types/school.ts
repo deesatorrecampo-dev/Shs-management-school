@@ -108,6 +108,7 @@ export interface Learner {
   lastName: string;
   firstName: string;
   middleInitial: string;
+  middleName?: string; // full middle name, printed on school forms
   gender: 'Male' | 'Female';
   sectionId: string;
   guardianName: string;
@@ -532,6 +533,15 @@ export interface GeneratedFormRecord {
   generatedAt: string;
 }
 
+export type SchoolFormKey = 'SF2' | 'SF5';
+
+export interface FormSignatories {
+  headName: string;
+  headTitle: string;
+  reviewers: string[]; // SF5A: SCC members
+  coChair: string;
+}
+
 export interface SchoolMeta {
   name: string;
   division: string;
@@ -545,6 +555,7 @@ export interface SchoolMeta {
   contactEmail?: string;
   adminAvatarDataUrl?: string;
   classProgramSignatories?: string[][]; // [label, name, position]
+  formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
   attendanceDeadlineDay?: number; // 1–31 (default 30)
   attendanceAutoSubmit?: boolean; // default true
   currentWeekNumber?: number; // 1–12 (default 6)

@@ -141,6 +141,7 @@ interface SchoolContextValue {
     gradeLeaderLevel?: string;
     isShsCoordinator?: boolean;
   }) => { ok: boolean; error?: string };
+  updateLearnerMiddleNames: (names: Record<string, string>) => void;
   addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female' }[], sectionId: string) => { added: number; skipped: number[] };
   getLearnerLogin: () => { username: string; pin: string } | null;
   addLearner: (payload: {
@@ -405,6 +406,12 @@ interface SchoolContextValue {
   getSubjectById: (subjectId: string) => SchoolState['subjects'][number] | undefined;
   logEvent: (entry: Omit<ActivityLog, 'id' | 'timestamp'>) => void;
 }
+
+/** Splits what was typed into the full middle name (if more than an initial) and the initial. */
+const middleParts = (value: string) => {
+  const name = value.trim().replace(/\.$/, '');
+  return { middleName: name.length > 1 ? name : '', middleInitial: name.slice(0, 1).toUpperCase() };
+};
 
 const SchoolContext = createContext<SchoolContextValue | null>(null);
 
@@ -1455,6 +1462,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       firstName: string;
       lastName: string;
       middleInitial: string;
+      middleName?: string;
       gender: 'Male' | 'Female';
       sectionId: string;
       guardianName: string;
@@ -1484,7 +1492,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         lrn: cleanedLrn,
         firstName: payload.firstName.trim(),
         lastName: payload.lastName.trim(),
-        middleInitial: payload.middleInitial.trim().slice(0, 1).toUpperCase(),
+        ...middleParts(payload.middleName || payload.middleInitial),
         gender: payload.gender,
         sectionId: payload.sectionId,
         guardianName: payload.guardianName.trim() || 'Parent / Guardian',
@@ -1513,6 +1521,16 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [state.learners, getActorInfo, getSectionName, notify]
   );
 
+  const updateLearnerMiddleNames = useCallback((names: Record<string, string>) => {
+    const actor = getActorInfo();
+    setState((prev) => ({
+      ...prev,
+      learners: prev.learners.map((l) => (l.id in names ? { ...l, ...middleParts(names[l.id]) } : l)),
+      activityLogs: appendLog(prev, { ...actor, action: 'Updated Middle Names', category: 'learner', details: `Updated ${Object.keys(names).length} learner(s).` }),
+    }));
+    notify('Middle names saved.');
+  }, [getActorInfo, notify]);
+
   const addLearnersBulk = useCallback<SchoolContextValue['addLearnersBulk']>(
     (rows, sectionId) => {
       const actor = getActorInfo();
@@ -1526,7 +1544,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         names.push(portalUsername);
         lrns.add(r.lrn);
         made.push({
-          ...r, id: `lrn-${Date.now()}-${i}`, sectionId, middleInitial: r.middleInitial.slice(0, 1).toUpperCase(),
+          ...r, id: `lrn-${Date.now()}-${i}`, sectionId, ...middleParts(r.middleInitial),
           guardianName: 'Parent / Guardian', guardianRelation: 'Guardian', guardianContact: 'Not provided',
           portalUsername, portalPin: generatePortalPin(), pinUpdatedAt: new Date().toISOString(), pinUpdatedBy: actor.actorName,
         });
@@ -4566,6 +4584,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addTeachersBulk,
         addLearner,
         addLearnersBulk,
+        updateLearnerMiddleNames,
         getLearnerLogin,
         regenerateLearnerPin,
         regenerateLearnerCredentials,

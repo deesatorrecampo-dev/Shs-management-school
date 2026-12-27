@@ -40,7 +40,7 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
   return (
     <details className="gp-card p-4">
       <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add learners in bulk (copy and paste)</summary>
-      <p className="my-2 text-xs text-[#506581]">One learner per line, copied from Excel: LRN, Last name, First name, then optional Middle initial and Sex (M/F). For bulk sex, type MALE or FEMALE on its own line above each group.</p>
+      <p className="my-2 text-xs text-[#506581]">One learner per line, copied from Excel: LRN, Last name, First name, then optional Middle name and Sex (M/F). For bulk sex, type MALE or FEMALE on its own line above each group.</p>
       <select aria-label="Section" value={sectionId} onChange={(e) => setPick(e.target.value)} className="mb-2 rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
         {state.sections.filter((s) => sectionIds.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>

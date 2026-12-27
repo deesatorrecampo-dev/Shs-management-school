@@ -1485,8 +1485,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                 type="text"
                 value={middleInitial}
                 onChange={(e) => setMiddleInitial(e.target.value)}
-                placeholder="M.I."
-                maxLength={2}
+                placeholder="Middle Name"
                 className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs"
               />
               <input
