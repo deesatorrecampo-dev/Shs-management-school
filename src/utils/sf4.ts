@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { SchoolState, Learner } from '../types/school';
+import { monthAttendance } from './monthAttendance';
 
 /* Modified SF4: computes the figures from adviser attendance, then writes them
    into the official template (public/templates/sf4_shs.xlsx) without restyling it. */
@@ -30,8 +31,6 @@ const zero = (): Pair => [0, 0];
 const gradeNo = (g: string) => Number(g.replace(/\D/g, '')) || 99;
 
 export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
-  const statuses = state.learnerStatuses ?? {};
-  const moves = state.sf4Moves ?? {};
   const info = state.sf4Staff ?? {};
   const teacher = (id?: string) => state.teachers.find((t) => t.id === id);
 
@@ -62,48 +61,35 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     const row: Sf4Row = { grade: sec.gradeLevel, sectionId: sec.id, teacherId: adviserId, section: sec.name, ...person(adviserId, true), ...blank() };
     const registered = zero();
     const remarks: string[] = [];
-    const roster = new Map<string, Learner>();
-    state.learners.filter((l) => l.sectionId === sec.id).forEach((l) => {
+    const data = monthAttendance(state, sec.id, month);
+    data.learners.forEach(({ learner: l, left, joined, nlpa, counted }) => {
       const s = sex(l);
-      const rec = statuses[l.id];
-      const left = rec && rec.status !== 'active' ? rec.effectiveMonth ?? rec.updatedAt.slice(0, 7) : '';
-      const joined = moves[l.id]?.transferIn ?? '';
-      const nlpa = moves[l.id]?.nlpa ?? '';
       const who = `${l.lastName}, ${l.firstName.charAt(0)}.`;
-      if (left && left <= month) {
-        const dropped = rec!.status === 'dropped';
-        (left < month ? (dropped ? row.dropPrev : row.outPrev) : dropped ? row.dropMonth : row.outMonth)[s] += 1;
-        if (left === month) remarks.push(`${who} - ${dropped ? 'DO' : 'TO'}${rec!.reason ? `: ${rec!.reason === 'Others' ? rec!.reasonDetail || 'Others' : rec!.reason}` : ''}`);
+      if (counted) registered[s] += 1;
+      if (left) {
+        const dropped = left.kind === 'dropped';
+        (left.month < month ? (dropped ? row.dropPrev : row.outPrev) : dropped ? row.dropMonth : row.outMonth)[s] += 1;
+        if (left.month === month) remarks.push(`${who} - ${dropped ? 'DO' : 'TO'}${left.reason ? `: ${left.reason}` : ''}`);
       }
-      if (joined && joined <= month) {
+      if (joined) {
         (joined < month ? row.inPrev : row.inMonth)[s] += 1;
         if (joined === month) remarks.push(`${who} - TI`);
       }
-      if (nlpa && nlpa <= month) {
+      if (nlpa) {
         (nlpa < month ? row.nlpaPrev : row.nlpaMonth)[s] += 1;
         if (nlpa === month) remarks.push(`${who} - NLPA`);
-      }
-      if (!(left && left <= month) && !(joined && joined > month)) {
-        registered[s] += 1;
-        roster.set(l.id, l);
       }
     });
     row.registered = registered;
     row.remarks = remarks.join('; ');
 
-    // Only attendance that the adviser submitted (or the deadline auto-submit of the adviser's class) counts.
-    const sent = (state.attendanceSubmissions ?? []).filter((x) =>
-      x.sectionId === sec.id && x.monthKey === month && adviserId &&
-      (x.submittedBy === adviserId || state.assignments.find((a) => a.id === x.assignmentId)?.teacherId === adviserId));
-    const sets = sent.map((x) => state.attendance.filter((r) => r.assignmentId === x.assignmentId && r.date.startsWith(month) && roster.has(r.learnerId)));
-    const records = sets.sort((a, b) => b.length - a.length)[0] ?? [];
-    const days = new Set(records.map((r) => r.date)).size;
-    if (days) {
+    // SF4 takes a section only after its adviser's attendance was submitted.
+    if (data.submitted && data.days.length) {
       const total = zero();
-      records.forEach((r) => { if (r.status === 'P' || r.status === 'L') total[sex(roster.get(r.learnerId)!)] += 1; });
-      row.daily = [Math.round((total[0] / days) * 100) / 100, Math.round((total[1] / days) * 100) / 100];
+      data.days.forEach((d) => data.learners.forEach((l) => { if (data.isPresent(l, d)) total[sex(l.learner)] += 1; }));
+      row.daily = [Math.round((total[0] / data.days.length) * 100) / 100, Math.round((total[1] / data.days.length) * 100) / 100];
     } else {
-      row.warning = !adviserId ? 'No adviser assigned' : sent.length ? 'Submitted, but no daily marks' : 'Attendance not submitted';
+      row.warning = !adviserId ? 'No adviser assigned' : data.submitted ? 'Submitted, but no daily marks' : 'Attendance not submitted';
     }
     return row;
   });
@@ -122,13 +108,13 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
 
 /* ---------- writing into the template ---------- */
 
-const colNo = (c: string) => [...c].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
-const colName = (n: number): string => (n > 26 ? colName(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(65 + ((n - 1) % 26));
+export const colNo = (c: string) => [...c].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+export const colName = (n: number): string => (n > 26 ? colName(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(65 + ((n - 1) % 26));
 const COLS = Array.from({ length: 53 }, (_, i) => colName(i + 1)); // A..BA
 const esc = (s: string) => s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 type Val = string | number | { f: string; v: number | '' } | undefined;
-const cell = (ref: string, style: string, val: Val) => {
+export const cell = (ref: string, style: string, val: Val) => {
   const at = `r="${ref}"${style ? ` s="${style}"` : ''}`;
   if (val === undefined || val === '') return `<c ${at}/>`;
   if (typeof val === 'number') return `<c ${at}><v>${val}</v></c>`;
@@ -136,7 +122,7 @@ const cell = (ref: string, style: string, val: Val) => {
   return val.v === '' ? `<c ${at} t="str"><f>${val.f}</f><v></v></c>` : `<c ${at}><f>${val.f}</f><v>${val.v}</v></c>`;
 };
 
-const parseRow = (xml: string) => {
+export const parseRow = (xml: string) => {
   const styles: Record<string, string> = {};
   const cells: Record<string, string> = {};
   for (const m of xml.matchAll(/<c r="([A-Z]+)\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g)) {
@@ -146,7 +132,7 @@ const parseRow = (xml: string) => {
   const open = /^<row [^>]*?\/?>/.exec(xml)![0].replace(/\/?>$/, '');
   return { open, styles, cells };
 };
-const openRow = (open: string, n: number, height?: number) => {
+export const openRow = (open: string, n: number, height?: number) => {
   let tag = open.replace(/ r="\d+"/, ` r="${n}"`);
   if (height) tag = tag.replace(/ (ht|customHeight)="[^"]*"/g, '') + ` ht="${height}" customHeight="1"`;
   return `${tag}>`;

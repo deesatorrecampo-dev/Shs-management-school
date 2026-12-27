@@ -2,6 +2,8 @@ import { AttachPhoto, MessageContent, markSeen } from '../ChatExtras';
 import { AvatarCircle } from './CommunityModules';
 import { schoolWeek, weekInfo } from '../../utils/schoolWeek';
 import { DLL_LABEL } from '../DashboardCards';
+import { fillSf2 } from '../../utils/sf2';
+import { monthAttendance } from '../../utils/monthAttendance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -779,7 +781,7 @@ const SCHOOL_FORM_DEFS = [
     formType: 'SF2 Daily Attendance' as const,
     title: 'SF 2',
     subtitle: 'Daily Attendance Report of Learners',
-    description: 'Monthly male/female daily attendance synced from Class Attendance records.',
+    description: 'Official SF2 filled from your daily attendance. No template upload needed.',
   },
   {
     key: 'SF5',
@@ -820,6 +822,7 @@ const SCHOOL_FORM_DEFS = [
 
 export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teacherId }) => {
   const { state, activeTerm, recordGeneratedForm, notify } = useSchool();
+  const [sf2Month, setSf2Month] = useState(() => new Date().toLocaleDateString('en-CA').slice(0, 7));
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
   const section = adviserTag ? state.sections.find((s) => s.id === adviserTag.sectionId) : undefined;
   const [templates, setTemplates] = useState<Record<string, string>>({});
@@ -836,6 +839,30 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
     if (!file) return;
     setTemplates((prev) => ({ ...prev, [key]: file.name }));
     notify(`Template "${file.name}" attached for ${key}. Ready when final mapping is provided.`);
+  };
+
+  const sf2 = useMemo(() => (section ? monthAttendance(state, section.id, sf2Month) : undefined), [state, section, sf2Month]);
+
+  const downloadSf2 = async () => {
+    if (!section || !sf2) return;
+    if (!sf2.days.length) {
+      notify('No attendance marked for this month yet.', 'warning');
+      return;
+    }
+    if (sf2.unmarked && !window.confirm(`${sf2.unmarked} attendance box(es) have no mark. SF2 counts them as present. Generate anyway?`)) return;
+    try {
+      const res = await fetch('/templates/sf2_shs.xlsx');
+      if (!res.ok) throw new Error(String(res.status));
+      const out = fillSf2(new Uint8Array(await res.arrayBuffer()), state, section.id, sf2Month);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([out as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.download = `SF2_${section.name.replace(/[^\w-]+/g, '_')}_${sf2Month}.xlsx`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      recordGeneratedForm({ formType: 'SF2 Daily Attendance', title: `SF 2 — ${section.name} (${sf2Month})`, termId: activeTerm, sectionId: section.id });
+    } catch {
+      notify('Could not generate the SF2. Check your connection and try again.', 'warning');
+    }
   };
 
   const handleGenerate = (form: (typeof SCHOOL_FORM_DEFS)[number]) => {
@@ -864,13 +891,37 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-extrabold text-amber-900">
           <FileSpreadsheet className="h-3.5 w-3.5" />
-          Templates Ready for Upload
+          SF2 ready to generate
         </span>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SCHOOL_FORM_DEFS.map((f) => {
           const attachedName = templates[f.key];
+          if (f.key === 'SF2') {
+            return (
+              <div key={f.key} className="gp-card flex flex-col justify-between gap-3 p-5">
+                <div>
+                  <h2 className="font-display text-lg font-extrabold text-[#0f2748]">{f.title}</h2>
+                  <div className="text-xs font-bold text-[#14308f]">{f.subtitle}</div>
+                  <p className="mt-1.5 text-xs text-[#5a6a86]">{f.description}</p>
+                </div>
+                <label className="grid gap-1 text-xs font-bold text-[#0f2748]">
+                  Month
+                  <input type="month" value={sf2Month} onChange={(e) => e.target.value && setSf2Month(e.target.value)} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm" />
+                </label>
+                {sf2 && (
+                  <p className={`text-xs font-bold ${sf2.submitted ? 'text-emerald-700' : 'text-amber-800'}`}>
+                    {sf2.days.length} class day(s) marked · {sf2.submitted ? 'submitted, included in SF4' : 'not yet submitted, so SF4 does not include it'}
+                  </p>
+                )}
+                <button type="button" onClick={() => void downloadSf2()} className="gp-btn-gold inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-extrabold">
+                  <Printer className="h-3.5 w-3.5" />
+                  Generate SF2 (Excel)
+                </button>
+              </div>
+            );
+          }
           return (
             <div key={f.key} className="gp-card flex flex-col justify-between p-5">
               <div>
@@ -936,7 +987,7 @@ export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teac
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-4 w-4 text-[#14308f]" />
           <span>
-            Once you provide the official Excel/PDF layouts for SF2, SF5, SF9, SF10, Mastersheet,
+            Once you provide the official Excel/PDF layouts for SF5, SF9, SF10, Mastersheet,
             and Grade Sheet, each button will auto-populate your section’s live data.
           </span>
         </div>

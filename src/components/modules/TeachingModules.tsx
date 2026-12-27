@@ -1859,7 +1859,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   const [sectionFilter, setSectionFilter] = useState<string>('all');
   const [asgnId, setAsgnId] = useState<string>(availableAssignments[0]?.id ?? '');
-  const [date, setDate] = useState('2026-12-21');
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [autoMarkAbsent, setAutoMarkAbsent] = useState(true);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [classesStart, setClassesStart] = useState(state.meta.schoolYearStart ?? '2026-06-08');
@@ -1952,7 +1952,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, [state.schedules, activeAsgn]);
 
   const syEnd = state.meta.schoolYearEnd ?? '2027-04-08';
-  const todayIso = '2026-12-21';
+  const todayIso = new Date().toLocaleDateString('en-CA');
 
   // Existing keys lookup for fast blank counts
   const existingKeys = useMemo(() => {
