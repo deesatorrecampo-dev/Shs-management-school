@@ -625,6 +625,7 @@ export interface SchoolState {
   trackConfigs: TrackConfig[];
   // Optional Class Record plus-points adjustments: key = `${assignmentId}::${termId}::${learnerId}`
   plusPoints?: Record<string, number>;
+  plusReasons?: Record<string, string>;
   // Announcements (Admin / Adviser / Subject Teacher -> Learners / Teachers)
   announcements?: Announcement[];
   // Private & Group Chat Messages per subject

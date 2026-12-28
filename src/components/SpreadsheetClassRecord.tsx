@@ -40,6 +40,8 @@ interface SpreadsheetClassRecordProps {
   assessments: Assessment[];
   scores: ScoreEntry[];
   plusPointsMap: Record<string, number>;
+  plusReasonsMap: Record<string, string>;
+  onSetPlusReason: (learnerId: string, reason: string) => void;
   canImportExcel: boolean;
   fullscreen: boolean;
   onToggleFullscreen?: () => void;
@@ -91,6 +93,8 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
   assessments,
   scores,
   plusPointsMap,
+  plusReasonsMap,
+  onSetPlusReason,
   canImportExcel,
   fullscreen,
   onToggleFullscreen,
@@ -257,8 +261,8 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
         onNotify(`${termId} is closed by Admin.`, 'warning');
         return;
       }
-      const clean = rawText.replace(/\r/g, '').trimEnd();
-      if (!clean) {
+      const clean = rawText.replace(/\r/g, '').replace(/\n+$/, '');
+      if (!clean.trim()) {
         onNotify('Clipboard is empty.', 'warning');
         return;
       }
@@ -307,10 +311,30 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
     [locked, termId, orderedLearners, orderedColumns, onSetScoreBatch, onNotify]
   );
 
+  // Tap a header for one column; drag across headers or Shift+click for several.
+  const startColumns = (c: number, extend: boolean) => {
+    if (orderedLearners.length === 0) return;
+    setSelStart((prev) => ({ r: 0, c: extend && prev ? prev.c : c }));
+    setSelEnd({ r: orderedLearners.length - 1, c });
+    setIsDragging(true);
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  const dragColumns = (c: number) => {
+    if (isDragging) setSelEnd({ r: orderedLearners.length - 1, c });
+  };
+
   const selectColumn = (c: number) => {
     if (orderedLearners.length === 0) return;
     setSelStart({ r: 0, c });
     setSelEnd({ r: orderedLearners.length - 1, c });
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  const selectAll = () => {
+    if (orderedLearners.length === 0 || orderedColumns.length === 0) return;
+    setSelStart({ r: 0, c: 0 });
+    setSelEnd({ r: orderedLearners.length - 1, c: orderedColumns.length - 1 });
     (document.activeElement as HTMLElement | null)?.blur();
   };
 
@@ -330,14 +354,22 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
     ? { r: normalizedRange.rMin, c: normalizedRange.cMin }
     : { r: 0, c: 0 };
 
-  // One copied value fills every selected cell.
+  // What is copied repeats to fill the whole selection, like Excel.
   const pasteIntoSelection = (text: string) => {
-    const single = text.trim();
-    if (normalizedRange && selectedCellCount > 1 && single && !/[\t\n,]/.test(single)) {
-      const row = Array(normalizedRange.cMax - normalizedRange.cMin + 1).fill(single).join('\t');
-      const block = Array(normalizedRange.rMax - normalizedRange.rMin + 1).fill(row).join('\n');
-      applyPastedMatrix(block, pasteAnchor, 'auto');
-      return;
+    const clip = text.replace(/\r/g, '').replace(/\n+$/, '');
+    if (normalizedRange && selectedCellCount > 1 && clip.trim()) {
+      const src = clip.split('\n').map((line) => line.split('\t'));
+      const width = Math.max(...src.map((row) => row.length));
+      const rows = normalizedRange.rMax - normalizedRange.rMin + 1;
+      const cols = normalizedRange.cMax - normalizedRange.cMin + 1;
+      if (rows % src.length === 0 && cols % width === 0) {
+        const block = Array.from({ length: rows }, (_, r) =>
+          Array.from({ length: cols }, (_, c) => src[r % src.length][c % width] ?? '').join('\t')
+        );
+        // A trailing blank row must survive the trim in applyPastedMatrix.
+        applyPastedMatrix(block.join('\n'), pasteAnchor, 'auto');
+        return;
+      }
     }
     applyPastedMatrix(text, pasteAnchor, 'auto');
   };
@@ -367,9 +399,16 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       e.preventDefault();
       pasteIntoSelection(e.clipboardData?.getData('text/plain') ?? '');
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e.target) || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'a') return;
+      e.preventDefault();
+      selectAll();
+    };
     document.addEventListener('copy', onCopy);
     document.addEventListener('paste', onPaste);
+    document.addEventListener('keydown', onKey);
     return () => {
+      document.removeEventListener('keydown', onKey);
       document.removeEventListener('copy', onCopy);
       document.removeEventListener('paste', onPaste);
     };
@@ -377,6 +416,11 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
 
   const handleGridPaste = (e: React.ClipboardEvent, r: number, c: number) => {
     const text = e.clipboardData.getData('text/plain');
+    if (selectedCellCount > 1 && isCellSelected(r, c)) {
+      e.preventDefault();
+      pasteIntoSelection(text);
+      return;
+    }
     // Only intercept multi-cell pastes (tab, newline, or comma)
     if (text && (text.includes('\t') || text.includes('\n') || text.includes(','))) {
       e.preventDefault();
@@ -520,7 +564,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       3 +
       qaItems.length +
       3 +
-      4;
+      6;
     return (
       <React.Fragment>
         <tr>
@@ -537,7 +581,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
           return (
             <tr key={learner.id} className="group transition-colors hover:bg-[#f6faff]">
               {/* # Index */}
-              <td className="sticky left-0 z-10 w-10 border-b border-r border-[#dce4f0] bg-white p-0 text-center font-mono text-[11px] font-bold text-[#5a6a86] group-hover:bg-[#f6faff]">
+              <td className="sticky left-0 z-10 w-10 min-w-10 max-w-10 border-b border-r border-[#dce4f0] bg-white p-0 text-center font-mono text-[11px] font-bold text-[#5a6a86] group-hover:bg-[#f6faff]">
                 <button
                   type="button"
                   onClick={() => selectRow(rIdx)}
@@ -583,13 +627,22 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                 return (
                   <td
                     key={col.id}
-                    onMouseDown={() => {
-                      setSelStart({ r: rIdx, c: cIdx });
+                    onMouseDown={(e) => {
+                      if (e.shiftKey && selStart) {
+                        e.preventDefault();
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      } else {
+                        setSelStart({ r: rIdx, c: cIdx });
+                      }
                       setSelEnd({ r: rIdx, c: cIdx });
                       setIsDragging(true);
                     }}
                     onMouseEnter={() => {
-                      if (isDragging) setSelEnd({ r: rIdx, c: cIdx });
+                      if (!isDragging) return;
+                      if (selStart && (selStart.r !== rIdx || selStart.c !== cIdx)) {
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      }
+                      setSelEnd({ r: rIdx, c: cIdx });
                     }}
                     className={`border-b border-r border-[#dce4f0] p-1 text-center ${
                       selected ? 'bg-[#dbeafe]/80 ring-2 ring-inset ring-[#1d4ed8]' : ''
@@ -646,13 +699,22 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                 return (
                   <td
                     key={col.id}
-                    onMouseDown={() => {
-                      setSelStart({ r: rIdx, c: cIdx });
+                    onMouseDown={(e) => {
+                      if (e.shiftKey && selStart) {
+                        e.preventDefault();
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      } else {
+                        setSelStart({ r: rIdx, c: cIdx });
+                      }
                       setSelEnd({ r: rIdx, c: cIdx });
                       setIsDragging(true);
                     }}
                     onMouseEnter={() => {
-                      if (isDragging) setSelEnd({ r: rIdx, c: cIdx });
+                      if (!isDragging) return;
+                      if (selStart && (selStart.r !== rIdx || selStart.c !== cIdx)) {
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      }
+                      setSelEnd({ r: rIdx, c: cIdx });
                     }}
                     className={`border-b border-r border-[#dce4f0] p-1 text-center ${
                       selected ? 'bg-[#dcfce7]/90 ring-2 ring-inset ring-emerald-700' : ''
@@ -709,13 +771,22 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                 return (
                   <td
                     key={col.id}
-                    onMouseDown={() => {
-                      setSelStart({ r: rIdx, c: cIdx });
+                    onMouseDown={(e) => {
+                      if (e.shiftKey && selStart) {
+                        e.preventDefault();
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      } else {
+                        setSelStart({ r: rIdx, c: cIdx });
+                      }
                       setSelEnd({ r: rIdx, c: cIdx });
                       setIsDragging(true);
                     }}
                     onMouseEnter={() => {
-                      if (isDragging) setSelEnd({ r: rIdx, c: cIdx });
+                      if (!isDragging) return;
+                      if (selStart && (selStart.r !== rIdx || selStart.c !== cIdx)) {
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      }
+                      setSelEnd({ r: rIdx, c: cIdx });
                     }}
                     className={`border-b border-r border-[#dce4f0] p-1 text-center ${
                       selected ? 'bg-[#ede9fe]/90 ring-2 ring-inset ring-purple-700' : ''
@@ -773,36 +844,51 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                   {info.finalGrade ?? ''}
                 </span>
               </td>
-              {/* Final w/ Plus Points */}
-              <td className="border-b border-r border-[#c8e3d0] bg-[#e3f5e9] p-1 text-center">
+              {/* Letter */}
+              <td className="border-b border-r border-[#dce4f0] bg-[#f8fafd] px-3 py-2 text-center font-display text-sm font-extrabold text-[#0f2748]">
+                {info.letter}
+              </td>
+              {/* Plus Points */}
+              <td className="border-b border-r border-[#ead8aa] bg-[#fffbeb] p-1 text-center">
                 <input
-                  key={info.finalWithPlus ?? 'none'}
+                  key={info.plusPts}
                   type="text"
                   inputMode="numeric"
                   disabled={locked || info.finalGrade === null}
-                  defaultValue={info.finalWithPlus ?? ''}
-                  title="Adjust Final Grade with Plus Points (type, then press Enter)"
+                  defaultValue={info.plusPts || ''}
+                  placeholder="+pts"
+                  aria-label={`Plus points of ${learner.lastName}`}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') e.currentTarget.blur();
                   }}
                   onBlur={(e) => {
-                    if (info.finalGrade === null) return;
                     const raw = e.target.value.trim();
-                    const next = Number(raw);
+                    if (raw === String(info.plusPts || '')) return;
                     if (raw === '') onSetPlusPoints(learner.id, 0);
-                    else if (/^\d+$/.test(raw) && next >= 60 && next <= 100) {
-                      if (next !== info.finalWithPlus) onSetPlusPoints(learner.id, next - info.finalGrade);
-                    } else {
-                      onNotify('Final grade must be 60 to 100.', 'warning');
-                      e.target.value = String(info.finalWithPlus ?? '');
+                    else if (/^\+?\d+$/.test(raw) && Number(raw) <= 40) onSetPlusPoints(learner.id, Number(raw));
+                    else {
+                      onNotify('Plus points must be 0 to 40.', 'warning');
+                      e.target.value = String(info.plusPts || '');
                     }
                   }}
-                  className="no-spinner h-8 w-20 rounded-lg border border-[#b5d6c0] bg-white px-2 text-center font-mono text-xs font-extrabold text-[#0f2748] tabular-nums disabled:opacity-50"
+                  className="no-spinner h-8 w-16 rounded-lg border border-[#e3cd8f] bg-white px-1.5 text-center font-mono text-xs font-extrabold text-[#0f2748] tabular-nums disabled:opacity-50"
                 />
               </td>
-              {/* Letter */}
-              <td className="border-b border-[#dce4f0] bg-[#f8fafd] px-3 py-2 text-center font-display text-sm font-extrabold text-[#0f2748]">
-                {info.letter}
+              {/* Reason (extra-curricular) */}
+              <td className="border-b border-r border-[#ead8aa] bg-[#fffbeb] p-1">
+                <input
+                  type="text"
+                  disabled={locked}
+                  value={plusReasonsMap[`${assignmentId}::${termId}::${learner.id}`] ?? ''}
+                  placeholder="Quiz Bee, Dance..."
+                  aria-label={`Reason for plus points of ${learner.lastName}`}
+                  onChange={(e) => onSetPlusReason(learner.id, e.target.value)}
+                  className="h-8 w-40 rounded-lg border border-[#e3cd8f] bg-white px-2 text-xs font-semibold text-[#0f2748] disabled:opacity-50"
+                />
+              </td>
+              {/* Term Grade w/ Plus */}
+              <td className="border-b border-[#ead8aa] bg-[#fff5db] px-3 py-2 text-center font-mono text-sm font-extrabold text-[#14532d] tabular-nums">
+                {info.plusPts ? info.finalWithPlus ?? '' : ''}
               </td>
             </tr>
           );
@@ -1038,9 +1124,16 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       {/* Helper hint strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ecf5] bg-[#f6f9fe] px-5 py-1.5 text-[11px] text-[#4d6282]">
         <span>
-          Typing-only score entry (arrows disabled to protect against accidental trackpad shifts). Tap a column header (WW1, PT1) or a row number to select it, then <strong>Copy / Paste</strong>.
+          Typing-only score entry (arrows disabled to protect against accidental trackpad shifts). Tap a column header or row number; drag or Shift+click for more, then <strong>Copy / Paste</strong>.
         </span>
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={selectAll}
+            className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#14308f] hover:bg-blue-200"
+          >
+            Select all scores
+          </button>
           {!locked && qaItems.length < 3 && (
             <button
               type="button"
@@ -1057,14 +1150,14 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       </div>
 
       {/* Spreadsheet Grid */}
-      <div className="grid-scroll overflow-x-auto select-none">
-        <table className="w-full min-w-[980px] border-collapse text-left text-xs">
-          <thead>
+      <div className="grid-scroll max-h-[75dvh] overflow-auto overscroll-x-none select-none">
+        <table className="w-full min-w-[980px] border-separate border-spacing-0 text-left text-xs">
+          <thead className="sticky top-0 z-30 bg-white">
             {/* Row 1: Category Group Headers */}
             <tr>
               <th
                 rowSpan={2}
-                className="sticky left-0 z-20 w-10 border-b border-r border-[#cbd6e7] bg-[#f1f5fb] px-2 py-2 text-center font-extrabold text-[#1b2f52]"
+                className="sticky left-0 z-20 w-10 min-w-10 max-w-10 border-b border-r border-[#cbd6e7] bg-[#f1f5fb] px-2 py-2 text-center font-extrabold text-[#1b2f52]"
               >
                 #
               </th>
@@ -1106,15 +1199,27 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
               </th>
               <th
                 rowSpan={2}
-                className="min-w-[96px] border-b border-r border-[#c8e3d0] bg-[#c7ebd2] px-2 py-2 text-center text-[10.5px] font-extrabold uppercase text-[#14532d]"
+                className="min-w-[60px] border-b border-r border-[#cbd6e7] bg-[#eef2f9] text-[#1b2f52] px-2 py-2 text-center text-[10.5px] font-extrabold uppercase"
               >
-                Final w/ Plus Points
+                Letter
               </th>
               <th
                 rowSpan={2}
-                className="min-w-[60px] border-b border-[#cbd6e7] bg-[#eef2f9] px-2 py-2 text-center text-[10.5px] font-extrabold uppercase text-[#1b2f52]"
+                className="min-w-[82px] border-b border-r border-[#cbd6e7] bg-[#fdf0c8] text-[#7a4a05] px-2 py-2 text-center text-[10.5px] font-extrabold uppercase"
               >
-                Letter
+                Plus Points
+              </th>
+              <th
+                rowSpan={2}
+                className="min-w-[176px] border-b border-r border-[#cbd6e7] bg-[#fdf0c8] text-[#7a4a05] px-2 py-2 text-center text-[10.5px] font-extrabold uppercase"
+              >
+                Reason (extra-curricular)
+              </th>
+              <th
+                rowSpan={2}
+                className="min-w-[96px] border-b border-r border-[#cbd6e7] bg-[#fde9ba] text-[#7a4a05] px-2 py-2 text-center text-[10.5px] font-extrabold uppercase"
+              >
+                Term Grade w/ Plus
               </th>
             </tr>
 
@@ -1136,8 +1241,12 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     )}
                     <button
                         type="button"
-                        onClick={() => selectColumn(idx)}
-                        title="Select whole column"
+                        onMouseDown={(e) => startColumns(idx, e.shiftKey)}
+                        onMouseEnter={() => dragColumns(idx)}
+                        onClick={(e) => {
+                          if (e.detail === 0) selectColumn(idx); // keyboard
+                        }}
+                        title="Click a column; drag or Shift+click for more"
                         className="w-full rounded-md py-1 underline decoration-dotted underline-offset-4 hover:bg-white"
                       >
                         WW{idx + 1}
@@ -1165,8 +1274,12 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     )}
                     <button
                         type="button"
-                        onClick={() => selectColumn(wwItems.length + idx)}
-                        title="Select whole column"
+                        onMouseDown={(e) => startColumns(wwItems.length + idx, e.shiftKey)}
+                        onMouseEnter={() => dragColumns(wwItems.length + idx)}
+                        onClick={(e) => {
+                          if (e.detail === 0) selectColumn(wwItems.length + idx); // keyboard
+                        }}
+                        title="Click a column; drag or Shift+click for more"
                         className="w-full rounded-md py-1 underline decoration-dotted underline-offset-4 hover:bg-white"
                       >
                         PT{idx + 1}
@@ -1210,8 +1323,12 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     )}
                     <button
                         type="button"
-                        onClick={() => selectColumn(wwItems.length + ptItems.length + idx)}
-                        title="Select whole column"
+                        onMouseDown={(e) => startColumns(wwItems.length + ptItems.length + idx, e.shiftKey)}
+                        onMouseEnter={() => dragColumns(wwItems.length + ptItems.length + idx)}
+                        onClick={(e) => {
+                          if (e.detail === 0) selectColumn(wwItems.length + ptItems.length + idx); // keyboard
+                        }}
+                        title="Click a column; drag or Shift+click for more"
                         className="w-full rounded-md py-1 underline decoration-dotted underline-offset-4 hover:bg-white"
                       >
                         {badge}
@@ -1227,7 +1344,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
 
             {/* Row 3: DATE / TOPIC Labels (inline editable) */}
             <tr className="bg-[#fffbeb]">
-              <th className="sticky left-0 z-20 border-b border-r border-[#e8d9a8] bg-[#fffbeb]" />
+              <th className="sticky left-0 z-20 w-10 min-w-10 max-w-10 border-b border-r border-[#e8d9a8] bg-[#fffbeb]" />
               <th className="sticky left-10 z-20 border-b border-r-2 border-[#cbd6e7] bg-[#fffbeb] px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wide text-[#7a5b18]">
                 Date / Topic
               </th>
@@ -1290,13 +1407,13 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                 </th>
               ))}
               <th colSpan={3} className="border-b border-r-2 border-[#cfc2eb] bg-[#fffbeb]" />
-              <th colSpan={4} className="border-b border-[#e8d9a8] bg-[#fffbeb]" />
+              <th colSpan={6} className="border-b border-[#e8d9a8] bg-[#fffbeb]" />
             </tr>
 
             {/* Row 4: HIGHEST POSSIBLE SCORE (inline editable) */}
             <tr className="border-b-2 border-[#0f2748] bg-white">
-              <th className="sticky left-0 z-20 border-r border-[#cbd6e7] bg-white" />
-              <th className="sticky left-10 z-20 border-r-2 border-[#cbd6e7] bg-white px-3 py-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-[#0f2748]">
+              <th className="sticky left-0 z-20 w-10 min-w-10 max-w-10 border-b-2 border-r border-[#0f2748] bg-white" />
+              <th className="sticky left-10 z-20 border-b-2 border-r-2 border-[#0f2748] bg-white px-3 py-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-[#0f2748]">
                 Highest Possible Score
               </th>
               {wwItems.map((col) => (
@@ -1389,14 +1506,14 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                 {(weights.QA / 100).toFixed(2)}
               </th>
 
-              <th colSpan={4} className="bg-white" />
+              <th colSpan={6} className="border-b-2 border-[#0f2748] bg-white" />
             </tr>
           </thead>
 
           <tbody>
             {assessments.length === 0 ? (
               <tr>
-                <td colSpan={16} className="p-10 text-center text-sm text-[#5a6a86]">
+                <td colSpan={18} className="p-10 text-center text-sm text-[#5a6a86]">
                   No assessment columns yet for {termId}. Open the <strong>Tools</strong> menu above to add Written Work, Performance Task, or Examination columns.
                 </td>
               </tr>

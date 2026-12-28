@@ -132,6 +132,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     setScore,
     setScoreBatch,
     setPlusPoints,
+    setPlusReason,
     updateAssignmentWeights,
     saveFeedback,
     saveFeedbackBulk,
@@ -1427,6 +1428,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               assessments={termAssessments}
               scores={state.scores}
               plusPointsMap={state.plusPoints ?? {}}
+              plusReasonsMap={state.plusReasons ?? {}}
+              onSetPlusReason={(learnerId, reason) => {
+                setPlusReason(activeAssignment.id, activeTerm, learnerId, reason);
+              }}
               canImportExcel={perms.canImportExcel}
               fullscreen={fullscreenRecord}
               topBar={recordBar}

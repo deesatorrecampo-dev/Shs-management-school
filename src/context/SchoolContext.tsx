@@ -199,6 +199,7 @@ interface SchoolContextValue {
     updates: Array<{ assessmentId: string; learnerId: string; score: number | null }>
   ) => { ok: boolean; updated: number; error?: string };
   setPlusPoints: (assignmentId: string, termId: TermId, learnerId: string, points: number) => void;
+  setPlusReason: (assignmentId: string, termId: TermId, learnerId: string, reason: string) => void;
   unsendMessage: (id: string) => void;
   updateLearnerAvatar: (learnerId: string, avatarDataUrl: string | null) => void;
   updateTeacherAvatar: (teacherId: string, avatarDataUrl: string | null) => void;
@@ -468,6 +469,8 @@ function loadInitialState(): SchoolState {
           leaveRequests: Array.isArray(parsed.leaveRequests) ? parsed.leaveRequests : [],
           plusPoints:
             parsed.plusPoints && typeof parsed.plusPoints === 'object' ? parsed.plusPoints : {},
+          plusReasons:
+            parsed.plusReasons && typeof parsed.plusReasons === 'object' ? parsed.plusReasons : {},
           announcements: Array.isArray(parsed.announcements) ? parsed.announcements : [],
           chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
           learnerStatuses:
@@ -4245,6 +4248,21 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [isTermLocked, notify]
   );
 
+  const setPlusReason = useCallback(
+    (assignmentId: string, termId: TermId, learnerId: string, reason: string) => {
+      if (isTermLocked(termId)) {
+        notify(`${termId} is closed by Admin.`, 'warning');
+        return;
+      }
+      const key = `${assignmentId}::${termId}::${learnerId}`;
+      setState((prev) => ({
+        ...prev,
+        plusReasons: { ...(prev.plusReasons ?? {}), [key]: reason },
+      }));
+    },
+    [isTermLocked, notify]
+  );
+
   const updateLearnerAvatar = useCallback(
     (learnerId: string, avatarDataUrl: string | null) => {
       const learner = state.learners.find((l) => l.id === learnerId);
@@ -4752,6 +4770,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setScore,
         setScoreBatch,
         setPlusPoints,
+        setPlusReason,
         updateLearnerAvatar,
         unsendMessage,
         updateTeacherAvatar,
