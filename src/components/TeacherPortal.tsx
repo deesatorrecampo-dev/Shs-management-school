@@ -368,18 +368,23 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     () => (state.dllReminders ?? []).filter((r) => r.teacherId === teacherId),
     [state.dllReminders, teacherId]
   );
-  const myCurrentMonthKey = '2026-12';
+  const myCurrentMonthKey = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const currentMonthLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const attendanceDeadlineDay = state.meta.attendanceDeadlineDay ?? 30;
-  const unsubmittedAttendanceCount = useMemo(
+  const unsubmittedAttendance = useMemo(
     () =>
       myAssignments.filter(
         (a) =>
           !(state.attendanceSubmissions ?? []).some(
             (s) => s.assignmentId === a.id && s.monthKey === myCurrentMonthKey
           )
-      ).length,
-    [myAssignments, state.attendanceSubmissions]
+      ),
+    [myAssignments, state.attendanceSubmissions, myCurrentMonthKey]
   );
+  const unsubmittedAttendanceCount = unsubmittedAttendance.length;
+  const pendingClassNames = unsubmittedAttendance
+    .map((a) => `${getSubjectById(a.subjectId)?.title ?? 'Subject'} (${getSectionName(a.sectionId)})`)
+    .join(', ');
   const pendingGradeApprovalsCount = useMemo(() => {
     if (!advisorySection) return 0;
     const secAsgnIds = new Set(
@@ -431,7 +436,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       items.push({
         id: 'att-deadline',
         title: `Attendance due on the ${attendanceDeadlineDay}th`,
-        detail: `${unsubmittedAttendanceCount} class(es) not yet submitted for December 2026.`,
+        detail: `Pending for ${currentMonthLabel}: ${pendingClassNames}.`,
         tone: 'warning',
         targetTab: 'attendance',
       });
@@ -476,6 +481,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   }, [
     myDllReminders,
     unsubmittedAttendanceCount,
+    pendingClassNames,
+    currentMonthLabel,
     attendanceDeadlineDay,
     pendingGradeApprovalsCount,
     advisorySection,

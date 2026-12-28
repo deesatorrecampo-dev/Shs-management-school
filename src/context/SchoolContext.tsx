@@ -1,5 +1,5 @@
 import { officialSubject } from '../utils/ecrWeights';
-import { DEPED_TERMS_2026, hasUnsetTermDates, termOn } from '../utils/terms';
+import { DEPED_TERMS_2026, hasUnsetTermDates, termOn, termName } from '../utils/terms';
 import { merge3, sameData } from '../utils/merge';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -2262,7 +2262,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         };
       });
 
-      notify(`Posted ${termId} final grades for ${secName} · ${subCode}.`);
+      notify(`${termName(termId)} final grades posted: ${subCode}, Section ${secName}.`);
       return { ok: true, count: newPostedEntries.length };
     },
     [
@@ -2893,9 +2893,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ],
         };
       });
-      notify('Attendance submitted to LIS Coordinator / Admin.');
+      const month = new Date(`${payload.monthKey}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const asgn = state.assignments.find((a) => a.id === payload.assignmentId);
+      const subject = (asgn && getSubjectById(asgn.subjectId)?.title) || 'Class';
+      notify(`${month} attendance submitted: ${subject}, Section ${getSectionName(payload.sectionId)}.`, 'success');
     },
-    [getActorInfo, notify]
+    [getActorInfo, notify, state.assignments, getSubjectById, getSectionName]
   );
 
   const verifyAttendanceSubmission = useCallback(
@@ -3899,7 +3902,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }),
         };
       });
-      notify(`${termId} grades sent to Adviser for approval.`, 'success');
+      notify(`${termName(termId)} final grades submitted to the class adviser for approval.`, 'success');
       return { ok: true };
     },
     [state.assignments, isTermLocked, getActorInfo, getSectionName, notify]
@@ -3938,10 +3941,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
       notify(
         decision === 'approved'
-          ? 'Term grades approved.'
+          ? 'Final grades approved.'
           : decision === 'returned'
-          ? 'Term grades returned to subject teacher for revision.'
-          : 'Approval undone. Grades are pending again and can be edited.',
+          ? 'Final grades returned to the subject teacher for revision.'
+          : 'Approval withdrawn. The grades are pending review and may be edited.',
         decision === 'approved' ? 'success' : 'warning'
       );
     },

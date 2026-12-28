@@ -18,3 +18,6 @@ export const termOn = (terms: TermInfo[], iso: string): TermId =>
 /** Labels of the terms that fall inside a month (two when one ends and the next begins). */
 export const termsInMonth = (terms: TermInfo[], month: string) =>
   terms.filter((t) => t.startDate <= `${month}-31` && t.endDate >= `${month}-01`).map((t) => t.label).join(' / ');
+
+/** 'T2' -> 'Term 2', for messages people read. */
+export const termName = (termId: string) => termId.replace(/^T(?=\d)/, 'Term ');
