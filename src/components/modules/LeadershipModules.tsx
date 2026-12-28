@@ -1,3 +1,5 @@
+import { LisEnrollmentReport } from '../LisEnrollmentReport';
+import { termsInMonth } from '../../utils/terms';
 import { learnerSpec, sectionSpecLabel, sectionSpecs } from '../../utils/tracks';
 import { todayIso } from '../../utils/today';
 import React, { useMemo, useState } from 'react';
@@ -1086,6 +1088,9 @@ export const JdvpMonitoringModule: React.FC = () => {
 /* ============================================================
    3. MONTHLY ENROLLMENT COUNT (MALE, FEMALE, TOTAL) BY TRACK & SPECIALIZATION
    ============================================================ */
+const leftBy = (rec: { status: string; effectiveMonth?: string; updatedAt: string } | undefined, month: string) =>
+  Boolean(rec && rec.status !== 'active' && (rec.effectiveMonth ?? rec.updatedAt.slice(0, 7)) <= month);
+
 interface MonthlyEnrollmentModuleProps {
   scopeGradeLevel?: string; // undefined = Admin / SHS Coordinator (all levels)
 }
@@ -1133,16 +1138,18 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       const baseF = saved ? saved.femaleEnrolled : rosterLearners.filter((l) => l.gender === 'Female').length;
       const tiM = saved?.maleTransferIn ?? 0;
       const tiF = saved?.femaleTransferIn ?? 0;
-      const toM = saved?.maleTransferOut ?? 0;
-      const toF = saved?.femaleTransferOut ?? 0;
-      const drM = saved?.maleDropped ?? 0;
-      const drF = saved?.femaleDropped ?? 0;
+      const gone = (gender: string, status: string) => rosterLearners.filter((l) => l.gender === gender
+        && state.learnerStatuses?.[l.id]?.status === status && leftBy(state.learnerStatuses[l.id], monthKey)).length;
+      const toM = saved ? saved.maleTransferOut : gone('Male', 'transferred');
+      const toF = saved ? saved.femaleTransferOut : gone('Female', 'transferred');
+      const drM = saved ? saved.maleDropped : gone('Male', 'dropped');
+      const drF = saved ? saved.femaleDropped : gone('Female', 'dropped');
       const activeM = Math.max(0, baseM + tiM - toM - drM);
       const activeF = Math.max(0, baseF + tiF - toF - drF);
       return {
         section: sec,
         track: sec.track || 'Academic',
-        specialization: sectionSpecLabel(sec) || sec.track || 'General',
+        specialization: sectionSpecLabel(sec) || 'No specialization',
         baseM,
         baseF,
         tiM,
@@ -1157,27 +1164,16 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
         isAdjusted: Boolean(saved),
       };
     });
-  }, [scopedSections, state.monthlyEnrollments, state.learners, monthKey]);
+  }, [scopedSections, state.monthlyEnrollments, state.learners, state.learnerStatuses, monthKey]);
 
-  // Group by Track + Specialization
-  const groupedBySpec = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        track: string;
-        specialization: string;
-        male: number;
-        female: number;
-        total: number;
-        sections: number;
-      }
-    >();
-    const parts = sectionRows.flatMap((r) => {
+  // One line per section and strand, for the per track and strand report
+  const strandRows = useMemo(() => {
+    return sectionRows.flatMap((r) => {
       const specs = sectionSpecs(r.section);
-      if (specs.length < 2) return [r];
+      if (specs.length === 1) return [r];
       const roster = state.learners.filter((l) => l.sectionId === r.section.id
-        && (state.learnerStatuses?.[l.id]?.status ?? 'active') === 'active');
-      const names = new Map(roster.map((l) => [l.id, learnerSpec(l, r.section) || 'No specialization yet']));
+        && !leftBy(state.learnerStatuses?.[l.id], monthKey));
+      const names = new Map(roster.map((l) => [l.id, learnerSpec(l, r.section) || 'No specialization']));
       const split = [...new Set(names.values())].map((name) => {
         const mine = roster.filter((l) => names.get(l.id) === name);
         const male = mine.filter((l) => l.gender === 'Male').length;
@@ -1186,26 +1182,9 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       // Manual adjustments are per section, so any difference is shown on its own line.
       const m = r.activeM - split.reduce((n, x) => n + x.activeM, 0);
       const f = r.activeF - split.reduce((n, x) => n + x.activeF, 0);
-      return m || f ? [...split, { ...r, specialization: 'Manual adjustment', activeM: m, activeF: f, activeTotal: m + f }] : split;
+      return m || f ? [...split, { ...r, specialization: 'Adjustment', activeM: m, activeF: f, activeTotal: m + f }] : split;
     });
-    for (const r of parts) {
-      const key = `${r.track}::${r.specialization}`;
-      const existing = map.get(key) ?? {
-        track: r.track,
-        specialization: r.specialization,
-        male: 0,
-        female: 0,
-        total: 0,
-        sections: 0,
-      };
-      existing.male += r.activeM;
-      existing.female += r.activeF;
-      existing.total += r.activeTotal;
-      existing.sections += 1;
-      map.set(key, existing);
-    }
-    return Array.from(map.values());
-  }, [sectionRows, state.learners, state.learnerStatuses]);
+  }, [sectionRows, state.learners, state.learnerStatuses, monthKey]);
 
   const grandTotal = useMemo(() => {
     const male = sectionRows.reduce((s, r) => s + r.activeM, 0);
@@ -1385,64 +1364,16 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
         </div>
       </div>
 
-      {/* Summary by Track & Specialization */}
-      <div className="gp-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#e5ecf5] bg-[#f6f9fe] px-5 py-3">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase text-[#0f2748]">
-            <FileCheck2 className="h-4 w-4 text-[#14308f]" />
-            Summary by Track &amp; Specialization — {monthLabel}
-          </div>
-          <span className="text-xs font-bold text-[#5a6a86]">
-            {scopeGradeLevel ?? (gradeFilter === 'all' ? 'All SHS Grades' : gradeFilter)}
-          </span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#f1f5fb] text-[10.5px] font-extrabold uppercase text-[#1b2f52]">
-              <tr>
-                <th className="px-5 py-3">Track</th>
-                <th className="px-4 py-3">Specialization / Strand</th>
-                <th className="px-4 py-3 text-center">Sections</th>
-                <th className="bg-[#eff5ff] px-4 py-3 text-center text-[#14308f]">Male</th>
-                <th className="bg-[#fff1f4] px-4 py-3 text-center text-rose-700">Female</th>
-                <th className="px-5 py-3 text-center">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#eef2f8]">
-              {groupedBySpec.map((g) => (
-                <tr key={`${g.track}-${g.specialization}`}>
-                  <td className="px-5 py-3 font-extrabold text-[#0f2748]">{g.track}</td>
-                  <td className="px-4 py-3 font-semibold text-[#334b6b]">{g.specialization}</td>
-                  <td className="px-4 py-3 text-center font-mono">{g.sections}</td>
-                  <td className="bg-[#eff5ff]/50 px-4 py-3 text-center font-mono text-sm font-extrabold text-[#14308f]">
-                    {g.male}
-                  </td>
-                  <td className="bg-[#fff1f4]/50 px-4 py-3 text-center font-mono text-sm font-extrabold text-rose-700">
-                    {g.female}
-                  </td>
-                  <td className="px-5 py-3 text-center font-mono text-sm font-extrabold text-[#0f2748]">
-                    {g.total}
-                  </td>
-                </tr>
-              ))}
-              <tr className="bg-[#0f2748] text-white">
-                <td colSpan={3} className="px-5 py-3 font-extrabold uppercase">
-                  Grand Total ({monthLabel})
-                </td>
-                <td className="px-4 py-3 text-center font-mono text-sm font-extrabold text-blue-200">
-                  {grandTotal.male}
-                </td>
-                <td className="px-4 py-3 text-center font-mono text-sm font-extrabold text-rose-200">
-                  {grandTotal.female}
-                </td>
-                <td className="px-5 py-3 text-center font-mono text-sm font-extrabold text-[#fae28c]">
-                  {grandTotal.total}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Per Track & Strand, LIS report layout */}
+      <LisEnrollmentReport
+        rows={strandRows.map((r) => ({ grade: r.section.gradeLevel, track: r.track, strand: r.specialization, male: r.activeM, female: r.activeF }))}
+        grades={scopeGradeLevel ? [scopeGradeLevel] : gradeFilter === 'all' ? ['Grade 11', 'Grade 12'] : [gradeFilter]}
+        monthLabel={monthLabel}
+        asOf={monthKey === todayIso().slice(0, 7)
+          ? new Date(`${todayIso()}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+          : monthLabel}
+        term={termsInMonth(state.terms, monthKey)}
+      />
 
       {/* Per-Section Breakdown + Monthly Movement Editor */}
       <div className="gp-card overflow-hidden">

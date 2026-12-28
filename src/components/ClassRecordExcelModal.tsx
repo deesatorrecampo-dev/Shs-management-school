@@ -51,6 +51,7 @@ export const ClassRecordExcelModal: React.FC<ClassRecordExcelModalProps> = ({
   assessments,
   weights,
 }) => {
+  const { state: school } = useSchool();
   const { state, importClassRecordBatch, recordGeneratedForm, notify } = useSchool();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -88,6 +89,7 @@ export const ClassRecordExcelModal: React.FC<ClassRecordExcelModalProps> = ({
       subjectTitle,
       termId,
       learners,
+      sections: school.sections,
       assessments,
       scores: state.scores,
       weights,

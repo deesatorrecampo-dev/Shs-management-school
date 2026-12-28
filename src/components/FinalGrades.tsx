@@ -1,3 +1,4 @@
+import { groupLearners } from '../utils/tracks';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { addPlusPoints, calculateLearnerGrade, formatLearnerFullName, getGradeDescriptor } from '../utils/grading';
@@ -23,8 +24,9 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
   const subject = getSubjectById(assignment.subjectId)?.title ?? 'Subject';
   const termCount = officialSubject(subject)?.terms || 3;
 
-  const rows = [...learners]
-    .sort((a, b) => (a.gender ?? '').localeCompare(b.gender ?? '') * -1 || formatLearnerFullName(a).localeCompare(formatLearnerFullName(b)))
+  const groups = groupLearners(learners, state.sections);
+  const groupOf = new Map(groups.flatMap((g) => g.learners.map((l) => [l.id, g.label] as const)));
+  const rows = groups.flatMap((g) => g.learners)
     .map((l) => {
       const own: number[] = []; // term grades before plus points
       let hasPlus = false;
@@ -138,7 +140,7 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
           <tbody>
             {rows.map((r, i) => (
               <React.Fragment key={r.l.id}>
-                {r.l.gender !== rows[i - 1]?.l.gender && <tr><td colSpan={9} className="bg-[#dbe8ff] px-3 py-1 font-bold uppercase">{r.l.gender}</td></tr>}
+                {groupOf.get(r.l.id) !== groupOf.get(rows[i - 1]?.l.id) && <tr><td colSpan={9} className="bg-[#dbe8ff] px-3 py-1 font-bold uppercase">{groupOf.get(r.l.id)}</td></tr>}
                 <tr id={`fg-${i}`}>
                   <td className={cell}>{i + 1}</td>
                   <td className="border border-[#9aa8c0] px-3 py-2 font-semibold">{formatLearnerFullName(r.l)}</td>

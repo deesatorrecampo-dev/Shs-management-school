@@ -1,3 +1,4 @@
+import { groupLearners } from '../../utils/tracks';
 import { SpecSelect } from '../SpecControls';
 import { AttachPhoto, MessageContent, markSeen, readSeen } from '../ChatExtras';
 import { SubjectOptions } from '../Extras';
@@ -1292,9 +1293,9 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   }
 
   const sectionAssignments = state.assignments.filter((a) => a.sectionId === section.id && a.active);
-  const sectionLearners = state.learners
-    .filter((l) => l.sectionId === section.id)
-    .sort((a, b) => a.lastName.localeCompare(b.lastName));
+  const learnerGroups = groupLearners(state.learners.filter((l) => l.sectionId === section.id), [section]);
+  const sectionLearners = learnerGroups.flatMap((g) => g.learners);
+  const groupHeading = new Map(learnerGroups.map((g) => [g.learners[0].id, `${g.label} (${g.learners.length})`]));
 
   const handleAddSubject = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1540,7 +1541,9 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
 
           <div className="max-h-[360px] divide-y divide-[#eef2f8] overflow-y-auto">
             {sectionLearners.map((l) => (
-              <div key={l.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+              <React.Fragment key={l.id}>
+              {groupHeading.has(l.id) && <div className="bg-[#e9f0fa] px-2 py-1 text-[11px] font-extrabold uppercase text-[#14308f]">{groupHeading.get(l.id)}</div>}
+              <div className="flex items-center justify-between gap-2 py-2.5 text-xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <AvatarCircle src={l.avatarDataUrl} name={formatLearnerFullName(l)} size="xs" />
                   <div className="min-w-0">
@@ -1564,6 +1567,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                   </button>
                 </div>
               </div>
+              </React.Fragment>
             ))}
           </div>
         </section>

@@ -1,3 +1,4 @@
+import { getHonorsLabel } from '../utils/grading';
 import { SpecSelect } from './SpecControls';
 import { termName } from '../utils/terms';
 import { formatLearnerFullName } from '../utils/grading';
@@ -159,16 +160,24 @@ const RankMark: React.FC<{ rank: number }> = ({ rank }) =>
     : <span className="w-8 text-center font-bold text-[#506581]">{rank + 1}</span>;
 
 export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds }) => {
-  const { state, getSectionName, getSubjectById, notify } = useSchool();
+  const { state, getSectionName, getSubjectById, notify, updateSchoolMeta } = useSchool();
+  const [cutText, setCutText] = useState(String(state.meta.topCutoff ?? 89));
+  const [limit, setLimit] = useState(state.meta.topLimit ?? 0);
+  const [grade_, setGradeLevel] = useState('');
+  const [sex, setSex] = useState('');
+  const cutoff = Math.min(100, Math.max(75, Number(cutText) || 89));
+  const included = (l: { sectionId: string; gender: string }) => (!sex || l.gender === sex)
+    && (!grade_ || state.sections.find((s) => s.id === l.sectionId)?.gradeLevel === grade_);
+  const isAdmin = !sectionIds;
   const [term, setTerm] = useState('');
   const [sec, setSec] = useState('');
   const [sub, setSub] = useState('');
   const sections = state.sections.filter((s) => !sectionIds || sectionIds.includes(s.id));
-  const rows = state.postedGrades.flatMap((g) => {
+  const allRows = state.postedGrades.flatMap((g) => {
     const l = state.learners.find((x) => x.id === g.learnerId);
     const a = state.assignments.find((x) => x.id === g.assignmentId);
     const grade = g.finalGrade;
-    if (!l || !a || grade == null || grade < 89) return [];
+    if (!l || !a || grade == null || grade < cutoff || !included(l)) return [];
     if (!sections.some((s) => s.id === l.sectionId) || (term && g.termId !== term) || (sec && l.sectionId !== sec) || (sub && a.subjectId !== sub)) return [];
     return [{ key: `${g.assignmentId}${g.termId}${l.id}`, id: l.id, fullName: formatLearnerFullName(l), name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), subject: getSubjectById(a.subjectId)?.title ?? '', term: g.termId, grade }];
   }).sort((a, b) => b.grade - a.grade || a.name.localeCompare(b.name));
@@ -179,11 +188,14 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
     if (g.finalGrade == null || (term && g.termId !== term)) return;
     sums.set(g.learnerId, [...(sums.get(g.learnerId) ?? []), g.finalGrade]);
   });
-  const overall = state.learners
-    .filter((l) => sums.has(l.id) && sections.some((s) => s.id === l.sectionId) && (!sec || l.sectionId === sec))
+  const allOverall = state.learners
+    .filter((l) => sums.has(l.id) && included(l) && sections.some((s) => s.id === l.sectionId) && (!sec || l.sectionId === sec))
     .map((l) => ({ id: l.id, fullName: formatLearnerFullName(l), name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), count: sums.get(l.id)!.length, avg: sums.get(l.id)!.reduce((a, b) => a + b, 0) / sums.get(l.id)!.length }))
-    .filter((x) => x.avg >= 89)
+    .filter((x) => x.avg >= cutoff)
     .sort((a, b) => b.avg - a.avg || a.name.localeCompare(b.name));
+  // "Top N" keeps everyone tied at the last place.
+  const overall = allOverall.filter((x) => !limit || rankOf(x.avg, allOverall.map((o) => o.avg)) < limit);
+  const rows = allRows.filter((r) => !limit || rankOf(r.grade, allRows.filter((x) => x.subject === r.subject).map((x) => x.grade)) < limit);
   const subjects = [...new Set(rows.map((r) => r.subject))].sort();
   // A short greeting followed by the full names of the learners shown on screen
   const copyNames = async () => {
@@ -217,12 +229,27 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
   return (
     <section className="gp-card p-5">
       <h2 className="text-lg font-extrabold text-[#0f2748]">Top Performing Students</h2>
-      <p className="text-sm text-[#506581]">Posted term grades of 89 to 100.</p>
+      <p className="text-sm text-[#506581]">Posted term grades of {cutoff} to 100.</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-[#f7faff] p-3 text-xs font-bold text-[#334b6b]">
+        <label>Cut-off grade
+          <input type="number" min={75} max={100} value={cutText} onChange={(e) => setCutText(e.target.value)} className="mt-1 block w-24 rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm" />
+        </label>
+        <label>Show
+          <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="mt-1 block rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
+            <option value={0}>Everyone who made the cut-off</option>
+            {[3, 5, 10, 20].map((n) => <option key={n} value={n}>Top {n} ranks</option>)}
+          </select>
+        </label>
+        {isAdmin && <button type="button" onClick={() => { setCutText(String(cutoff)); updateSchoolMeta({ topCutoff: cutoff, topLimit: limit }); }} className="gp-btn-navy rounded-full px-4 py-2 text-xs font-bold">Save as school default</button>}
+        <span className="font-normal">Overall view shows: 90–94 With Honors · 95–97 With High Honors · 98–100 With Highest Honors</span>
+      </div>
       <div className="my-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => void copyNames()} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-bold">Copy names</button>
         <button type="button" onClick={csv} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">Export CSV</button>
         <select aria-label="Term" className={sel} value={term} onChange={(e) => setTerm(e.target.value)}><option value="">All terms</option>{state.terms.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
         <select aria-label="Section" className={sel} value={sec} onChange={(e) => setSec(e.target.value)}><option value="">All sections</option>{sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <select aria-label="Grade level" className={sel} value={grade_} onChange={(e) => setGradeLevel(e.target.value)}><option value="">All grade levels</option><option>Grade 11</option><option>Grade 12</option></select>
+        <select aria-label="Sex" className={sel} value={sex} onChange={(e) => setSex(e.target.value)}><option value="">Male and Female</option><option>Male</option><option>Female</option></select>
         <select aria-label="Subject" className={sel} value={sub} onChange={(e) => setSub(e.target.value)}><option value="">All subjects</option><SubjectOptions subjects={state.subjects} /></select>
       </div>
       <div className="mb-3 flex gap-2">
@@ -249,13 +276,13 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
             {overall.map((x) => {
               const rank = rankOf(x.avg, overall.map((o) => o.avg));
               return (
-                <li key={x.id} className={`flex items-center gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm ${MEDALS[rank]?.row ?? ''}`}><RankMark rank={rank} /><span className="flex-1 font-bold">{x.name}<span className="font-normal text-[#506581]"> ({x.section}, {x.count} posted)</span></span><strong className="text-base">{x.avg.toFixed(2)}</strong></li>
+                <li key={x.id} className={`flex items-center gap-3 border-t border-[#eef2f8] px-3 py-2 text-sm ${MEDALS[rank]?.row ?? ''}`}><RankMark rank={rank} /><span className="flex-1 font-bold">{x.name}<span className="font-normal text-[#506581]"> ({x.section}, {x.count} posted){getHonorsLabel(Math.round(x.avg)) && <span className="ml-2 rounded-full bg-[#fff3cd] px-2 py-0.5 text-[10px] font-extrabold text-[#7a4a05]">{getHonorsLabel(Math.round(x.avg))}</span>}</span></span><strong className="text-base">{x.avg.toFixed(2)}</strong></li>
               );
             })}
           </ol>
         </>
       )}
-      {(view === 'subject' ? !rows.length : !overall.length) && <p className="p-4 text-center text-sm text-[#506581]">No learner with 89 or higher for this filter.</p>}
+      {(view === 'subject' ? !rows.length : !overall.length) && <p className="p-4 text-center text-sm text-[#506581]">No learner with {cutoff} or higher for this filter.</p>}
     </section>
   );
 };

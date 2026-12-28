@@ -1,3 +1,5 @@
+import { useSchool } from '../context/SchoolContext';
+import { groupLearners } from '../utils/tracks';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -136,25 +138,10 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
     [wwItems, ptItems, qaItems]
   );
 
-  // Group learners by Male / Female matching screenshots
-  const maleLearners = useMemo(
-    () =>
-      learners
-        .filter((l) => l.gender === 'Male')
-        .sort((a, b) => a.lastName.localeCompare(b.lastName)),
-    [learners]
-  );
-  const femaleLearners = useMemo(
-    () =>
-      learners
-        .filter((l) => l.gender === 'Female')
-        .sort((a, b) => a.lastName.localeCompare(b.lastName)),
-    [learners]
-  );
-  const orderedLearners = useMemo(
-    () => [...maleLearners, ...femaleLearners],
-    [maleLearners, femaleLearners]
-  );
+  // Specialization A–Z, then Male / Female, each alphabetical
+  const { state } = useSchool();
+  const groups = useMemo(() => groupLearners(learners, state.sections), [learners, state.sections]);
+  const orderedLearners = useMemo(() => groups.flatMap((g) => g.learners), [groups]);
 
   const scoreLookup = useMemo(() => {
     const map = new Map<string, number>();
@@ -1533,8 +1520,11 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
               </tr>
             ) : (
               <>
-                {renderGroupSection('Male', maleLearners, 0)}
-                {renderGroupSection('Female', femaleLearners, maleLearners.length)}
+                {groups.map((g) => (
+                  <React.Fragment key={g.label}>
+                    {renderGroupSection(g.label, g.learners, orderedLearners.indexOf(g.learners[0]))}
+                  </React.Fragment>
+                ))}
               </>
             )}
           </tbody>

@@ -1,5 +1,6 @@
+import { groupLearners } from './tracks';
 import * as XLSX from 'xlsx';
-import { Assessment, ComponentCategory, Learner, ScoreEntry, TermId } from '../types/school';
+import { Assessment, ComponentCategory, Learner, ScoreEntry, TermId , Section } from '../types/school';
 import { formatLearnerFullName } from './grading';
 
 export interface ParsedColumn {
@@ -129,6 +130,7 @@ export function downloadClassRecordTemplate(params: {
   subjectTitle: string;
   termId: TermId;
   learners: Learner[];
+  sections?: Section[];
   assessments: Assessment[];
   scores: ScoreEntry[];
   weights: { WW: number; PT: number; QA: number };
@@ -200,7 +202,7 @@ export function downloadClassRecordTemplate(params: {
     ['', 'HPS (Highest Possible Score)', '', ...templateCols.map((c) => c.hps)],
   ];
 
-  const sortedLearners = [...learners].sort((a, b) => a.lastName.localeCompare(b.lastName));
+  const sortedLearners = groupLearners(learners, params.sections ?? []).flatMap((g) => g.learners);
   sortedLearners.forEach((l) => {
     sheetData.push([
       l.lrn,

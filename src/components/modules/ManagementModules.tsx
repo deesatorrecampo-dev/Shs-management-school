@@ -1,5 +1,5 @@
 import { SpecPicker, SpecSelect } from '../SpecControls';
-import { sectionSpecLabel, specFields, tracksFor } from '../../utils/tracks';
+import { learnerSpec, sectionSpecLabel, specChoices, specFields, tracksFor } from '../../utils/tracks';
 import { todayIso as currentDate } from '../../utils/today';
 import { BulkFaculty, BulkLearners, SubjectOptions } from '../Extras';
 import { schoolWeek } from '../../utils/schoolWeek';
@@ -610,6 +610,20 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       {sec.room}
                     </span>
                   </div>
+                  {count > 0 && (
+                    <ul className="mt-3 space-y-1 text-xs">
+                      {[...specChoices(state.trackConfigs, sec).slice().sort(), ''].map((spec) => {
+                        const mine = state.learners.filter((l) => l.sectionId === sec.id && learnerSpec(l, sec) === spec);
+                        const male = mine.filter((l) => l.gender === 'Male').length;
+                        return mine.length ? (
+                          <li key={spec} className="flex justify-between gap-2 rounded-lg bg-[#f4f7fc] px-2.5 py-1 font-bold text-[#0f2748]">
+                            <span>{spec || 'No specialization'}</span>
+                            <span className="shrink-0 font-mono">M {male} · F {mine.length - male} · {mine.length}</span>
+                          </li>
+                        ) : null;
+                      })}
+                    </ul>
+                  )}
                   <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#eef2f8] pt-3 text-xs">
                     <div>
                       <span className="text-[#5a6a86]">Learners:</span>{' '}

@@ -561,6 +561,9 @@ export interface SchoolMeta {
   adminAvatarDataUrl?: string;
   classProgramSignatories?: string[][]; // [label, name, position]
   formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
+  lisPreparedBy?: string[]; // [name, position] on the LIS enrollment report
+  topCutoff?: number; // lowest grade listed in Top Performing Students
+  topLimit?: number; // highest rank listed, 0 = everyone
   sf9Map?: Record<string, Record<string, string>>; // sectionId → SF9 row → assignment id
   attendanceDeadlineDay?: number; // 1–31 (default 30)
   attendanceAutoSubmit?: boolean; // default true
