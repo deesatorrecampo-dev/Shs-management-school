@@ -1,3 +1,5 @@
+import { termName } from '../utils/terms';
+import { formatLearnerFullName } from '../utils/grading';
 import { parseFacultyList } from '../utils/facultyList';
 import { createFacultyLogins } from './FacultyLoginControls';
 import React, { useState, useEffect } from 'react';
@@ -164,7 +166,7 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
     const grade = g.finalGrade;
     if (!l || !a || grade == null || grade < 89) return [];
     if (!sections.some((s) => s.id === l.sectionId) || (term && g.termId !== term) || (sec && l.sectionId !== sec) || (sub && a.subjectId !== sub)) return [];
-    return [{ key: `${g.assignmentId}${g.termId}${l.id}`, last: l.lastName, name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), subject: getSubjectById(a.subjectId)?.title ?? '', term: g.termId, grade }];
+    return [{ key: `${g.assignmentId}${g.termId}${l.id}`, id: l.id, fullName: formatLearnerFullName(l), name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), subject: getSubjectById(a.subjectId)?.title ?? '', term: g.termId, grade }];
   }).sort((a, b) => b.grade - a.grade || a.name.localeCompare(b.name));
   const [view, setView] = useState<'subject' | 'overall'>('subject');
   // Overall: general average of each learner's posted grades (all subjects) for the chosen term.
@@ -175,12 +177,30 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
   });
   const overall = state.learners
     .filter((l) => sums.has(l.id) && sections.some((s) => s.id === l.sectionId) && (!sec || l.sectionId === sec))
-    .map((l) => ({ id: l.id, name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), count: sums.get(l.id)!.length, avg: sums.get(l.id)!.reduce((a, b) => a + b, 0) / sums.get(l.id)!.length }))
+    .map((l) => ({ id: l.id, fullName: formatLearnerFullName(l), name: `${l.lastName}, ${l.firstName}`, section: getSectionName(l.sectionId), count: sums.get(l.id)!.length, avg: sums.get(l.id)!.reduce((a, b) => a + b, 0) / sums.get(l.id)!.length }))
     .filter((x) => x.avg >= 89)
     .sort((a, b) => b.avg - a.avg || a.name.localeCompare(b.name));
   const subjects = [...new Set(rows.map((r) => r.subject))].sort();
-  const copy = async (v: string[]) => {
-    try { await navigator.clipboard.writeText([...new Set(v)].join('\n')); notify('Copied.'); } catch { notify('Could not copy.', 'warning'); }
+  // A short greeting followed by the full names of the learners shown on screen
+  const copyNames = async () => {
+    const shown = view === 'subject' ? rows : overall;
+    const names = [...new Map(shown.map((r) => [r.id, r.fullName])).values()].sort((a, b) => a.localeCompare(b));
+    if (!names.length) return notify('There are no names to copy for this filter.', 'warning');
+    const terms = term
+      ? [term]
+      : [...new Set(view === 'subject' ? rows.map((r) => r.term) : state.postedGrades.filter((g) => g.finalGrade != null && sums.has(g.learnerId)).map((g) => g.termId))];
+    const period = terms.length === 1 ? termName(terms[0]) : `S.Y. ${state.meta.schoolYear}`;
+    const scope = [
+      view === 'subject' && sub ? getSubjectById(sub)?.title : '',
+      sec ? `Section ${getSectionName(sec)}` : '',
+    ].filter(Boolean).join(', ');
+    const text = [
+      `Congratulations to our Top Performing Students for ${period}${scope ? ` (${scope})` : ''}!`,
+      'Your hard work and dedication are truly commendable. Keep up the excellent performance.',
+      '',
+      ...names.map((n, i) => `${i + 1}. ${n}`),
+    ].join('\n');
+    try { await navigator.clipboard.writeText(text); notify('Announcement copied. Ready to paste.', 'success'); } catch { notify('Could not copy.', 'warning'); }
   };
   const csv = () => {
     const q = (v: unknown) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
@@ -195,8 +215,7 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
       <h2 className="text-lg font-extrabold text-[#0f2748]">Top Performing Students</h2>
       <p className="text-sm text-[#506581]">Posted term grades of 89 to 100.</p>
       <div className="my-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => void copy(rows.map((r) => r.name))} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-bold">Copy names</button>
-        <button type="button" onClick={() => void copy(rows.map((r) => r.last))} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">Copy surnames only</button>
+        <button type="button" onClick={() => void copyNames()} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-bold">Copy names</button>
         <button type="button" onClick={csv} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">Export CSV</button>
         <select aria-label="Term" className={sel} value={term} onChange={(e) => setTerm(e.target.value)}><option value="">All terms</option>{state.terms.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
         <select aria-label="Section" className={sel} value={sec} onChange={(e) => setSec(e.target.value)}><option value="">All sections</option>{sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
