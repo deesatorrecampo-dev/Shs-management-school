@@ -1,3 +1,5 @@
+import { useSelection } from '../Selection';
+import { TrackManager } from '../TrackManager';
 import { SpecPicker, SpecSelect } from '../SpecControls';
 import { learnerSpec, sectionSpecLabel, specChoices, specFields, tracksFor } from '../../utils/tracks';
 import { todayIso as currentDate } from '../../utils/today';
@@ -6,7 +8,7 @@ import { schoolWeek } from '../../utils/schoolWeek';
 import { BulkLrn } from '../BulkLrn';
 import { SubjectActions, SectionActions } from '../ClassSetupActions';
 import { scheduleLabel } from '../../utils/scheduleLabel';
-import { FacultyLoginControls, BulkFacultyLogins, DeleteFacultyButton } from '../FacultyLoginControls';
+import { FacultyLoginControls, BulkFacultyLogins, DeleteFacultyButton, removeFacultyLogin } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -104,9 +106,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     setTeacherShsCoordinator,
     getEffectivePermissions,
     updateTeacherPermissions,
-    addTrackSpecialization,
-    removeTrackSpecialization,
-    updateTrackName,
     getTeacherName,
     getSectionName,
     getSubjectById,
@@ -158,10 +157,10 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
   const [secTrack, setSecTrack] = useState('Academic');
   const [secSpecs, setSecSpecs] = useState<string[]>([]);
   const [secRoom, setSecRoom] = useState('');
+  const gradeTracks = tracksFor(state.trackConfigs, secGrade);
+  const secTrackConfig = gradeTracks.find((t) => t.name === secTrack) ?? gradeTracks[0];
   const [secErr, setSecErr] = useState('');
 
-  // Track & Specialization quick add state
-  const [newSpecByTrack, setNewSpecByTrack] = useState<Record<string, string>>({});
 
   const gradeLevels = useMemo(() => {
     const base = new Set(['Grade 11', 'Grade 12']);
@@ -258,7 +257,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     const res = addSection({
       name: secName,
       gradeLevel: secGrade,
-      track: secTrack,
+      track: secTrackConfig?.name ?? '',
       ...specFields(secSpecs),
       room: secRoom || 'TBD',
     });
@@ -502,88 +501,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       {/* SECTIONS + CONFIGURABLE TRACKS & SPECIALIZATIONS */}
       {subTab === 'sections' && (
         <div className="space-y-5">
-          {/* Admin Configurable Tracks & Specializations (2 Tracks: Academic & TechPro) */}
-          <section className="gp-card overflow-hidden">
-            <div className="border-b border-[#e5ecf5] bg-[#f6f9fe] px-5 py-3">
-              <div className="font-display text-sm font-extrabold text-[#0f2748]">
-                Tracks &amp; Specializations Configuration
-              </div>
-              <p className="text-[11px] text-[#5a6a86]">
-                Grade 11: Academic or TechPro. Grade 12: TVL or Academic. Edit their specializations here. Updates feed Section creation and Monthly Enrollment reports.
-              </p>
-            </div>
-            <div className="grid gap-4 p-5 md:grid-cols-2">
-              {state.trackConfigs.map((track) => {
-                const draftSpec = newSpecByTrack[track.id] ?? '';
-                return (
-                  <div
-                    key={track.id}
-                    className="space-y-3 rounded-2xl border border-[#d9e3f0] bg-[#fbfdff] p-4"
-                  >
-                    <div>
-                      <label className="mb-1 block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5a6a86]">
-                        Track Name
-                      </label>
-                      <input
-                        type="text"
-                        value={track.name}
-                        onChange={(e) => updateTrackName(track.id, e.target.value)}
-                        className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-1.5 font-display text-sm font-extrabold text-[#0f2748]"
-                      />
-                    </div>
-                    <div>
-                      <div className="mb-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-[#5a6a86]">
-                        Specializations ({track.specializations.length})
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {track.specializations.map((sp) => (
-                          <span
-                            key={sp}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#cfdceb] bg-white px-3 py-1 text-xs font-bold text-[#0f2748]"
-                          >
-                            {sp}
-                            <button
-                              type="button"
-                              aria-label={`Remove ${sp} from ${track.name}`}
-                              onClick={() => removeTrackSpecialization(track.id, sp)}
-                              className="text-slate-400 hover:text-rose-600"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={draftSpec}
-                        onChange={(e) =>
-                          setNewSpecByTrack((prev) => ({ ...prev, [track.id]: e.target.value }))
-                        }
-                        placeholder="Add specialization (e.g. ABM, Cookery)"
-                        className="min-w-0 flex-1 rounded-xl border border-[#cfdceb] bg-white px-3 py-1.5 text-xs text-[#0f2748]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const res = addTrackSpecialization(track.id, draftSpec);
-                          if (!res.ok) {
-                            notify(res.error ?? 'Could not add specialization.', 'warning');
-                            return;
-                          }
-                          setNewSpecByTrack((prev) => ({ ...prev, [track.id]: '' }));
-                        }}
-                        className="gp-btn-navy rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap"
-                      >
-                        Add
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          <TrackManager />
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {state.sections.map((sec) => {
@@ -1157,8 +1075,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                 value={secGrade}
                 onChange={(e) => {
                   setSecGrade(e.target.value);
-                  const options = tracksFor(state.trackConfigs, e.target.value).map((t) => t.name);
-                  if (!options.includes(secTrack)) { setSecTrack(options[0]); setSecSpecs([]); }
+                  setSecSpecs([]);
                 }}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
               >
@@ -1171,14 +1088,14 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
             <div>
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">Track</label>
               <select
-                value={secTrack}
+                value={secTrackConfig?.name ?? ''}
                 onChange={(e) => {
                   setSecTrack(e.target.value);
                   setSecSpecs([]);
                 }}
                 className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]"
               >
-                {tracksFor(state.trackConfigs, secGrade).map((tr) => (
+                {gradeTracks.map((tr) => (
                   <option key={tr.id} value={tr.name}>
                     {tr.name}
                   </option>
@@ -1186,7 +1103,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               </select>
             </div>
             <div className="sm:col-span-2">
-              <SpecPicker options={state.trackConfigs.find((tr) => tr.name === secTrack)?.specializations ?? []} value={secSpecs} onChange={setSecSpecs} />
+              <SpecPicker options={secTrackConfig?.specializations ?? []} value={secSpecs} onChange={setSecSpecs} />
             </div>
           </div>
           <div>
@@ -2940,6 +2857,8 @@ export const UserManagementModule: React.FC<{
     regenerateLearnerCredentials,
     generateSectionCredentials,
     deleteTeacher,
+    deleteTeachers,
+    deleteLearners,
     teacherDeleteBlock,
     deleteLearner,
     setLearnerSpecialization,
@@ -3001,6 +2920,8 @@ export const UserManagementModule: React.FC<{
       .sort((a, b) => a.lastName.localeCompare(b.lastName));
   }, [state.learners, sectionFilter, search]);
 
+  const learnerPick = useSelection(filteredLearners.map((l) => l.id));
+
   const toggleReveal = (id: string) => {
     setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -3037,6 +2958,27 @@ export const UserManagementModule: React.FC<{
     const levels = state.sections.filter((s) => advised.includes(s.id) || taught.includes(s.id)).map((s) => s.gradeLevel);
     if (group === 'No Class Yet') return !leader && levels.length === 0;
     return leader === group || levels.includes(group);
+  };
+
+  const facultyShown = state.teachers.filter((t) => inGroup(t.id, facultyGroup));
+  const facultyPick = useSelection(facultyShown.map((t) => t.id));
+  const [deleting, setDeleting] = useState('');
+
+  const deleteSelectedFaculty = async () => {
+    const chosen = facultyShown.filter((t) => facultyPick.selected.includes(t.id));
+    if (!window.confirm(`Delete ${chosen.length} faculty account(s)? Their logins, adviser roles and class tags will be removed. This cannot be undone.`)) return;
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const [i, t] of chosen.entries()) {
+      setDeleting(`Deleting ${i + 1} of ${chosen.length}…`);
+      const error = teacherDeleteBlock(t.id) || (await removeFacultyLogin(t));
+      if (error) failed.push(`${t.name}: ${error}`);
+      else done.push(t.id);
+    }
+    setDeleting('');
+    if (done.length) deleteTeachers(done);
+    facultyPick.clear();
+    if (failed.length) window.alert(`Not deleted:\n${failed.join('\n')}`);
   };
 
   return (
@@ -3161,6 +3103,20 @@ export const UserManagementModule: React.FC<{
                   {showAllPasswords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   {showAllPasswords ? 'Hide Passwords' : 'Show All Passwords'}
                 </button>
+                {learnerPick.selected.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!window.confirm(`Delete ${learnerPick.selected.length} learner account(s)? This cannot be undone.`)) return;
+                      deleteLearners(learnerPick.selected);
+                      learnerPick.clear();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete selected ({learnerPick.selected.length})
+                  </button>
+                )}
                 {sectionFilter !== 'all' && (
                   <button
                     type="button"
@@ -3178,7 +3134,12 @@ export const UserManagementModule: React.FC<{
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#e5ecf5] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
-                    <th className="px-5 py-3">Learner</th>
+                    <th className="px-5 py-3">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={learnerPick.all} onChange={learnerPick.toggleAll} aria-label="Select all learners" />
+                        Learner
+                      </label>
+                    </th>
                     <th className="px-4 py-3">Section &amp; Specialization</th>
                     <th className="px-4 py-3">Auto Username</th>
                     <th className="px-4 py-3">Password</th>
@@ -3191,6 +3152,7 @@ export const UserManagementModule: React.FC<{
   return (
                       <tr key={l.id} className="hover:bg-[#f7faff]">
                         <td className="px-5 py-3">
+                          <input type="checkbox" className="float-left mt-1 mr-3 h-4 w-4 accent-[#14308f]" checked={learnerPick.has(l.id)} onChange={() => learnerPick.toggle(l.id)} aria-label={`Select ${formatLearnerFullName(l)}`} />
                           <div className="font-bold text-[#0f2748]">
                             {formatLearnerFullName(l)}
 {state.learnerStatuses?.[l.id] && state.learnerStatuses[l.id].status !== 'active' && (
@@ -3312,12 +3274,24 @@ export const UserManagementModule: React.FC<{
                 <option key={g} value={g}>{g === 'All' ? 'All teachers' : g} ({state.teachers.filter((t) => inGroup(t.id, g)).length})</option>
               ))}
             </select>
+            {facultyPick.selected.length > 0 && (
+              <button type="button" disabled={Boolean(deleting)} onClick={() => void deleteSelectedFaculty()}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50">
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting || `Delete selected (${facultyPick.selected.length})`}
+              </button>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e5ecf5] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
-                  <th className="px-5 py-3">Employee ID</th>
+                  <th className="px-5 py-3">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={facultyPick.all} onChange={facultyPick.toggleAll} aria-label="Select all faculty" />
+                      Employee ID
+                    </label>
+                  </th>
                   <th className="px-4 py-3">Name &amp; Email</th>
                   <th className="px-4 py-3">Department</th>
                   <th className="px-4 py-3">Adviser Section</th>
@@ -3328,7 +3302,7 @@ export const UserManagementModule: React.FC<{
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
-                {state.teachers.filter((t) => inGroup(t.id, facultyGroup)).map((t) => {
+                {facultyShown.map((t) => {
                   const adv = state.advisers.find((a) => a.teacherId === t.id);
                   const classes = state.assignments.filter(
                     (a) => a.teacherId === t.id && a.active
@@ -3336,7 +3310,10 @@ export const UserManagementModule: React.FC<{
                   return (
                     <tr key={t.id} className="hover:bg-[#f7faff]">
                       <td className="px-5 py-3 font-mono text-xs font-extrabold text-[#14308f]">
-                        {t.employeeId}
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={facultyPick.has(t.id)} onChange={() => facultyPick.toggle(t.id)} aria-label={`Select ${t.name}`} />
+                          {t.employeeId}
+                        </label>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-bold text-[#0f2748]">{t.name}</div>

@@ -125,11 +125,19 @@ export function createSeedState(): SchoolState {
       {
         id: 'trk-academic',
         name: 'Academic',
+        gradeLevel: 'Grade 11',
+        specializations: ['STEM', 'ABM', 'HUMSS', 'GAS'],
+      },
+      {
+        id: 'trk-academic-12',
+        name: 'Academic',
+        gradeLevel: 'Grade 12',
         specializations: ['STEM', 'ABM', 'HUMSS', 'GAS'],
       },
       {
         id: 'trk-techpro',
         name: 'TechPro',
+        gradeLevel: 'Grade 11',
         specializations: [
           'Computer Systems Servicing (CSS)',
           'Cookery & Bread/Pastry (HE)',

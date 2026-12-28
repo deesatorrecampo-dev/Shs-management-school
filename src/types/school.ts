@@ -26,6 +26,7 @@ export interface TeacherPermissions {
 export interface TrackConfig {
   id: string;
   name: string; // e.g. 'Academic' | 'TechPro'
+  gradeLevel?: string; // 'Grade 11' | 'Grade 12'
   specializations: string[];
 }
 

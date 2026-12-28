@@ -1,3 +1,4 @@
+import { useSelection } from '../Selection';
 import { groupLearners } from '../../utils/tracks';
 import { SpecSelect } from '../SpecControls';
 import { AttachPhoto, MessageContent, markSeen, readSeen } from '../ChatExtras';
@@ -1261,6 +1262,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
     deleteAssignment,
     addLearner,
     deleteLearner,
+    deleteLearners,
     setLearnerSpecialization,
     notify,
   } = useSchool();
@@ -1283,6 +1285,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const [guardianName, setGuardianName] = useState('');
   const [spec, setSpec] = useState('');
+  const pick = useSelection(state.learners.filter((l) => l.sectionId === section?.id).map((l) => l.id));
 
   if (!section) {
     return (
@@ -1539,12 +1542,31 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
             </button>
           </form>
 
+          {sectionLearners.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs font-bold text-[#0f2748]">
+                <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={pick.all} onChange={pick.toggleAll} />
+                Select all
+              </label>
+              {pick.selected.length > 0 && (
+                <button type="button" onClick={() => {
+                  if (!window.confirm(`Delete ${pick.selected.length} learner account(s)? This cannot be undone.`)) return;
+                  deleteLearners(pick.selected);
+                  pick.clear();
+                }} className="rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700">
+                  Delete selected ({pick.selected.length})
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="max-h-[360px] divide-y divide-[#eef2f8] overflow-y-auto">
             {sectionLearners.map((l) => (
               <React.Fragment key={l.id}>
               {groupHeading.has(l.id) && <div className="bg-[#e9f0fa] px-2 py-1 text-[11px] font-extrabold uppercase text-[#14308f]">{groupHeading.get(l.id)}</div>}
               <div className="flex items-center justify-between gap-2 py-2.5 text-xs">
                 <div className="flex items-center gap-2.5 min-w-0">
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#14308f]" checked={pick.has(l.id)} onChange={() => pick.toggle(l.id)} aria-label={`Select ${formatLearnerFullName(l)}`} />
                   <AvatarCircle src={l.avatarDataUrl} name={formatLearnerFullName(l)} size="xs" />
                   <div className="min-w-0">
                     <div className="truncate font-bold text-[#0f2748]">

@@ -60,23 +60,27 @@ export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }
   );
 };
 
+/** Removes the login; returns '' when none is left, else the reason it could not be removed. */
+export async function removeFacultyLogin(teacher: Teacher): Promise<string> {
+  if (!supabase) return '';
+  const { error } = await supabase.functions.invoke('faculty-accounts', {
+    body: { action: 'remove', teacher: { ...teacher, employeeId: teacher.employeeId || teacher.id } },
+  });
+  if (!error) return '';
+  const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
+  // Having no login yet is fine; any other failure would leave a working login behind.
+  return detail?.error === 'This faculty member has no code login.' ? '' : detail?.error ?? error.message;
+}
+
 export const DeleteFacultyButton: React.FC<{ teacher: Teacher; blocked: string; onDelete: () => void }> = ({ teacher, blocked, onDelete }) => {
   const [busy, setBusy] = useState(false);
   const run = async () => {
     if (blocked) return window.alert(blocked);
     if (!window.confirm(`Delete the faculty account of ${teacher.name}? Their login, adviser role and class tags will be removed. This cannot be undone.`)) return;
-    if (supabase) {
-      setBusy(true);
-      const { error } = await supabase.functions.invoke('faculty-accounts', {
-        body: { action: 'remove', teacher: { ...teacher, employeeId: teacher.employeeId || teacher.id } },
-      });
-      setBusy(false);
-      if (error) {
-        const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
-        // Having no login yet is fine; any other failure would leave a working login behind.
-        if (detail?.error !== 'This faculty member has no code login.') return window.alert(`Not deleted: ${detail?.error ?? error.message}`);
-      }
-    }
+    setBusy(true);
+    const error = await removeFacultyLogin(teacher);
+    setBusy(false);
+    if (error) return window.alert(`Not deleted: ${error}`);
     onDelete();
   };
   return (

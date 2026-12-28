@@ -3,21 +3,37 @@ import type { AdviserAssignment, Learner, Section, TrackConfig } from '../types/
 export const TVL_TRACK: TrackConfig = {
   id: 'trk-tvl',
   name: 'TVL',
+  gradeLevel: 'Grade 12',
   specializations: ['AUTOMOTIVE', 'EIM', 'FP', 'HK', 'SMAW'],
 };
 
 const OLD_TVL = 'Home Economics (HE)|ICT|Industrial Arts (IA)|Agri-Fishery Arts (AFA)';
 
-/** Saved data from before the TVL track does not have it yet. */
-export const ensureTracks = (tracks: TrackConfig[] = []) =>
-  tracks.some((t) => t.id === TVL_TRACK.id)
-    ? tracks.map((t) => (t.id === TVL_TRACK.id && t.specializations.join('|') === OLD_TVL ? { ...t, specializations: TVL_TRACK.specializations } : t))
-    : [...tracks, TVL_TRACK];
+/**
+ * Data saved before tracks were split by grade level: Academic is copied to Grade 12.
+ * Once every track has a grade level nothing is added back, so deleted tracks stay deleted.
+ */
+export const ensureTracks = (tracks: TrackConfig[] = []): TrackConfig[] => {
+  if (tracks.every((t) => t.gradeLevel)) return tracks;
+  const old = tracks.some((t) => t.id === TVL_TRACK.id) ? tracks : [...tracks, TVL_TRACK];
+  return old.flatMap((t) => {
+    if (t.id === TVL_TRACK.id) {
+      const specializations = t.specializations.join('|') === OLD_TVL ? TVL_TRACK.specializations : t.specializations;
+      return [{ ...t, gradeLevel: 'Grade 12', specializations }];
+    }
+    if (t.id === 'trk-academic' && !t.gradeLevel && !old.some((x) => x.id === 'trk-academic-12'))
+      return [{ ...t, gradeLevel: 'Grade 11' }, { ...t, id: 'trk-academic-12', gradeLevel: 'Grade 12' }];
+    return [{ ...t, gradeLevel: t.gradeLevel ?? 'Grade 11' }];
+  });
+};
 
-/** Grade 11 (Strengthened SHS): Academic or TechPro. Grade 12: TVL or Academic. */
+export const gradeOf = (gradeLevel: string) => (/12/.test(gradeLevel) ? 'Grade 12' : 'Grade 11');
+
 export const tracksFor = (tracks: TrackConfig[], gradeLevel: string) =>
-  (/12/.test(gradeLevel) ? ['trk-tvl', 'trk-academic'] : ['trk-academic', 'trk-techpro'])
-    .flatMap((id) => tracks.find((t) => t.id === id) ?? []);
+  tracks.filter((t) => t.gradeLevel === gradeOf(gradeLevel));
+
+export const trackOf = (tracks: TrackConfig[], s?: { gradeLevel: string; track: string }) =>
+  s ? tracksFor(tracks, s.gradeLevel).find((t) => t.name === s.track) : undefined;
 
 export const sectionSpecs = (s?: Section): string[] =>
   s?.specializations?.length ? s.specializations : s?.specialization ? [s.specialization] : [];
@@ -32,7 +48,7 @@ export const learnerSpec = (l?: Learner, s?: Section) => {
 /** What a learner of this section can be tagged with. */
 export const specChoices = (tracks: TrackConfig[], s?: Section) => {
   const own = sectionSpecs(s);
-  return own.length ? own : tracks.find((t) => t.name === s?.track)?.specializations ?? [];
+  return own.length ? own : trackOf(tracks, s)?.specializations ?? [];
 };
 
 /** Both fields are saved; the single one is filled only when the section has just one. */

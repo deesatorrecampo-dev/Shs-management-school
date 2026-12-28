@@ -1,3 +1,4 @@
+import { gradeOf, tracksFor } from '../utils/tracks';
 import { ensureTracks, onePerSection } from '../utils/tracks';
 import { dailyId, sectionSubmission } from '../utils/monthAttendance';
 import { officialSubject } from '../utils/ecrWeights';
@@ -148,6 +149,10 @@ interface SchoolContextValue {
   addTrackSpecialization: (trackId: string, specialization: string) => { ok: boolean; error?: string };
   removeTrackSpecialization: (trackId: string, specialization: string) => void;
   updateTrackName: (trackId: string, name: string) => void;
+  addTrack: (gradeLevel: string, name: string) => { ok: boolean; error?: string };
+  removeTrack: (trackId: string) => void;
+  deleteTeachers: (teacherIds: string[]) => void;
+  deleteLearners: (learnerIds: string[]) => void;
   addTeachersBulk: (rows: { line: number; name: string; birthDate: string; department: string; email: string }[]) => number[];
   addTeacher: (payload: {
     name: string;
@@ -471,7 +476,7 @@ function loadInitialState(): SchoolState {
             ? parsed.gradeApprovals
             : seed.gradeApprovals,
           trackConfigs:
-            Array.isArray(parsed.trackConfigs) && parsed.trackConfigs.length > 0
+            Array.isArray(parsed.trackConfigs)
               ? ensureTracks(parsed.trackConfigs)
               : seed.trackConfigs,
           leaveRequests: Array.isArray(parsed.leaveRequests) ? parsed.leaveRequests : [],
@@ -1426,48 +1431,60 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ? 'Cannot delete: this teacher has classes with saved scores or grades. Reassign those classes first.' : '',
   [state.assignments, state.assessments, state.postedGrades]);
 
-  const deleteTeacher = useCallback((teacherId: string) => {
-    const blocked = teacherDeleteBlock(teacherId);
-    if (blocked) { notify(blocked, 'warning'); return false; }
+  const deleteTeachers = useCallback((teacherIds: string[]) => {
+    const ids = new Set(teacherIds.filter((id) => !teacherDeleteBlock(id)));
+    if (!ids.size) return notify('Nothing was deleted.', 'warning');
     const actor = getActorInfo();
-    const details = `Deleted faculty account of ${getTeacherName(teacherId)}.`;
+    const details = `Deleted faculty account(s): ${[...ids].map(getTeacherName).join('; ')}.`;
     setState((prev) => ({
       ...prev,
-      teachers: prev.teachers.filter((t) => t.id !== teacherId),
-      advisers: prev.advisers.filter((a) => a.teacherId !== teacherId),
-      assignments: prev.assignments.map((a) => (a.teacherId === teacherId ? { ...a, active: false } : a)),
+      teachers: prev.teachers.filter((t) => !ids.has(t.id)),
+      advisers: prev.advisers.filter((a) => !ids.has(a.teacherId)),
+      assignments: prev.assignments.map((a) => (ids.has(a.teacherId) ? { ...a, active: false } : a)),
       activityLogs: appendLog(prev, { ...actor, action: 'Deleted Faculty', category: 'assignment', details }),
     }));
     if (authUser && supabase) {
-      void supabase.from('teachers').delete().eq('id', teacherId)
+      void supabase.from('teachers').delete().in('id', [...ids])
         .then(({ error }) => { if (error) console.error('Supabase teacher delete error:', error.message); });
     }
-    notify('Faculty account deleted.');
-    return true;
+    notify(`Deleted ${ids.size} faculty account(s).`);
   }, [teacherDeleteBlock, getActorInfo, getTeacherName, authUser, notify]);
 
-  const deleteLearner = useCallback((learnerId: string) => {
-    const learner = state.learners.find((l) => l.id === learnerId);
-    if (!learner) return false;
-    if (state.scores.some((s) => s.learnerId === learnerId && s.score !== null) || state.postedGrades.some((g) => g.learnerId === learnerId)) {
-      notify('Cannot delete: this learner has saved scores or grades. Set the status to Dropped or Transferred out instead.', 'warning');
-      return false;
-    }
-    const actor = getActorInfo();
-    setState((prev) => {
-      const { [learnerId]: _gone, ...learnerStatuses } = prev.learnerStatuses ?? {};
-      return {
-        ...prev,
-        learners: prev.learners.filter((l) => l.id !== learnerId),
-        attendance: prev.attendance.filter((r) => r.learnerId !== learnerId),
-        faceRegisteredIds: prev.faceRegisteredIds.filter((id) => id !== learnerId),
-        learnerStatuses,
-        activityLogs: appendLog(prev, { ...actor, action: 'Deleted Learner', category: 'learner', sectionId: learner.sectionId, details: `Deleted learner account of ${learner.lastName}, ${learner.firstName} (LRN ${learner.lrn}).` }),
-      };
-    });
-    notify('Learner account deleted.');
+  const deleteTeacher = useCallback((teacherId: string) => {
+    const blocked = teacherDeleteBlock(teacherId);
+    if (blocked) { notify(blocked, 'warning'); return false; }
+    deleteTeachers([teacherId]);
     return true;
+  }, [teacherDeleteBlock, deleteTeachers, notify]);
+
+  const deleteLearners = useCallback((learnerIds: string[]) => {
+    const wanted = state.learners.filter((l) => learnerIds.includes(l.id));
+    const graded = new Set([
+      ...state.scores.filter((s) => s.score !== null).map((s) => s.learnerId),
+      ...state.postedGrades.map((g) => g.learnerId),
+    ]);
+    const gone = wanted.filter((l) => !graded.has(l.id));
+    const kept = wanted.length - gone.length;
+    const why = kept ? ` ${kept} kept because they have saved scores or grades; set them to Dropped or Transferred out instead.` : '';
+    if (!gone.length) return notify(`Nothing was deleted.${why}`, 'warning');
+    const ids = new Set(gone.map((l) => l.id));
+    const actor = getActorInfo();
+    const details = `Deleted learner account(s): ${gone.map((l) => `${l.lastName}, ${l.firstName} (LRN ${l.lrn})`).join('; ')}.`;
+    setState((prev) => ({
+      ...prev,
+      learners: prev.learners.filter((l) => !ids.has(l.id)),
+      attendance: prev.attendance.filter((r) => !ids.has(r.learnerId)),
+      faceRegisteredIds: prev.faceRegisteredIds.filter((id) => !ids.has(id)),
+      learnerStatuses: Object.fromEntries(Object.entries(prev.learnerStatuses ?? {}).filter(([id]) => !ids.has(id))),
+      activityLogs: appendLog(prev, { ...actor, action: 'Deleted Learner', category: 'learner', sectionId: gone[0].sectionId, details }),
+    }));
+    notify(`Deleted ${gone.length} learner account(s).${why}`, kept ? 'warning' : undefined);
   }, [state.learners, state.scores, state.postedGrades, getActorInfo, notify]);
+
+  const deleteLearner = useCallback((learnerId: string) => {
+    deleteLearners([learnerId]);
+    return true;
+  }, [deleteLearners]);
 
   const setLearnerSpecialization = useCallback((learnerId: string, specialization: string) => {
     setState((prev) => ({
@@ -3861,16 +3878,46 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updateTrackName = useCallback(
     (trackId: string, name: string) => {
       const clean = name.trim();
-      if (!clean) return;
+      const track = state.trackConfigs.find((t) => t.id === trackId);
+      if (!track || !clean || clean === track.name) return;
+      if (tracksFor(state.trackConfigs, track.gradeLevel!).some((t) => t.id !== trackId && t.name.toLowerCase() === clean.toLowerCase()))
+        return notify('That grade level already has a track with this name.', 'warning');
       setState((prev) => ({
         ...prev,
-        trackConfigs: prev.trackConfigs.map((t) =>
-          t.id === trackId ? { ...t, name: clean } : t
-        ),
+        trackConfigs: prev.trackConfigs.map((t) => (t.id === trackId ? { ...t, name: clean } : t)),
+        sections: prev.sections.map((s) => (s.track === track.name && gradeOf(s.gradeLevel) === track.gradeLevel ? { ...s, track: clean } : s)),
       }));
       notify(`Track renamed to ${clean}.`);
     },
-    [notify]
+    [state.trackConfigs, notify]
+  );
+
+  const addTrack = useCallback(
+    (gradeLevel: string, name: string) => {
+      const clean = name.trim();
+      if (!clean) return { ok: false, error: 'Enter a track name.' };
+      if (tracksFor(state.trackConfigs, gradeLevel).some((t) => t.name.toLowerCase() === clean.toLowerCase()))
+        return { ok: false, error: 'That grade level already has this track.' };
+      setState((prev) => ({
+        ...prev,
+        trackConfigs: [...prev.trackConfigs, { id: `trk-${Date.now()}`, name: clean, gradeLevel, specializations: [] }],
+      }));
+      notify(`Added ${clean} to ${gradeLevel}.`);
+      return { ok: true };
+    },
+    [state.trackConfigs, notify]
+  );
+
+  const removeTrack = useCallback(
+    (trackId: string) => {
+      const track = state.trackConfigs.find((t) => t.id === trackId);
+      if (!track) return;
+      if (state.sections.some((s) => s.track === track.name && gradeOf(s.gradeLevel) === track.gradeLevel))
+        return notify('Cannot delete: a section is still on this track. Move it to another track first.', 'warning');
+      setState((prev) => ({ ...prev, trackConfigs: prev.trackConfigs.filter((t) => t.id !== trackId) }));
+      notify(`Deleted the ${track.name} track.`);
+    },
+    [state.trackConfigs, state.sections, notify]
   );
 
   const saveFeedbackBulk = useCallback(
@@ -4863,6 +4910,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addSectionAdviser,
         removeSectionAdviser,
         deleteTeacher,
+        deleteTeachers,
+        deleteLearners,
+        addTrack,
+        removeTrack,
         teacherDeleteBlock,
         deleteLearner,
         setLearnerSpecialization,

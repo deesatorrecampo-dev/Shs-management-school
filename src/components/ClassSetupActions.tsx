@@ -1,5 +1,5 @@
 import { SpecPicker } from './SpecControls';
-import { sectionSpecs, specFields, tracksFor } from '../utils/tracks';
+import { sectionSpecs, specFields, trackOf, tracksFor } from '../utils/tracks';
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -67,7 +67,7 @@ export const SubjectActions: React.FC<{ subject: Subject }> = ({ subject }) => {
 export const SectionActions: React.FC<{ section: Section }> = ({ section }) => {
   const { state, updateSection, deleteSection } = useSchool();
   const [draft, setDraft] = useState<Section | null>(null);
-  const track = state.trackConfigs.find((t) => t.name === draft?.track);
+  const track = trackOf(state.trackConfigs, draft ?? undefined);
   return (
     <>
       <Buttons name={section.name} onEdit={() => setDraft(section)}
@@ -78,8 +78,8 @@ export const SectionActions: React.FC<{ section: Section }> = ({ section }) => {
           <Label text="Grade level">
             <select className={field} value={draft.gradeLevel} onChange={(e) => {
               const options = tracksFor(state.trackConfigs, e.target.value).map((t) => t.name);
-              const keep = options.includes(draft.track);
-              setDraft({ ...draft, gradeLevel: e.target.value, ...(keep ? {} : { track: options[0], ...specFields([]) }) });
+              const track = options.includes(draft.track) ? draft.track : options[0] ?? '';
+              setDraft({ ...draft, gradeLevel: e.target.value, track, ...specFields([]) });
             }}>
               {Array.from(new Set(['Grade 11', 'Grade 12', draft.gradeLevel])).map((g) => <option key={g}>{g}</option>)}
             </select>
