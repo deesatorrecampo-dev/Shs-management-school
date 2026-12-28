@@ -1212,6 +1212,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (total !== 100) {
         return { ok: false, error: 'Default weights must total 100%.' };
       }
+      const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (state.subjects.some((s) => titleKey(s.title) === titleKey(payload.title))) {
+        return { ok: false, error: 'That subject is already in the list. No need to add it again.' };
+      }
       const code = payload.code.trim().toUpperCase();
       if (state.subjects.some((s) => s.code.toUpperCase() === code)) {
         return { ok: false, error: 'A subject with that code already exists.' };
@@ -1276,15 +1280,31 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [inUse, notify]);
 
   const deleteSection = useCallback((id: string) => {
-    if (state.learners.some((l) => l.sectionId === id) || inUse((a) => a.sectionId === id))
-      return notify('Cannot delete: this section still has learners, tagged subjects or saved grades.', 'warning');
-    setState((prev) => ({
-      ...prev,
-      sections: prev.sections.filter((s) => s.id !== id),
-      advisers: prev.advisers.filter((a) => a.sectionId !== id),
-    }));
+    const section = state.sections.find((s) => s.id === id);
+    if (!section) return;
+    const learnerIds = new Set(state.learners.filter((l) => l.sectionId === id).map((l) => l.id));
+    const classIds = new Set(state.assignments.filter((a) => a.sectionId === id).map((a) => a.id));
+    if (learnerIds.size || inUse((a) => a.sectionId === id)) {
+      if (session?.role !== 'admin') return notify('Only the admin can delete a section that has records.', 'warning');
+      const typed = window.prompt(`PERMANENT: ${section.name} has ${learnerIds.size} learner(s) and ${classIds.size} class(es). Their grades and attendance will be erased. A backup file downloads first. Type the section name to continue.`);
+      if (typed?.trim() !== section.name) return notify('Nothing was deleted.', 'warning');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+      link.download = `backup-before-deleting-${section.name}.json`;
+      link.click();
+    }
+    const gone = (r: { sectionId?: string; assignmentId?: string; learnerId?: string }) =>
+      r?.sectionId === id || classIds.has(r?.assignmentId ?? '') || learnerIds.has(r?.learnerId ?? '');
+    setState((prev) => {
+      const next = Object.fromEntries(Object.entries(prev).map(([key, value]) =>
+        [key, Array.isArray(value) && key !== 'activityLogs' && key !== 'schoolArchives' ? value.filter((r) => !gone(r as never)) : value])) as typeof prev;
+      next.sections = next.sections.filter((s) => s.id !== id);
+      next.learners = next.learners.filter((l) => !learnerIds.has(l.id));
+      next.assignments = next.assignments.filter((a) => !classIds.has(a.id));
+      return next;
+    });
     notify('Section deleted.');
-  }, [state.learners, inUse, notify]);
+  }, [state, session, inUse, notify]);
 
   // Untag only: the class is hidden but its scores stay saved.
   const removeAssignment = useCallback((id: string) => {
@@ -1462,24 +1482,37 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const graded = new Set([
       ...state.scores.filter((s) => s.score !== null).map((s) => s.learnerId),
       ...state.postedGrades.map((g) => g.learnerId),
+      ...state.attendance.map((r) => r.learnerId),
     ]);
-    const gone = wanted.filter((l) => !graded.has(l.id));
+    const risky = wanted.filter((l) => graded.has(l.id));
+    let force = false;
+    if (risky.length && session?.role === 'admin') {
+      const typed = window.prompt(`PERMANENT: ${risky.length} learner(s) have saved grades or attendance, which will be erased. A backup file downloads first. Type DELETE to continue.`);
+      if (typed?.trim() !== 'DELETE') return notify('Nothing was deleted.', 'warning');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+      link.download = 'backup-before-deleting-learners.json';
+      link.click();
+      force = true;
+    }
+    const gone = force ? wanted : wanted.filter((l) => !graded.has(l.id));
     const kept = wanted.length - gone.length;
-    const why = kept ? ` ${kept} kept because they have saved scores or grades; set them to Dropped or Transferred out instead.` : '';
+    const why = kept ? ` ${kept} kept because they have saved scores, grades or attendance; set them to Dropped or Transferred out instead.` : '';
     if (!gone.length) return notify(`Nothing was deleted.${why}`, 'warning');
     const ids = new Set(gone.map((l) => l.id));
     const actor = getActorInfo();
     const details = `Deleted learner account(s): ${gone.map((l) => `${l.lastName}, ${l.firstName} (LRN ${l.lrn})`).join('; ')}.`;
     setState((prev) => ({
-      ...prev,
+      ...(Object.fromEntries(Object.entries(prev).map(([key, value]) =>
+        [key, Array.isArray(value) && key !== 'activityLogs' && key !== 'schoolArchives'
+          ? value.filter((r) => !ids.has((r as { learnerId?: string })?.learnerId ?? '')) : value])) as typeof prev),
       learners: prev.learners.filter((l) => !ids.has(l.id)),
-      attendance: prev.attendance.filter((r) => !ids.has(r.learnerId)),
       faceRegisteredIds: prev.faceRegisteredIds.filter((id) => !ids.has(id)),
       learnerStatuses: Object.fromEntries(Object.entries(prev.learnerStatuses ?? {}).filter(([id]) => !ids.has(id))),
       activityLogs: appendLog(prev, { ...actor, action: 'Deleted Learner', category: 'learner', sectionId: gone[0].sectionId, details }),
     }));
     notify(`Deleted ${gone.length} learner account(s).${why}`, kept ? 'warning' : undefined);
-  }, [state.learners, state.scores, state.postedGrades, getActorInfo, notify]);
+  }, [state, session, getActorInfo, notify]);
 
   const deleteLearner = useCallback((learnerId: string) => {
     deleteLearners([learnerId]);

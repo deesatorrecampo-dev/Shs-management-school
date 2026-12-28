@@ -19,6 +19,7 @@ export const LisEnrollmentReport: React.FC<{ rows: LisRow[]; grades: string[]; m
   ({ rows, grades, monthLabel, asOf, term }) => {
     const { state, updateSchoolMeta } = useSchool();
     const paper = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
     const [name, setName] = useState(state.meta.lisPreparedBy?.[0] ?? 'DEESA M. TORRECAMPO');
     const [title, setTitle] = useState(state.meta.lisPreparedBy?.[1] ?? 'LIS COORDINATOR, SHS');
 
@@ -46,13 +47,16 @@ export const LisEnrollmentReport: React.FC<{ rows: LisRow[]; grades: string[]; m
     return (
       <div className="gp-card space-y-3 p-4">
         <div className="no-print flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-sm font-extrabold text-[#0f2748]">LIS Enrollment Report (per track and strand)</h2>
+          <h2 className="mr-auto text-sm font-extrabold text-[#0f2748]">LIS Enrollment Report (per track and strand) · Total: {sum(rows.filter((r) => grades.includes(r.grade))).total}</h2>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">{open ? 'Collapse' : 'Expand'}</button>
+          {open && <>
           <input aria-label="Prepared by" className={input} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== state.meta.lisPreparedBy?.[0] && save()} />
           <input aria-label="Position" className={input} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title !== state.meta.lisPreparedBy?.[1] && save()} />
           <button type="button" onClick={() => paper.current && printA4(paper.current)} className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"><Printer className="h-3.5 w-3.5" /> Print report</button>
           <button type="button" onClick={() => paper.current && void downloadA4(paper.current, `LIS_Enrollment_${monthLabel.replace(/\s+/g, '_')}.pdf`)} className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"><Download className="h-3.5 w-3.5" /> PDF</button>
+          </>}
         </div>
-        <div className="overflow-x-auto">
+        <div className={open ? 'overflow-x-auto' : 'hidden'}>
           <div ref={paper} className="mx-auto w-full min-w-[680px] max-w-[780px] bg-white p-4 text-[12px] text-black">
             <div className="flex items-center justify-between gap-3 border-b border-black pb-2">
               {logo('kagawaran', 'Department of Education seal')}

@@ -1381,6 +1381,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
             <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#4d6282]">
               Assign Subject Teacher to {section.name}
             </div>
+            <p className="text-[11px] text-[#5a6a86]">Subject not in the choices? You can add it. If it is already listed, do not add it again.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <select
                 value={tagSubjectId}
