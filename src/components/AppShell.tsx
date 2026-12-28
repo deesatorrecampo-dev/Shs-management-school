@@ -343,7 +343,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                                     onClick={() => handleNavClick(child.id)}
                                     className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[15px] transition-all ${
                                       cActive
-                                        ? 'bg-[#e8b93a] font-bold text-[#0f2748] shadow-sm'
+                                        ? 'bg-[#0f2748] font-bold text-[#fae28c] shadow-sm'
                                         : 'font-semibold text-[#2d4870] hover:bg-white/80 hover:text-[#14308f]'
                                     }`}
                                   >

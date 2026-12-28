@@ -409,8 +409,3 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
 .gp-scheduler, .gp-scheduler * { font-family: "Figtree", ui-sans-serif, system-ui, sans-serif !important; letter-spacing: normal !important; }
 .gp-scheduler .font-extrabold { font-weight: 700; }
 .gp-scheduler .font-bold { font-weight: 600; }
-
-/* Sidebar selected item: gold button with a blue icon tile */
-.gp-sidebar-surface .gp-nav-active, .gp-sidebar-surface .gp-lp-active { background: linear-gradient(180deg,#ffe28a 0%,#e8b93a 60%,#d9a21b 100%); color: #0f2748; box-shadow: 0 4px 0 #a8770e, 0 12px 22px rgba(168,119,14,.30), inset 0 1px 0 rgba(255,255,255,.65); }
-.gp-sidebar-surface .gp-nav-active .gp-icon-tile, .gp-sidebar-surface .gp-lp-active .gp-icon-tile { background: linear-gradient(180deg,#2a5fb5 0%,#173c7e 55%,#0f2c5f 100%); border-color: rgba(255,255,255,.35); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 10px rgba(15,44,95,.35); }
-.gp-sidebar-surface .gp-nav-active span.tabular-nums:not(.bg-rose-600) { background: #0f2748; color: #fae28c; }
