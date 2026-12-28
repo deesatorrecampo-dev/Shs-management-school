@@ -2,19 +2,17 @@ import { dailyId } from '../utils/monthAttendance';
 import React, { useEffect, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { formatLearnerFullName } from '../utils/grading';
-import building from '../assets/images/lnhs_school_building_1797933889434.jpg';
 
 interface Props {
   name: string;
   teacherId?: string; // empty = whole school
   onStudents: () => void;
   onRecords: () => void;
-  onOpenRecord?: (assignmentId: string) => void;
   onAttendance: () => void;
   onSchedule: () => void;
 }
 
-export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onOpenRecord, onAttendance, onSchedule }) => {
+export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onAttendance, onSchedule }) => {
   const { state, getSubjectById, getSectionName } = useSchool();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -54,36 +52,13 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
 
   return (
     <div className="space-y-4">
-      {onOpenRecord && mine.some((a) => a.active) && (
-        <section className="rounded-2xl bg-[#12305c] p-4">
-          <h2 className="mb-3 text-lg font-bold text-white">Class Record</h2>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {mine.filter((a) => a.active).map((a) => (
-              <button key={a.id} type="button" onClick={() => onOpenRecord(a.id)} className="rounded-xl bg-white px-4 py-3 text-left hover:bg-[#eef4ff]">
-                <div className="text-sm font-bold text-[#0f2748]">{getSubjectById(a.subjectId)?.title ?? 'Subject'}</div>
-                <div className="text-xs text-[#5a6a86]">{getSectionName(a.sectionId)} · Open →</div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <section className="overflow-hidden rounded-3xl bg-cover bg-center text-white" style={{ backgroundImage: `linear-gradient(90deg, rgba(12,30,66,.95), rgba(12,30,66,.7)), url(${building})` }}>
-        <div className="flex flex-wrap items-end justify-between gap-3 p-5">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-[#e6c45c]">{state.meta.name} · Senior High School</div>
-            <h1 className="text-3xl font-extrabold">Dashboard</h1>
-          </div>
-          <div className="flex divide-x divide-white/25 rounded-xl border border-white/25">
-            {[['Teacher', name], ['School year', state.meta.schoolYear]].map(([k, v]) => (
-              <div key={k} className="px-4 py-2"><div className="text-[10px] font-bold uppercase text-white/60">{k}</div><div className="text-sm font-bold">{v}</div></div>
-            ))}
-          </div>
+      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">{greeting}, {name}</h1>
+          <p className="mt-1 text-sm text-[#5a6a86]">{fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
         </div>
-        <div className="mx-3 mb-3 rounded-xl border border-l-8 border-[#c8952c] bg-gradient-to-r from-[#0f2a5c] to-[#1d4a9e] p-5">
-          <h2 className="text-2xl font-bold sm:text-3xl">{greeting}, <span className="inline-block rounded-full bg-[#f6c84c] px-4 py-1 text-[#2b1d03]">{name}</span></h2>
-          <p className="mt-2 text-sm text-white/85">{fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · Philippine Time</p>
-        </div>
-      </section>
+        <span className="rounded-full bg-[#fdf3d3] px-4 py-2 text-sm font-bold text-[#5c4300]">S.Y. {state.meta.schoolYear}</span>
+      </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([n, label, go], i) => (

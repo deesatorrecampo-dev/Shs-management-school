@@ -386,7 +386,7 @@
 
 /* Floating chat: stack list above thread so nothing is squeezed */
 .gp-chat-panel section { display: flex !important; flex-direction: column; min-height: 0 !important; overflow: visible !important; }
-.gp-chat-panel section > div:first-child { flex: none; max-height: 150px; overflow-y: auto; border-right: 0 !important; }
+.gp-chat-panel section > div:first-child { flex: none; max-height: 55dvh; overflow-y: auto; border-right: 0 !important; }
 .gp-chat-panel section > div { min-width: 0; }
 .gp-chat-panel .overflow-y-auto.flex-1 { max-height: 45dvh; }
 

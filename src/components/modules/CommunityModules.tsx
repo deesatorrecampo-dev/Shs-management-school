@@ -1,4 +1,4 @@
-import { AttachPhoto, MessageContent, markSeen } from '../ChatExtras';
+import { AttachPhoto, MessageContent, markSeen, readSeen } from '../ChatExtras';
 import { SubjectOptions } from '../Extras';
 import { ClassProgram } from '../ClassProgram';
 import { BulkLrn } from '../BulkLrn';
@@ -506,6 +506,7 @@ interface LearnerMessagesModuleProps {
   learnerId?: string;
   initialAssignmentId?: string;
   initialChannel?: 'private' | 'group';
+  compact?: boolean; // chat bubble: show the list or the conversation, not both
 }
 
 export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
@@ -514,6 +515,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
   learnerId,
   initialAssignmentId,
   initialChannel = 'group',
+  compact = false,
 }) => {
   const {
     state,
@@ -719,6 +721,21 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
   const myActorId = mode === 'learner' ? learnerId : mode === 'teacher' ? teacherId : 'admin';
   useEffect(() => { markSeen(`l:${myActorId}`); }, [myActorId, state.chatMessages]);
 
+  // Unread per conversation: messages from others since this conversation was last opened.
+  const [baseSeen] = useState(() => readSeen(`l:${myActorId}`));
+  const openKey = activeGroup ? `g:${activeGroup.key}` : activePrivate ? `p:${activePrivate.key}` : '';
+  useEffect(() => { if (openKey) markSeen(`${myActorId}:${openKey}`); }, [myActorId, openKey, threadMessages.length]);
+  const unreadFor = (assignmentId: string, peerLearnerId?: string) => {
+    const key = peerLearnerId ? `p:${assignmentId}::${peerLearnerId}` : `g:${assignmentId}`;
+    if (key === openKey) return 0;
+    const since = readSeen(`${myActorId}:${key}`) || baseSeen;
+    return (state.chatMessages ?? []).filter((m) =>
+      m.assignmentId === assignmentId && m.senderId !== myActorId && !m.deleted && m.timestamp > since &&
+      (peerLearnerId ? m.channelType === 'private' && m.learnerId === peerLearnerId : m.channelType === 'group')
+    ).length;
+  };
+  const hasOpen = Boolean(openKey);
+
   const getSenderAvatar = (senderId: string, senderRole: string) => {
     if (senderRole === 'learner') return state.learners.find((l) => l.id === senderId)?.avatarDataUrl;
     if (senderRole === 'teacher' || senderRole === 'adviser') {
@@ -730,7 +747,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={compact ? 'hidden' : 'flex flex-wrap items-start justify-between gap-3'}>
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#0f2748]">
             {mode === 'learner' ? 'Messages & Subject Group Chats' : 'Learner Messages'}
@@ -761,7 +778,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
       </div>
 
       {/* Rounded pill search bar */}
-      <div className="gp-card p-1.5">
+      <div className={compact && hasOpen ? 'hidden' : 'gp-card p-1.5'}>
         <input
           type="text"
           value={search}
@@ -776,7 +793,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
       </div>
 
       {/* Private | Group chat switch buttons */}
-      <div className="flex items-center gap-2.5">
+      <div className={compact && hasOpen ? 'hidden' : 'flex items-center gap-2.5'}>
         <button
           type="button"
           onClick={() => {
@@ -809,7 +826,7 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
 
       {/* Split Conversation List + Chat Thread */}
       <section className="gp-card grid min-h-[440px] overflow-hidden md:grid-cols-[290px_1fr]">
-        <div className="max-h-[540px] divide-y divide-[#eef2f8] overflow-y-auto border-b border-[#e5ecf5] md:border-r md:border-b-0">
+        <div className={`max-h-[540px] divide-y divide-[#eef2f8] overflow-y-auto border-b border-[#e5ecf5] md:border-r md:border-b-0 ${compact && hasOpen ? 'hidden' : ''}`}>
           {channel === 'group' ? (
             groupConversations.length === 0 ? (
               <div className="p-5 text-xs text-[#5a6a86]">No subject group chats found.</div>
@@ -831,9 +848,9 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
                       </div>
                       <div className="truncate text-xs text-[#5a6a86]">{c.subtitle}</div>
                     </div>
-                    {c.count > 0 && (
-                      <span className="shrink-0 rounded-full bg-[#0f2748] px-2 py-0.5 font-mono text-[10px] font-bold text-[#fae28c]">
-                        {c.count}
+                    {unreadFor(c.assignmentId) > 0 && (
+                      <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {unreadFor(c.assignmentId)}
                       </span>
                     )}
                   </button>
@@ -863,9 +880,9 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
                       <div className="truncate text-[11px] text-[#5a6a86]">{c.subtitle}</div>
                     </div>
                   </div>
-                  {c.count > 0 && (
-                    <span className="shrink-0 rounded-full bg-[#0f2748] px-2 py-0.5 font-mono text-[10px] font-bold text-[#fae28c]">
-                      {c.count}
+                  {unreadFor(c.assignmentId, c.learnerId) > 0 && (
+                    <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      {unreadFor(c.assignmentId, c.learnerId)}
                     </span>
                   )}
                 </button>
@@ -875,13 +892,16 @@ export const LearnerMessagesModule: React.FC<LearnerMessagesModuleProps> = ({
         </div>
 
         {/* Thread panel */}
-        <div className="flex flex-col bg-[#fbfcfe]">
+        <div className={`flex-col bg-[#fbfcfe] ${compact && !hasOpen ? 'hidden' : 'flex'}`}>
           {!activeGroup && !activePrivate ? (
             <div className="p-6 text-sm text-[#5a6a86]">Select a conversation</div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3 border-b border-[#e5ecf5] bg-white px-5 py-3.5">
                 <div className="flex items-center gap-2.5 min-w-0">
+                  {compact && (
+                    <button type="button" onClick={() => setSelectedKey('')} className="shrink-0 rounded-full border border-[#d5deee] px-3 py-1 text-xs font-bold text-[#0f2748]">Back</button>
+                  )}
                   {channel === 'private' && activePrivate ? (
                     <AvatarCircle src={activePrivate.avatarUrl} name={activePrivate.title} size="sm" />
                   ) : (

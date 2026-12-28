@@ -6,6 +6,9 @@ export const markSeen = (key: string) => {
   try { localStorage.setItem(`gp_seen_${key}`, new Date().toISOString()); } catch { return; }
   window.dispatchEvent(new Event('gp-seen'));
 };
+export const readSeen = (key: string) => {
+  try { return localStorage.getItem(`gp_seen_${key}`) ?? ''; } catch { return ''; }
+};
 const listen = (cb: () => void) => {
   window.addEventListener('gp-seen', cb);
   return () => window.removeEventListener('gp-seen', cb);

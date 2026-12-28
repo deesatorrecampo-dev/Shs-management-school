@@ -1,4 +1,4 @@
-import { AttachPhoto, MessageContent, markSeen } from '../ChatExtras';
+import { AttachPhoto, MessageContent, markSeen, readSeen } from '../ChatExtras';
 import { AvatarCircle } from './CommunityModules';
 import { schoolWeek, weekInfo } from '../../utils/schoolWeek';
 import { DLL_LABEL } from '../DashboardCards';
@@ -575,12 +575,13 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
 interface FacultyChatProps {
   mode: 'teacher' | 'admin';
   teacherId?: string;
+  compact?: boolean;
 }
 
-export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId }) => {
+export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId, compact = false }) => {
   const { state, sendFacultyChatMessage } = useSchool();
   const selfId = mode === 'admin' ? 'admin' : teacherId ?? '';
-  const [activePeerKey, setActivePeerKey] = useState<string>('faculty-all');
+  const [activePeerKey, setActivePeerKey] = useState<string>(compact ? '' : 'faculty-all');
   const [draft, setDraft] = useState('');
 
   const messages = useMemo(() => state.facultyChatMessages ?? [], [state.facultyChatMessages]);
@@ -628,6 +629,17 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
     [messages, activePeer]
   );
 
+  // Unread per conversation: messages from others since this conversation was last opened.
+  const [baseSeen] = useState(() => readSeen(`f:${selfId}`));
+  const hasOpen = !compact || activePeerKey !== '';
+  const openKey = hasOpen ? activePeer?.peerKey ?? '' : '';
+  useEffect(() => { if (openKey) markSeen(`${selfId}:f:${openKey}`); }, [selfId, openKey, threadMessages.length]);
+  const unreadFor = (peerKey: string) => {
+    if (peerKey === openKey) return 0;
+    const since = readSeen(`${selfId}:f:${peerKey}`) || baseSeen;
+    return messages.filter((m) => m.peerKey === peerKey && m.senderId !== selfId && !m.deleted && m.timestamp > since).length;
+  };
+
   const [image, setImage] = useState('');
   const { unsendMessage } = useSchool();
   const handleSend = (e: React.FormEvent) => {
@@ -645,7 +657,7 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
 
   return (
     <div className="space-y-4">
-      <div>
+      <div className={compact ? 'hidden' : ''}>
         <h1 className="font-display text-2xl font-extrabold text-[#0f2748]">Faculty Chat Box</h1>
         <p className="mt-0.5 text-sm text-[#5a6a86]">
           Coordinate with fellow teachers, advisers, SHS Coordinator, and School Admin in real time.
@@ -654,13 +666,13 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
 
       <div className="gp-card grid min-h-[480px] overflow-hidden md:grid-cols-12">
         {/* Conversation list */}
-        <aside className="border-b border-[#e5ecf5] bg-[#f8fafd] md:col-span-4 md:border-r md:border-b-0">
+        <aside className={`border-b border-[#e5ecf5] bg-[#f8fafd] md:col-span-4 md:border-r md:border-b-0 ${compact && hasOpen ? 'hidden' : ''}`}>
           <div className="border-b border-[#e5ecf5] px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-[#334b6b]">
             Channels &amp; Colleagues
           </div>
           <div className="divide-y divide-[#eef2f8]">
             {peers.map((p) => {
-              const count = messages.filter((m) => m.peerKey === p.peerKey).length;
+              const count = unreadFor(p.peerKey);
               const active = p.peerKey === activePeer?.peerKey;
               return (
                 <button
@@ -692,9 +704,7 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
                   </div>
                   {count > 0 && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                        active ? 'bg-white/20 text-[#fae28c]' : 'bg-white text-[#14308f]'
-                      }`}
+                      className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white"
                     >
                       {count}
                     </span>
@@ -706,8 +716,11 @@ export const FacultyChatModule: React.FC<FacultyChatProps> = ({ mode, teacherId 
         </aside>
 
         {/* Active chat pane */}
-        <div className="flex flex-col md:col-span-8">
+        <div className={`flex-col md:col-span-8 ${hasOpen ? 'flex' : 'hidden'}`}>
           <div className="border-b border-[#e5ecf5] bg-white px-5 py-3">
+            {compact && (
+              <button type="button" onClick={() => setActivePeerKey('')} className="mb-2 rounded-full border border-[#d5deee] px-3 py-1 text-xs font-bold text-[#0f2748]">Back</button>
+            )}
             <div className="text-sm font-extrabold text-[#0f2748]">{activePeer?.label}</div>
             <div className="text-xs text-[#5a6a86]">{activePeer?.sub}</div>
           </div>

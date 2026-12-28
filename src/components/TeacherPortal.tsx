@@ -1042,7 +1042,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             teacherId={teacherId}
             onStudents={() => setTab('record')}
             onRecords={() => setTab('record')}
-            onOpenRecord={(id) => { setSelectedAssignmentId(id); setTab('record'); }}
             onAttendance={() => setTab('attendance')}
             onSchedule={() => setTab('schedule')}
           />
@@ -1209,7 +1208,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'adv-setup' && advisorySection && <BulkLearners sectionIds={[advisorySection.id]} />}
       {tab === 'lead-scheduler' && isGradeLeader && <ClassScheduleModule mode="leader" teacherId={teacherId} />}
       {tab !== 'messages' && tab !== 'faculty-chat' && (
-        <ChatBubble mode="teacher" teacherId={teacherId} unread={learnerMessagesCount + facultyChatCount} />
+        <ChatBubble mode="teacher" teacherId={teacherId} unread={learnerMessagesCount + facultyChatCount} facultyUnread={facultyChatCount} />
       )}
 
       {/* School Calendar & Personal Teaching Notebook */}

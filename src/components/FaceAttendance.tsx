@@ -27,6 +27,21 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   const [scanned, setScanned] = useState<string[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState('');
+  // Full screen camera. The CSS layer also covers browsers without the Fullscreen API (e.g. iPhone).
+  const [full, setFull] = useState(false);
+  const openFull = () => {
+    setFull(true);
+    box.current?.requestFullscreen?.().catch(() => {});
+  };
+  const closeFull = () => {
+    setFull(false);
+    if (document.fullscreenElement) void document.exitFullscreen();
+  };
+  useEffect(() => {
+    const change = () => { if (!document.fullscreenElement) setFull(false); };
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
   const video = useRef<HTMLVideoElement>(null);
   const announced = useRef(new Set<string>());
   const markRef = useRef<'P' | 'L'>('P');
@@ -331,15 +346,24 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
           )}
           <h2 className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-4 py-3 text-lg font-extrabold text-white sm:px-6 sm:py-5 sm:text-2xl">
             <span>{scan ? 'Face scan attendance' : 'Register face'}</span>
-            <button type="button" onClick={() => setMode('')} className="rounded-full bg-white/20 px-4 py-2 text-sm">Close</button>
+            <button type="button" onClick={() => { closeFull(); setMode(''); }} className="rounded-full bg-white/20 px-4 py-2 text-sm">Close</button>
           </h2>
           <div className="p-3 sm:p-5">
             <p className="mb-3 text-sm text-[#5a6a86]">{scan ? `${date} · ` : ''}{count} of {learners.length} registered{scan ? '' : '. Written consent from learner and parent/guardian is required.'}</p>
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-[3fr_2fr]">
               <div>
-                <div className="relative">
-                  <video ref={video} autoPlay muted playsInline className={`aspect-[3/4] max-h-[58vh] w-full rounded-2xl object-cover sm:aspect-video sm:max-h-none sm:object-contain bg-black ${mirror ? '-scale-x-100' : ''}`} />
-                  <canvas ref={overlay} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl object-cover sm:object-contain" />
+                <div className={full ? 'fixed inset-0 z-[55] h-[100dvh] w-screen bg-black' : 'relative'}>
+                  <video ref={video} autoPlay muted playsInline className={`bg-black ${full ? 'h-full w-full object-cover' : 'aspect-[3/4] max-h-[58vh] w-full rounded-2xl object-cover sm:aspect-video sm:max-h-none sm:object-contain'} ${mirror ? '-scale-x-100' : ''}`} />
+                  <canvas ref={overlay} aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${full ? '' : 'rounded-2xl sm:object-contain'}`} />
+                  {full && (
+                    <>
+                      <button type="button" onClick={closeFull} className="absolute right-3 top-[calc(env(safe-area-inset-top,0px)+12px)] rounded-full bg-black/60 px-4 py-2 text-sm font-bold text-white">Exit full screen</button>
+                      <div className="absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] space-y-2 text-center">
+                        {(warn && scan) || msg ? <p className={`rounded-xl px-4 py-3 text-sm font-bold text-white ${warn && scan ? 'bg-rose-700' : 'bg-black/60'}`}>{scan && warn ? warn : msg}</p> : null}
+                        {!scan && <button type="button" onClick={() => void capture()} className="w-full rounded-xl bg-[#1f4da8] px-4 py-4 text-sm font-extrabold text-white">Consent on file: capture &amp; next</button>}
+                      </div>
+                    </>
+                  )}
                 </div>
                 {scan && warn && (
                   <div role="alert" className="mt-2 rounded-xl border-2 border-rose-600 bg-rose-50 px-4 py-3 text-base font-extrabold text-rose-700">
@@ -356,7 +380,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 <div className="flex flex-wrap gap-2">
                   {!scan && <><button type="button" onClick={() => step(-1)} className={btn}>Back</button><button type="button" onClick={() => step(1)} className={btn}>Skip</button><button type="button" disabled={!faces[current]} onClick={() => void remove()} className={btn}>Delete face data</button></>}
                   <button type="button" onClick={toggleMirror} className={btn}>Flip view</button>
-                  <button type="button" onClick={() => void box.current?.requestFullscreen?.()} className={btn}>⛶ Full screen</button>
+                  <button type="button" onClick={openFull} className={btn}>⛶ Full screen</button>
                                   </div>
               </div>
               <div className="space-y-3">

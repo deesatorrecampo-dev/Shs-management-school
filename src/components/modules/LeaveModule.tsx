@@ -256,24 +256,12 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
 
   return (
     <div className="gp-scheduler space-y-5">
-      <header
-        className="relative overflow-hidden rounded-[28px] border border-white/20 p-5 text-white sm:p-7"
-        style={{
-          background: 'radial-gradient(55% 140% at 92% 10%, rgba(232,185,58,.45), transparent 60%), linear-gradient(135deg, #0f2748 0%, #14308f 55%, #0f2a5c 100%)',
-          boxShadow: 'inset 0 2px 0 rgba(255,255,255,.25), inset 0 -14px 26px rgba(0,0,0,.28), 0 6px 0 #d9a21b, 0 24px 40px rgba(15,39,72,.35)',
-        }}
-      >
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-white/0" />
-        <div className="relative flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#f6dc82] to-[#d9a21b] text-[#0f2748] shadow-[inset_0_2px_0_rgba(255,255,255,.7),0_8px_16px_rgba(0,0,0,.35)]">
-            <CalendarDays className="h-7 w-7" />
-          </div>
-          <div>
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#f6dc82]">Lapasan National High School</div>
-            <h1 className="font-display text-2xl font-extrabold drop-shadow-md sm:text-3xl">Leave Scheduler</h1>
-            <p className="mt-1 text-sm text-blue-100">Pick dates, see who is already out, file, then print Form 6.</p>
-          </div>
+      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">Leave Scheduler</h1>
+          <p className="mt-1 text-sm text-[#5a6a86]">Pick dates, see who is already out, file, then print Form 6.</p>
         </div>
+        <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
       </header>
 
       {forAction.length > 0 && (

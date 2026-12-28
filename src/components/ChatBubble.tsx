@@ -28,9 +28,9 @@ const useDrag = () => {
   return { style: { transform: `translate(${pos.x}px, ${pos.y}px)` }, handlers, moved };
 };
 
-interface Props { mode: 'admin' | 'teacher' | 'learner'; teacherId?: string; learnerId?: string; unread?: number }
+interface Props { mode: 'admin' | 'teacher' | 'learner'; teacherId?: string; learnerId?: string; unread?: number; facultyUnread?: number }
 
-export const ChatBubble: React.FC<Props> = ({ mode, teacherId, learnerId, unread = 0 }) => {
+export const ChatBubble: React.FC<Props> = ({ mode, teacherId, learnerId, unread = 0, facultyUnread = 0 }) => {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'learners' | 'faculty'>('learners');
   const button = useDrag();
@@ -50,14 +50,15 @@ export const ChatBubble: React.FC<Props> = ({ mode, teacherId, learnerId, unread
               {(['learners', 'faculty'] as const).map((v) => (
                 <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className={`flex-1 rounded-lg py-2 text-sm font-bold ${view === v ? 'bg-[#0f2748] text-white' : 'text-[#0f2748]'}`}>
                   {v === 'learners' ? 'Learners' : 'Faculty'}
+                  {v === 'faculty' && view !== 'faculty' && facultyUnread > 0 && <span className="ml-2 rounded-full bg-rose-600 px-1.5 text-xs text-white">{facultyUnread}</span>}
                 </button>
               ))}
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-auto p-2">
             {mode !== 'learner' && view === 'faculty'
-              ? <FacultyChatModule mode={mode as 'admin' | 'teacher'} teacherId={teacherId} />
-              : <LearnerMessagesModule mode={mode} teacherId={teacherId} learnerId={learnerId} />}
+              ? <FacultyChatModule compact mode={mode as 'admin' | 'teacher'} teacherId={teacherId} />
+              : <LearnerMessagesModule compact mode={mode} teacherId={teacherId} learnerId={learnerId} />}
           </div>
         </div>
       )}
