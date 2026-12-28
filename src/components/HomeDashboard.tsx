@@ -1,3 +1,4 @@
+import { dailyId } from '../utils/monthAttendance';
 import React, { useEffect, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { formatLearnerFullName } from '../utils/grading';
@@ -28,10 +29,12 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
 
   const mine = state.assignments.filter((a) => !teacherId || a.teacherId === teacherId);
   const ids = new Set(mine.map((a) => a.id));
+  const advisory = state.advisers.filter((a) => !teacherId || a.teacherId === teacherId);
+  const attendanceIds = new Set([...ids, ...advisory.map((a) => dailyId(a.sectionId))]);
   const sections = new Set(mine.map((a) => a.sectionId));
   const learners = state.learners.filter((l) => (!teacherId || sections.has(l.sectionId)) && (state.learnerStatuses?.[l.id]?.status ?? 'active') === 'active');
   const records = state.assessments.filter((a) => ids.has(a.assignmentId));
-  const absent = new Set(state.attendance.filter((r) => ids.has(r.assignmentId) && r.date === today && r.status === 'A').map((r) => r.learnerId)).size;
+  const absent = new Set(state.attendance.filter((r) => attendanceIds.has(r.assignmentId) && r.date === today && r.status === 'A').map((r) => r.learnerId)).size;
   const lacking = state.lackingItems.filter((i) => ids.has(i.assignmentId) && i.status !== 'cleared');
   const lackingLearners = state.learners.filter((l) => lacking.some((i) => i.learnerId === l.id));
 

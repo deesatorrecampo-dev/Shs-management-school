@@ -1,3 +1,4 @@
+import { dailyId } from '../../utils/monthAttendance';
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -751,26 +752,30 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
   }, [scopedSchedules, selectedSubjectFilter]);
 
   const scopedAssignmentIds = useMemo(() => {
+    // Whole-day attendance counts when no single subject is picked
+    const daily = (list: { sectionId: string }[]) => (selectedSubjectFilter === 'all' ? list.map((a) => dailyId(a.sectionId)) : []);
     if (role === 'teacher' && teacherId) {
-      return new Set(
-        state.assignments
+      return new Set([
+        ...daily(state.advisers.filter((a) => a.teacherId === teacherId)),
+        ...state.assignments
           .filter(
             (a) =>
               a.teacherId === teacherId &&
               (selectedSubjectFilter === 'all' || a.subjectId === selectedSubjectFilter)
           )
-          .map((a) => a.id)
-      );
+          .map((a) => a.id),
+      ]);
     }
     if (role === 'admin') {
-      return new Set(
-        state.assignments
+      return new Set([
+        ...daily(state.advisers),
+        ...state.assignments
           .filter((a) => selectedSubjectFilter === 'all' || a.subjectId === selectedSubjectFilter)
-          .map((a) => a.id)
-      );
+          .map((a) => a.id),
+      ]);
     }
     return new Set<string>();
-  }, [role, teacherId, state.assignments, selectedSubjectFilter]);
+  }, [role, teacherId, state.assignments, state.advisers, selectedSubjectFilter]);
 
   const depEdEntries = useMemo(() => state.depEdCalendar ?? [], [state.depEdCalendar]);
 

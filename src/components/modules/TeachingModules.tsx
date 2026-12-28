@@ -1,3 +1,5 @@
+import type { Assignment } from '../../types/school';
+import { dailyId, sectionSubmission } from '../../utils/monthAttendance';
 import { AncillaryInput, SubjectOptions } from '../Extras';
 import { printA4, downloadA4 } from '../../utils/a4';
 import { supabase } from '../../supabase';
@@ -1841,20 +1843,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const submitAttendanceToLis = guard(submitAttendanceToLisRaw);
 
   const availableAssignments = useMemo(() => {
+    const wholeDay = (a: { sectionId: string; teacherId: string }): Assignment => ({
+      id: dailyId(a.sectionId),
+      sectionId: a.sectionId,
+      subjectId: 'daily',
+      teacherId: a.teacherId,
+      schedule: '',
+      weights: { WW: 0, PT: 0, QA: 0 },
+      active: true,
+      createdAt: '',
+    });
     if (mode === 'teacher' && teacherId) {
+      // Advisers get one whole-day sheet for their section, plus the subjects they teach
       const own = state.assignments.filter((a) => a.teacherId === teacherId && a.active);
-      const adv = state.advisers.find((a) => a.teacherId === teacherId);
-      if (adv) {
-        const advClasses = state.assignments.filter(
-          (a) => a.sectionId === adv.sectionId && a.active
-        );
-        const map = new Map(own.map((a) => [a.id, a]));
-        advClasses.forEach((a) => map.set(a.id, a));
-        return Array.from(map.values());
-      }
-      return own;
+      return [...state.advisers.filter((a) => a.teacherId === teacherId).map(wholeDay), ...own];
     }
-    return state.assignments;
+    return [...state.advisers.map(wholeDay), ...state.assignments];
   }, [state.assignments, state.advisers, mode, teacherId]);
 
   const [sectionFilter, setSectionFilter] = useState<string>('all');
@@ -1886,18 +1890,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     filteredAssignments[0] ??
     availableAssignments[0];
 
+  const isWholeDay = activeAsgn?.id === dailyId(activeAsgn?.sectionId ?? '');
+  const subjectName = (a: Assignment) =>
+    a.id === dailyId(a.sectionId) ? 'Whole Day (Advisory)' : getSubjectById(a.subjectId)?.title ?? 'Subject';
+
+  // Only the selected class's section, so counts never mix sections
   const learners = useMemo(() => {
     if (!activeAsgn) return [];
-    if (sectionFilter === 'all') {
-      const secIds = new Set(availableAssignments.map((a) => a.sectionId));
-      return state.learners
-        .filter((l) => secIds.has(l.sectionId))
-        .sort((a, b) => a.lastName.localeCompare(b.lastName));
-    }
     return state.learners
       .filter((l) => l.sectionId === activeAsgn.sectionId)
       .sort((a, b) => a.lastName.localeCompare(b.lastName));
-  }, [state.learners, activeAsgn, sectionFilter, availableAssignments]);
+  }, [state.learners, activeAsgn]);
 
   const statusMap = useMemo(() => {
     const map = new Map<string, { status: AttendanceStatus; note?: string }>();
@@ -2033,22 +2036,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   const currentSubmission = useMemo(() => {
     if (!activeAsgn) return undefined;
+    if (activeAsgn.id === dailyId(activeAsgn.sectionId)) return sectionSubmission(state, activeAsgn.sectionId, selectedMonthKey);
     return (state.attendanceSubmissions ?? []).find(
       (s) =>
         s.sectionId === activeAsgn.sectionId &&
         s.assignmentId === activeAsgn.id &&
         s.monthKey === selectedMonthKey
     );
-  }, [state.attendanceSubmissions, activeAsgn, selectedMonthKey]);
+  }, [state, activeAsgn, selectedMonthKey]);
 
   const allSubmissions = useMemo(
     () => state.attendanceSubmissions ?? [],
     [state.attendanceSubmissions]
   );
 
-  const subTitle = activeAsgn ? getSubjectById(activeAsgn.subjectId)?.title ?? 'Subject' : 'Subject';
-  const sectionLabel =
-    sectionFilter === 'all' ? 'All sections' : getSectionName(sectionFilter);
+  const subTitle = activeAsgn ? subjectName(activeAsgn) : 'Subject';
+  const sectionLabel = activeAsgn ? getSectionName(activeAsgn.sectionId) : 'Section';
 
   const dailyReportText = useMemo(() => {
     const lines = [
@@ -2251,7 +2254,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               Deadline: {state.meta.attendanceDeadlineDay ?? 30}th of month
               {state.meta.attendanceAutoSubmit !== false ? ' · Auto-submit ON' : ''}
             </span>
-            {currentSubmission ? (
+            {isWholeDay && (currentSubmission ? (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                   currentSubmission.status === 'verified'
@@ -2271,14 +2274,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
                 Not yet submitted
               </span>
-            )}
+            ))}
           </div>
-          <p className="mt-0.5 text-xs text-[#5a6a86]">
+          {isWholeDay && (
+            <p className="mt-0.5 text-xs text-[#5a6a86]">
             {currentSubmission
               ? `Last sent by ${currentSubmission.submittedByName} · ${currentSubmission.summary.present} Present, ${currentSubmission.summary.absent} Absent, ${currentSubmission.summary.droppedOrTransferred} Drop/Trans`
               : `Please submit before the ${state.meta.attendanceDeadlineDay ?? 30}th. If not submitted on time, attendance auto-submits automatically to the LIS Coordinator / Admin.`}
           </p>
+          )}
         </div>
+        {isWholeDay ? (
         <button
           type="button"
           disabled={!activeAsgn}
@@ -2304,6 +2310,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <Send className="h-3.5 w-3.5" />
           {currentSubmission ? 'Re-Submit to LIS / Admin' : 'Submit Attendance to LIS / Admin'}
         </button>
+        ) : (
+          <p className="max-w-xs text-xs font-semibold text-[#5a6a86]">
+            Subject attendance is kept for your class record. The class adviser submits the Whole Day attendance once per section.
+          </p>
+        )}
       </section>
 
       {/* Admin Verification Queue for Submitted Attendance Sheets */}
@@ -2411,7 +2422,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             >
               {filteredAssignments.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {getSubjectById(a.subjectId)?.title ?? 'Subject'}
+                  {subjectName(a)} · {getSectionName(a.sectionId)}
                 </option>
               ))}
             </select>

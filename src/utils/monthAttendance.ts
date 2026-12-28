@@ -13,18 +13,30 @@ export interface MonthLearner {
   from: string; // first date that counts for a learner who transferred in this month
 }
 
+/** Whole-day attendance of an advisory section is kept apart from subject attendance. */
+export const dailyId = (sectionId: string) => `daily-${sectionId}`;
+
+/** The section's monthly submission. Older ones made by the adviser from a subject class still count. */
+export function sectionSubmission(state: SchoolState, sectionId: string, month: string) {
+  const adviserId = state.advisers.find((a) => a.sectionId === sectionId)?.teacherId;
+  const list = (state.attendanceSubmissions ?? []).filter((x) => x.sectionId === sectionId && x.monthKey === month);
+  return list.find((x) => x.assignmentId === dailyId(sectionId)) ??
+    list.find((x) => adviserId && (x.submittedBy === adviserId || state.assignments.find((a) => a.id === x.assignmentId)?.teacherId === adviserId));
+}
+
 export function monthAttendance(state: SchoolState, sectionId: string, month: string) {
   const adviserId = state.advisers.find((a) => a.sectionId === sectionId)?.teacherId;
-  const sent = (state.attendanceSubmissions ?? []).filter((x) =>
-    x.sectionId === sectionId && x.monthKey === month && adviserId &&
-    (x.submittedBy === adviserId || state.assignments.find((a) => a.id === x.assignmentId)?.teacherId === adviserId));
-  const own = state.assignments.filter((a) => a.sectionId === sectionId && a.teacherId === adviserId).map((a) => a.id);
-  const ids = sent.length ? sent.map((x) => x.assignmentId) : own;
+  const submission = sectionSubmission(state, sectionId, month);
   const roster = state.learners.filter((l) => l.sectionId === sectionId);
   const inSection = new Set(roster.map((l) => l.id));
-  const records = ids
-    .map((id) => state.attendance.filter((r) => r.assignmentId === id && r.date.startsWith(month) && inSection.has(r.learnerId) && ![0, 6].includes(new Date(`${r.date}T12:00:00`).getDay())))
-    .sort((a, b) => b.length - a.length)[0] ?? [];
+  const recordsOf = (id: string) => state.attendance.filter((r) => r.assignmentId === id && r.date.startsWith(month) && inSection.has(r.learnerId) && ![0, 6].includes(new Date(`${r.date}T12:00:00`).getDay()));
+  // Whole-day marks are the source. Days before the first one come from the adviser's subject class, as before.
+  const daily = recordsOf(dailyId(sectionId));
+  const firstDaily = state.attendance.filter((r) => r.assignmentId === dailyId(sectionId)).map((r) => r.date).sort()[0];
+  const own = state.assignments.filter((a) => a.sectionId === sectionId && a.teacherId === adviserId).map((a) => a.id);
+  const ids = submission && submission.assignmentId !== dailyId(sectionId) ? [submission.assignmentId] : own;
+  const older = ids.map(recordsOf).sort((a, b) => b.length - a.length)[0] ?? [];
+  const records = [...older.filter((r) => !firstDaily || r.date < firstDaily), ...daily];
   const days = [...new Set(records.map((r) => r.date))].sort();
 
   const learners: MonthLearner[] = roster.flatMap((learner) => {
@@ -44,5 +56,5 @@ export function monthAttendance(state: SchoolState, sectionId: string, month: st
   const isEnrolled = (l: MonthLearner, date: string) => l.counted && date >= l.from;
   const isPresent = (l: MonthLearner, date: string) => isEnrolled(l, date) && !['A', 'E'].includes(l.marks.get(date) ?? 'P');
   const unmarked = days.reduce((n, d) => n + learners.filter((l) => isEnrolled(l, d) && !l.marks.has(d)).length, 0);
-  return { adviserId, submitted: sent.length > 0, days, learners, isEnrolled, isPresent, unmarked };
+  return { adviserId, submitted: Boolean(submission), days, learners, isEnrolled, isPresent, unmarked };
 }

@@ -1,3 +1,4 @@
+import { sectionSubmission } from '../utils/monthAttendance';
 import { HomeDashboard } from './HomeDashboard';
 import { FinalGrades } from './FinalGrades';
 import { officialSubject } from '../utils/ecrWeights';
@@ -371,20 +372,16 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const myCurrentMonthKey = new Date().toLocaleDateString('en-CA').slice(0, 7);
   const currentMonthLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const attendanceDeadlineDay = state.meta.attendanceDeadlineDay ?? 30;
-  const unsubmittedAttendance = useMemo(
+  // Only advisers submit, once per advisory section
+  const unsubmittedSections = useMemo(
     () =>
-      myAssignments.filter(
-        (a) =>
-          !(state.attendanceSubmissions ?? []).some(
-            (s) => s.assignmentId === a.id && s.monthKey === myCurrentMonthKey
-          )
+      state.advisers.filter(
+        (a) => a.teacherId === teacherId && !sectionSubmission(state, a.sectionId, myCurrentMonthKey)
       ),
-    [myAssignments, state.attendanceSubmissions, myCurrentMonthKey]
+    [state, teacherId, myCurrentMonthKey]
   );
-  const unsubmittedAttendanceCount = unsubmittedAttendance.length;
-  const pendingClassNames = unsubmittedAttendance
-    .map((a) => `${getSubjectById(a.subjectId)?.title ?? 'Subject'} (${getSectionName(a.sectionId)})`)
-    .join(', ');
+  const unsubmittedAttendanceCount = unsubmittedSections.length;
+  const pendingClassNames = unsubmittedSections.map((a) => `Section ${getSectionName(a.sectionId)}`).join(', ');
   const pendingGradeApprovalsCount = useMemo(() => {
     if (!advisorySection) return 0;
     const secAsgnIds = new Set(
@@ -1064,7 +1061,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                       Monthly Attendance Deadline: {attendanceDeadlineDay}th of the month
                     </div>
                     <div className="text-amber-800">
-                      {unsubmittedAttendanceCount} class(es) pending submission. Auto-submit triggers after the deadline.
+                      {unsubmittedAttendanceCount} advisory section(s) pending submission. Auto-submit triggers after the deadline.
                     </div>
                   </div>
                   <button

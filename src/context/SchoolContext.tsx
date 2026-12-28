@@ -1,3 +1,4 @@
+import { dailyId, sectionSubmission } from '../utils/monthAttendance';
 import { officialSubject } from '../utils/ecrWeights';
 import { DEPED_TERMS_2026, hasUnsetTermDates, termOn, termName } from '../utils/terms';
 import { merge3, sameData } from '../utils/merge';
@@ -2895,7 +2896,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
       const month = new Date(`${payload.monthKey}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       const asgn = state.assignments.find((a) => a.id === payload.assignmentId);
-      const subject = (asgn && getSubjectById(asgn.subjectId)?.title) || 'Class';
+      const subject = (asgn && getSubjectById(asgn.subjectId)?.title) || 'Whole Day';
       notify(`${month} attendance submitted: ${subject}, Section ${getSectionName(payload.sectionId)}.`, 'success');
     },
     [getActorInfo, notify, state.assignments, getSubjectById, getSectionName]
@@ -3160,11 +3161,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           list.map((s) => `${s.assignmentId}::${s.monthKey}`)
         );
         const created: AttendanceSubmission[] = [];
-        prev.assignments
-          .filter((a) => a.active)
+        prev.advisers
+          .map((adv) => ({ id: dailyId(adv.sectionId), sectionId: adv.sectionId }))
           .forEach((a) => {
             const k = `${a.id}::${targetMonthKey}`;
-            if (existingKeys.has(k)) return;
+            if (existingKeys.has(k) || sectionSubmission(prev, a.sectionId, targetMonthKey)) return;
             const secLearners = prev.learners.filter((l) => l.sectionId === a.sectionId);
             const monthRecords = prev.attendance.filter(
               (r) => r.assignmentId === a.id && r.date.startsWith(targetMonthKey)
@@ -3224,13 +3225,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const today = new Date();
     if (today.getDate() > deadlineDay) {
       const mk = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-      const hasMissing = state.assignments.some(
-        (a) =>
-          a.active &&
-          !(state.attendanceSubmissions ?? []).some(
-            (s) => s.assignmentId === a.id && s.monthKey === mk
-          )
-      );
+      const hasMissing = state.advisers.some((a) => !sectionSubmission(state, a.sectionId, mk));
       if (hasMissing) {
         runAutoAttendanceSubmit(mk);
       }
