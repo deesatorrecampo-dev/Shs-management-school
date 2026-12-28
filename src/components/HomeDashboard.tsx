@@ -52,12 +52,12 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
 
   return (
     <div className="space-y-4">
-      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">{greeting}, {name}</h1>
-          <p className="mt-1 text-sm text-[#5a6a86]">{fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+      <header className="gp-faculty-banner relative flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
+        <div className="relative min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-white sm:text-3xl">{greeting}, {name}</h1>
+          <p className="mt-1 text-sm font-bold text-[#f6dc82]">{fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
         </div>
-        <span className="rounded-full bg-[#fdf3d3] px-4 py-2 text-sm font-bold text-[#5c4300]">S.Y. {state.meta.schoolYear}</span>
+        <span className="relative rounded-full bg-white px-4 py-2 text-sm font-extrabold text-[#0f2748]">S.Y. {state.meta.schoolYear}</span>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

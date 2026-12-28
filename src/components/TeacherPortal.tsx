@@ -1047,6 +1047,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           />
 
           <>
+          <BirthdayBanner />
           <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
           {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
           <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
@@ -1097,7 +1098,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             </div>
           )}
 
-          <BirthdayBanner />
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
           </>
 

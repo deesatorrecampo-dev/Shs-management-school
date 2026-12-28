@@ -400,8 +400,8 @@ export const AdminPortal: React.FC = () => {
             onSchedule={() => setTab('class-record')}
           />
           <>
-          <AnnouncementSpotlight audience="faculty" />
           <BirthdayBanner />
+          <AnnouncementSpotlight audience="faculty" />
           <AnnouncementsFeed mode="admin" />
           </>
 

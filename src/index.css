@@ -409,3 +409,21 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
 .gp-scheduler, .gp-scheduler * { font-family: "Figtree", ui-sans-serif, system-ui, sans-serif !important; letter-spacing: normal !important; }
 .gp-scheduler .font-extrabold { font-weight: 700; }
 .gp-scheduler .font-bold { font-weight: 600; }
+
+/* Faculty dashboard banner: sunrise arcs over ruled paper, in the portal's navy and gold */
+.gp-faculty-banner {
+  min-height: 150px;
+  background:
+    repeating-radial-gradient(circle at 100% 0, transparent 0 26px, rgba(246,220,130,.22) 26px 30px),
+    radial-gradient(circle at 100% 0, rgba(232,185,58,.75), transparent 45%),
+    repeating-linear-gradient(0deg, transparent 0 23px, rgba(255,255,255,.07) 23px 24px),
+    linear-gradient(120deg, #0f2748 0%, #14308f 60%, #2a5fb5 100%);
+  border-bottom: 6px solid #d9a21b;
+}
+/* Birthday card: confetti dots on royal blue */
+.gp-party {
+  background:
+    radial-gradient(circle, #f6dc82 3px, transparent 4px) 0 0 / 67px 53px,
+    radial-gradient(circle, rgba(255,255,255,.55) 2px, transparent 3px) 23px 31px / 47px 61px,
+    linear-gradient(135deg, #14308f, #0f2748);
+}
