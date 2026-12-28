@@ -3444,10 +3444,9 @@ export const UserManagementModule: React.FC<{
             <div>
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">Official LRN</label>
               <input
-                required
                 value={lForm.lrn}
                 onChange={(e) => setLForm({ ...lForm, lrn: e.target.value })}
-                placeholder="12 digits"
+                placeholder="12 digits (optional)"
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm"
               />
             </div>

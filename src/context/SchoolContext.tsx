@@ -1725,13 +1725,13 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       guardianContact: string;
     }) => {
       const cleanedLrn = payload.lrn.trim().replace(/\s+/g, '');
-      if (!/^\d{6,14}$/.test(cleanedLrn)) {
+      if (cleanedLrn && !/^\d{6,14}$/.test(cleanedLrn)) {
         return { ok: false, error: 'LRN must contain 6 to 14 digits.' };
       }
       if (!payload.firstName.trim() || !payload.lastName.trim()) {
         return { ok: false, error: 'First name and last name are required.' };
       }
-      if (state.learners.some((l) => l.lrn === cleanedLrn)) {
+      if (cleanedLrn && state.learners.some((l) => l.lrn === cleanedLrn)) {
         return { ok: false, error: 'A learner account with this LRN already exists.' };
       }
       const actor = getActorInfo();
@@ -1801,7 +1801,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const skipped: number[] = [];
       const made: Learner[] = [];
       rows.forEach((r, i) => {
-        if (!/^\d{6,14}$/.test(r.lrn) || !r.firstName || !r.lastName || lrns.has(r.lrn)) return skipped.push(i + 1);
+        if ((r.lrn && (!/^\d{6,14}$/.test(r.lrn) || lrns.has(r.lrn))) || !r.firstName || !r.lastName) return skipped.push(i + 1);
         const portalUsername = generatePortalUsername(r.firstName, r.lastName, names);
         names.push(portalUsername);
         lrns.add(r.lrn);

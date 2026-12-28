@@ -426,7 +426,7 @@ export function parseClassRecordSheet(
   const byLrn = new Map<string, Learner>();
   const byName = new Map<string, Learner>();
   for (const l of learners) {
-    byLrn.set(cleanDigits(l.lrn), l);
+    if (l.lrn) byLrn.set(cleanDigits(l.lrn), l);
     byName.set(normalizeText(`${l.lastName} ${l.firstName}`), l);
     byName.set(normalizeText(`${l.firstName} ${l.lastName}`), l);
     byName.set(normalizeText(formatLearnerFullName(l)), l);

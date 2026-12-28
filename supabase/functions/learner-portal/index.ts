@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   const list = (key: string): Row[] => (Array.isArray(s[key]) ? s[key] : []);
 
   const learner = list('learners').find((l) =>
-    (String(l.portalUsername ?? '').toLowerCase() === username || l.lrn === username.replace(/-/g, '')) &&
+    (String(l.portalUsername ?? '').toLowerCase() === username || (!!l.lrn && l.lrn === username.replace(/-/g, ''))) &&
     String(l.portalPin ?? '').toUpperCase() === pin);
   if (!learner) {
     await db.from('portal_login_attempts').insert({ username });

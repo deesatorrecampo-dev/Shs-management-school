@@ -67,14 +67,14 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
     const lrn = lrns[i] ?? '';
     const typedBirth = births[i] && births[i] !== '-' ? births[i] : '';
     const birthDate = typedBirth ? parseBirthDate(typedBirth) : '';
-    const error = !/^\d{6,14}$/.test(lrn) ? 'LRN must be 6 to 14 digits'
-      : taken.has(lrn) || lrns.indexOf(lrn) !== i ? 'LRN already used'
+    const error = lrn && !/^\d{6,14}$/.test(lrn) ? 'LRN must be 6 to 14 digits'
+      : lrn && (taken.has(lrn) || lrns.indexOf(lrn) !== i) ? 'LRN already used'
         : !lastName || !firstName ? 'Write the name as Last, First, Middle'
           : birthDate === null ? 'Birthdate not understood'
             : '';
     return { error, data: { lrn, lastName, firstName, middleInitial, gender, birthDate: birthDate || undefined } };
   });
-  const mismatch = lrns.length !== names.length
+  const mismatch = lrns.length && lrns.length !== names.length
     ? `LRN has ${lrns.length} line(s) but Names has ${names.length}. They must be equal.`
     : births.length && births.length !== names.length
       ? `Birthdate has ${births.length} line(s) but Names has ${names.length}. Put - where there is none.`
@@ -111,7 +111,7 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
         <SpecSelect section={state.sections.find((s) => s.id === sectionId)} value={spec} onChange={setSpec}
           className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm" />
       </div>
-      {box('LRN', '(one per line)', lrnText, setLrnText, '127943100001\n127943100002')}
+      {box('LRN', '(optional; one per line, - if none)', lrnText, setLrnText, '127943100001\n127943100002')}
       {box('Names', '(Last, First, Middle)', nameText, setNameText, 'Dela Cruz, Juan, Santos\nReyes, Pedro, -')}
       {box('Birthdate', '(optional, MM/DD/YYYY)', birthText, setBirthText, '03/15/2009\n-')}
       {mismatch && <p role="alert" className="mb-2 text-xs font-bold text-red-700">{mismatch}</p>}

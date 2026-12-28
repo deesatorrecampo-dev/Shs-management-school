@@ -1484,10 +1484,9 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
             <div className="grid gap-2 sm:grid-cols-2">
               <input
                 type="text"
-                required
                 value={lrn}
                 onChange={(e) => setLrn(e.target.value)}
-                placeholder="12-digit LRN"
+                placeholder="12-digit LRN (optional)"
                 className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-mono"
               />
               <select
