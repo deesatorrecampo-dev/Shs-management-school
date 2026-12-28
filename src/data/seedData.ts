@@ -1,3 +1,4 @@
+import { TVL_TRACK } from '../utils/tracks';
 import { SchoolState } from '../types/school';
 
 // Live production storage key (drops legacy prototype/demo cached data)
@@ -120,6 +121,7 @@ export function createSeedState(): SchoolState {
     facultyChatMessages: [],
     medicalRequests: [],
     trackConfigs: [
+      TVL_TRACK,
       {
         id: 'trk-academic',
         name: 'Academic',

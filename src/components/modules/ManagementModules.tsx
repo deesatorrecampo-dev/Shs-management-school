@@ -1,10 +1,12 @@
+import { SpecPicker, SpecSelect } from '../SpecControls';
+import { sectionSpecLabel, specFields, tracksFor } from '../../utils/tracks';
 import { todayIso as currentDate } from '../../utils/today';
 import { BulkFaculty, BulkLearners, SubjectOptions } from '../Extras';
 import { schoolWeek } from '../../utils/schoolWeek';
 import { BulkLrn } from '../BulkLrn';
 import { SubjectActions, SectionActions } from '../ClassSetupActions';
 import { scheduleLabel } from '../../utils/scheduleLabel';
-import { FacultyLoginControls, BulkFacultyLogins } from '../FacultyLoginControls';
+import { FacultyLoginControls, BulkFacultyLogins, DeleteFacultyButton } from '../FacultyLoginControls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -96,7 +98,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     addTeacher,
     addSubject,
     addSection,
-    setSectionAdviser,
+    addSectionAdviser,
+    removeSectionAdviser,
     setTeacherGradeLeader,
     setTeacherShsCoordinator,
     getEffectivePermissions,
@@ -152,8 +155,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
   const [showSecModal, setShowSecModal] = useState(false);
   const [secName, setSecName] = useState('');
   const [secGrade, setSecGrade] = useState('Grade 11');
-  const [secTrack, setSecTrack] = useState(state.trackConfigs[0]?.name ?? 'Academic');
-  const [secSpec, setSecSpec] = useState(state.trackConfigs[0]?.specializations[0] ?? 'GAS');
+  const [secTrack, setSecTrack] = useState('Academic');
+  const [secSpecs, setSecSpecs] = useState<string[]>([]);
   const [secRoom, setSecRoom] = useState('');
   const [secErr, setSecErr] = useState('');
 
@@ -256,7 +259,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       name: secName,
       gradeLevel: secGrade,
       track: secTrack,
-      specialization: secSpec,
+      ...specFields(secSpecs),
       room: secRoom || 'TBD',
     });
     if (!res.ok) {
@@ -506,7 +509,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                 Tracks &amp; Specializations Configuration
               </div>
               <p className="text-[11px] text-[#5a6a86]">
-                Configure the 2 SHS tracks (Academic &amp; TechPro) and their specializations. Updates feed Section creation and Monthly Enrollment reports.
+                Grade 11: Academic or TechPro. Grade 12: TVL or Academic. Edit their specializations here. Updates feed Section creation and Monthly Enrollment reports.
               </p>
             </div>
             <div className="grid gap-4 p-5 md:grid-cols-2">
@@ -585,7 +588,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {state.sections.map((sec) => {
               const count = state.learners.filter((l) => l.sectionId === sec.id).length;
-              const adv = state.advisers.find((a) => a.sectionId === sec.id);
               const subjCount = state.assignments.filter(
                 (a) => a.sectionId === sec.id && a.active
               ).length;
@@ -601,7 +603,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       </h3>
                       <div className="text-xs text-[#5a6a86]">
                         <strong>{sec.track}</strong>
-                        {sec.specialization ? ` · ${sec.specialization}` : ''}
+                        {sectionSpecLabel(sec) ? ` · ${sectionSpecLabel(sec)}` : ''}
                       </div>
                     </div>
                     <span className="rounded-full bg-[#eef4ff] px-2.5 py-1 font-mono text-[11px] font-bold text-[#14308f]">
@@ -620,7 +622,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                     <div className="col-span-2 truncate">
                       <span className="text-[#5a6a86]">Adviser:</span>{' '}
                       <strong className="text-[#0f2748]">
-                        {adv ? getTeacherName(adv.teacherId) : 'Unassigned'}
+                        {state.advisers.filter((a) => a.sectionId === sec.id).map((a) => getTeacherName(a.teacherId)).join(', ') || 'Unassigned'}
                       </strong>
                     </div>
                   </div>
@@ -655,21 +657,29 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       {sec.gradeLevel} · {sec.track} · {learnerCount} learners
                     </div>
                   </div>
-                  <select
-                    aria-label={`Adviser for ${sec.name}`}
-                    value={adv?.teacherId ?? ''}
-                    onChange={(e) => {
-                      if (e.target.value) setSectionAdviser(sec.id, e.target.value);
-                    }}
-                    className="w-full max-w-[260px] rounded-xl border border-[#cfdceb] bg-white px-3.5 py-2 text-sm font-bold text-[#0f2748] focus:border-[#14308f] focus:outline-none"
-                  >
-                    <option value="">Select adviser...</option>
-                    {state.teachers.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name} ({t.employeeId})
-                      </option>
+                  <div className="w-full max-w-[280px] space-y-1.5">
+                    {state.advisers.filter((a) => a.sectionId === sec.id).map((a) => (
+                      <div key={a.teacherId} className="flex items-center justify-between gap-2 rounded-xl bg-[#eef4ff] px-3 py-1.5 text-xs font-bold text-[#0f2748]">
+                        {getTeacherName(a.teacherId)}
+                        <button type="button" onClick={() => removeSectionAdviser(sec.id, a.teacherId)} aria-label={`Remove adviser ${getTeacherName(a.teacherId)}`} className="text-rose-700">✕</button>
+                      </div>
                     ))}
-                  </select>
+                    <select
+                      aria-label={`Add adviser for ${sec.name}`}
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) addSectionAdviser(sec.id, e.target.value);
+                      }}
+                      className="w-full rounded-xl border border-[#cfdceb] bg-white px-3.5 py-2 text-sm font-bold text-[#0f2748] focus:border-[#14308f] focus:outline-none"
+                    >
+                      <option value="">+ Add adviser...</option>
+                      {state.teachers.filter((t) => !state.advisers.some((a) => a.sectionId === sec.id && a.teacherId === t.id)).map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.employeeId})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               );
             })}
@@ -1131,7 +1141,11 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">Grade Level</label>
               <select
                 value={secGrade}
-                onChange={(e) => setSecGrade(e.target.value)}
+                onChange={(e) => {
+                  setSecGrade(e.target.value);
+                  const options = tracksFor(state.trackConfigs, e.target.value).map((t) => t.name);
+                  if (!options.includes(secTrack)) { setSecTrack(options[0]); setSecSpecs([]); }
+                }}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
               >
                 <option value="Grade 11">Grade 11</option>
@@ -1145,35 +1159,20 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               <select
                 value={secTrack}
                 onChange={(e) => {
-                  const nextTrack = e.target.value;
-                  setSecTrack(nextTrack);
-                  const found = state.trackConfigs.find((tr) => tr.name === nextTrack);
-                  setSecSpec(found?.specializations[0] ?? '');
+                  setSecTrack(e.target.value);
+                  setSecSpecs([]);
                 }}
                 className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]"
               >
-                {state.trackConfigs.map((tr) => (
+                {tracksFor(state.trackConfigs, secGrade).map((tr) => (
                   <option key={tr.id} value={tr.name}>
                     {tr.name}
                   </option>
                 ))}
               </select>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[#334b6b]">Specialization</label>
-              <select
-                value={secSpec}
-                onChange={(e) => setSecSpec(e.target.value)}
-                className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]"
-              >
-                {(
-                  state.trackConfigs.find((tr) => tr.name === secTrack)?.specializations ?? []
-                ).map((sp) => (
-                  <option key={sp} value={sp}>
-                    {sp}
-                  </option>
-                ))}
-              </select>
+            <div className="sm:col-span-2">
+              <SpecPicker options={state.trackConfigs.find((tr) => tr.name === secTrack)?.specializations ?? []} value={secSpecs} onChange={setSecSpecs} />
             </div>
           </div>
           <div>
@@ -2926,6 +2925,10 @@ export const UserManagementModule: React.FC<{
     setTeacherShsCoordinator,
     regenerateLearnerCredentials,
     generateSectionCredentials,
+    deleteTeacher,
+    teacherDeleteBlock,
+    deleteLearner,
+    setLearnerSpecialization,
     recordGeneratedForm,
     notify,
   } = useSchool();
@@ -2954,6 +2957,7 @@ export const UserManagementModule: React.FC<{
     birthDate: '',
     gender: 'Female' as 'Male' | 'Female',
     sectionId: state.sections[0]?.id ?? '',
+    specialization: '',
     guardianName: '',
     guardianRelation: 'Mother',
     guardianContact: '',
@@ -3161,7 +3165,7 @@ export const UserManagementModule: React.FC<{
                 <thead>
                   <tr className="border-b border-[#e5ecf5] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
                     <th className="px-5 py-3">Learner</th>
-                    <th className="px-4 py-3">Section</th>
+                    <th className="px-4 py-3">Section &amp; Specialization</th>
                     <th className="px-4 py-3">Auto Username</th>
                     <th className="px-4 py-3">Password</th>
                     <th className="px-5 py-3 text-right">Actions</th>
@@ -3187,6 +3191,9 @@ export const UserManagementModule: React.FC<{
                         </td>
                         <td className="px-4 py-3 text-xs font-semibold text-[#334b6b]">
                           {getSectionName(l.sectionId)}
+                          <SpecSelect section={state.sections.find((s) => s.id === l.sectionId)} value={l.specialization ?? ''}
+                            onChange={(v) => setLearnerSpecialization(l.id, v)} label={`Specialization of ${formatLearnerFullName(l)}`}
+                            className="mt-1 block max-w-[200px] rounded-lg border border-[#cfdceb] bg-white px-2 py-1 text-xs font-bold text-[#0f2748]" />
                         </td>
                         <td className="px-4 py-3 font-mono text-xs font-extrabold text-[#14308f]">
                           {l.portalUsername}
@@ -3224,6 +3231,14 @@ export const UserManagementModule: React.FC<{
                           >
                             <RefreshCw className="h-3 w-3" />
                             Regenerate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => window.confirm(`Delete the account of ${formatLearnerFullName(l)}? This cannot be undone.`) && deleteLearner(l.id)}
+                            className="ml-2 inline-flex items-center gap-1 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Delete
                           </button>
                         </td>
                       </tr>
@@ -3342,6 +3357,7 @@ export const UserManagementModule: React.FC<{
                       </td>
                       <td className="px-4 py-3">
                         <FacultyLoginControls teacher={t} />
+                        <DeleteFacultyButton teacher={t} blocked={teacherDeleteBlock(t.id)} onDelete={() => deleteTeacher(t.id)} />
                       </td>
                     </tr>
                   );
@@ -3448,7 +3464,7 @@ export const UserManagementModule: React.FC<{
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">Section</label>
               <select
                 value={lForm.sectionId}
-                onChange={(e) => setLForm({ ...lForm, sectionId: e.target.value })}
+                onChange={(e) => setLForm({ ...lForm, sectionId: e.target.value, specialization: '' })}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
               >
                 {state.sections.map((s) => (
@@ -3459,6 +3475,8 @@ export const UserManagementModule: React.FC<{
               </select>
             </div>
           </div>
+          <SpecSelect section={state.sections.find((s) => s.id === lForm.sectionId)} value={lForm.specialization}
+            onChange={(v) => setLForm({ ...lForm, specialization: v })} />
           <div className="grid grid-cols-5 gap-2">
             <div className="col-span-2">
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">First Name</label>

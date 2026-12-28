@@ -1,3 +1,4 @@
+import { onePerSection } from './tracks';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { SchoolState, Learner } from '../types/school';
 import { monthAttendance } from './monthAttendance';
@@ -94,7 +95,7 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     return row;
   });
 
-  const advisers = new Set(state.advisers.map((a) => a.teacherId));
+  const advisers = new Set(onePerSection(state.advisers).map((a) => a.teacherId));
   const others: Sf4Row[] = state.teachers.filter((t) => !advisers.has(t.id)).map((t) => {
     const taught = state.assignments.find((a) => a.teacherId === t.id && a.active);
     const grade = t.gradeLeaderLevel || state.sections.find((s) => s.id === taught?.sectionId)?.gradeLevel || 'Grade 11';

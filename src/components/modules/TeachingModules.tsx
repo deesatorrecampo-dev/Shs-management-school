@@ -1,3 +1,4 @@
+import { onePerSection } from '../../utils/tracks';
 import { todayIso as currentDate } from '../../utils/today';
 import type { Assignment } from '../../types/school';
 import { dailyId, sectionSubmission } from '../../utils/monthAttendance';
@@ -1859,7 +1860,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       const own = state.assignments.filter((a) => a.teacherId === teacherId && a.active);
       return [...state.advisers.filter((a) => a.teacherId === teacherId).map(wholeDay), ...own];
     }
-    return [...state.advisers.map(wholeDay), ...state.assignments];
+    return [...onePerSection(state.advisers).map(wholeDay), ...state.assignments];
   }, [state.assignments, state.advisers, mode, teacherId]);
 
   const [sectionFilter, setSectionFilter] = useState<string>('all');

@@ -1,3 +1,5 @@
+import { SpecPicker } from './SpecControls';
+import { sectionSpecs, specFields, tracksFor } from '../utils/tracks';
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -74,21 +76,20 @@ export const SectionActions: React.FC<{ section: Section }> = ({ section }) => {
         <Modal title="Edit section" onClose={() => setDraft(null)} onSave={() => updateSection(draft) && setDraft(null)}>
           <Label text="Section name"><input className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Label>
           <Label text="Grade level">
-            <select className={field} value={draft.gradeLevel} onChange={(e) => setDraft({ ...draft, gradeLevel: e.target.value })}>
+            <select className={field} value={draft.gradeLevel} onChange={(e) => {
+              const options = tracksFor(state.trackConfigs, e.target.value).map((t) => t.name);
+              const keep = options.includes(draft.track);
+              setDraft({ ...draft, gradeLevel: e.target.value, ...(keep ? {} : { track: options[0], ...specFields([]) }) });
+            }}>
               {Array.from(new Set(['Grade 11', 'Grade 12', draft.gradeLevel])).map((g) => <option key={g}>{g}</option>)}
             </select>
           </Label>
           <Label text="Track">
-            <select className={field} value={draft.track} onChange={(e) => setDraft({ ...draft, track: e.target.value, specialization: '' })}>
-              {Array.from(new Set([...state.trackConfigs.map((t) => t.name), draft.track])).map((t) => <option key={t}>{t}</option>)}
+            <select className={field} value={draft.track} onChange={(e) => setDraft({ ...draft, track: e.target.value, ...specFields([]) })}>
+              {Array.from(new Set([...tracksFor(state.trackConfigs, draft.gradeLevel).map((t) => t.name), draft.track])).map((t) => <option key={t}>{t}</option>)}
             </select>
           </Label>
-          <Label text="Specialization">
-            <select className={field} value={draft.specialization ?? ''} onChange={(e) => setDraft({ ...draft, specialization: e.target.value })}>
-              <option value="">None</option>
-              {Array.from(new Set([...(track?.specializations ?? []), draft.specialization].filter(Boolean) as string[])).map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </Label>
+          <SpecPicker options={track?.specializations ?? []} value={sectionSpecs(draft)} onChange={(v) => setDraft({ ...draft, ...specFields(v) })} />
           <Label text="Room"><input className={field} value={draft.room} onChange={(e) => setDraft({ ...draft, room: e.target.value })} /></Label>
         </Modal>
       )}

@@ -18,10 +18,10 @@ export const dailyId = (sectionId: string) => `daily-${sectionId}`;
 
 /** The section's monthly submission. Older ones made by the adviser from a subject class still count. */
 export function sectionSubmission(state: SchoolState, sectionId: string, month: string) {
-  const adviserId = state.advisers.find((a) => a.sectionId === sectionId)?.teacherId;
+  const advisers = state.advisers.filter((a) => a.sectionId === sectionId).map((a) => a.teacherId);
   const list = (state.attendanceSubmissions ?? []).filter((x) => x.sectionId === sectionId && x.monthKey === month);
   return list.find((x) => x.assignmentId === dailyId(sectionId)) ??
-    list.find((x) => adviserId && (x.submittedBy === adviserId || state.assignments.find((a) => a.id === x.assignmentId)?.teacherId === adviserId));
+    list.find((x) => advisers.includes(x.submittedBy) || advisers.includes(state.assignments.find((a) => a.id === x.assignmentId)?.teacherId ?? ''));
 }
 
 export function monthAttendance(state: SchoolState, sectionId: string, month: string) {

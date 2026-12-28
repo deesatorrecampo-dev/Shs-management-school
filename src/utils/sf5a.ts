@@ -1,3 +1,4 @@
+import { sectionSpecLabel } from './tracks';
 import type { jsPDF as JsPDF } from 'jspdf';
 import { FormSignatories, Learner, SchoolState, TermId } from '../types/school';
 
@@ -187,7 +188,7 @@ export function drawSf5a(
   field('Grade Level', section.gradeLevel, 605, 607, 686, 454);
   field('Section', section.name, 755, 757, 1028, 454);
   field('Track and Strand', track, 140, 142, 511, 487);
-  field('Course (only for TVL)', /tvl|tech/i.test(section.track) ? section.specialization ?? '' : '', 682, 694, 1028, 487);
+  field('Course (only for TVL)', /tvl|tech/i.test(section.track) ? sectionSpecLabel(section) : '', 682, 694, 1028, 487);
 
   /* ---------- Learner table (flows onto as many pages as needed) ---------- */
   const cols = [25, 58, 153, 343, 482, 607, 720];

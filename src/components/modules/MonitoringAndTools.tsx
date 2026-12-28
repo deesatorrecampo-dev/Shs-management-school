@@ -1,3 +1,4 @@
+import { onePerSection } from '../../utils/tracks';
 import { todayIso } from '../../utils/today';
 import { dailyId } from '../../utils/monthAttendance';
 import React, { useMemo, useState } from 'react';
@@ -769,7 +770,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
     }
     if (role === 'admin') {
       return new Set([
-        ...daily(state.advisers),
+        ...daily(onePerSection(state.advisers)),
         ...state.assignments
           .filter((a) => selectedSubjectFilter === 'all' || a.subjectId === selectedSubjectFilter)
           .map((a) => a.id),

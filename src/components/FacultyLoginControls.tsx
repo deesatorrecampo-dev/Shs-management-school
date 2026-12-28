@@ -60,6 +60,32 @@ export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }
   );
 };
 
+export const DeleteFacultyButton: React.FC<{ teacher: Teacher; blocked: string; onDelete: () => void }> = ({ teacher, blocked, onDelete }) => {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (blocked) return window.alert(blocked);
+    if (!window.confirm(`Delete the faculty account of ${teacher.name}? Their login, adviser role and class tags will be removed. This cannot be undone.`)) return;
+    if (supabase) {
+      setBusy(true);
+      const { error } = await supabase.functions.invoke('faculty-accounts', {
+        body: { action: 'remove', teacher: { ...teacher, employeeId: teacher.employeeId || teacher.id } },
+      });
+      setBusy(false);
+      if (error) {
+        const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
+        // Having no login yet is fine; any other failure would leave a working login behind.
+        if (detail?.error !== 'This faculty member has no code login.') return window.alert(`Not deleted: ${detail?.error ?? error.message}`);
+      }
+    }
+    onDelete();
+  };
+  return (
+    <button type="button" disabled={busy} onClick={() => void run()} className="mt-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+      {busy ? 'Deleting…' : 'Delete account'}
+    </button>
+  );
+};
+
 // Creates only missing logins; existing passwords are never reset. Downloads a CSV.
 export async function createFacultyLogins(teachers: Teacher[], onStatus: (s: string) => void) {
   if (!supabase) return onStatus('Cloud is not set up, so logins were not created.');

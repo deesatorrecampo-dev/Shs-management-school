@@ -1,3 +1,4 @@
+import { sectionSpecLabel } from '../utils/tracks';
 // Class Program laid out like the school's Excel "General Class Program".
 import React, { useRef, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
@@ -71,18 +72,18 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
     BREAKS.filter((b) => !entries.some((e) => minutes(e.startTime) < b.to && minutes(e.endTime) > b.from)).forEach((b) =>
       bands.set(`${b.from}-${b.to}`, b)
     );
-    const adviser = state.advisers.find((a) => a.sectionId === sec.id);
+    const advisers = state.advisers.filter((a) => a.sectionId === sec.id);
     return (
       <table key={sec.id} className="w-full min-w-[560px] border-collapse self-start text-[11px] font-bold text-black print:min-w-0 print:text-[8px]">
         <thead>
           <tr>
             <th colSpan={7} className={`${cell} text-sm uppercase`}>
-              {sec.track}: {sec.specialization ? `${sec.specialization} - ` : ''}{sec.name}
+              {sec.track}: {sectionSpecLabel(sec) ? `${sectionSpecLabel(sec)} - ` : ''}{sec.name}
             </th>
           </tr>
           <tr>
             <th colSpan={7} className={`${cell} bg-[#ff33cc] text-sm uppercase`}>
-              Adviser: {adviser ? getTeacherName(adviser.teacherId) : ''}
+              Adviser: {advisers.map((a) => getTeacherName(a.teacherId)).join(' / ')}
             </th>
           </tr>
           <tr>

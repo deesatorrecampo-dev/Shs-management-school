@@ -72,7 +72,8 @@ export interface Section {
   name: string;
   gradeLevel: string;
   track: string;
-  specialization?: string; // e.g. 'HUMSS', 'GAS', 'CSS / ICT', 'STEM', 'HE'
+  specialization?: string; // set only when the section has exactly one
+  specializations?: string[]; // everything offered in this section
   room: string;
 }
 
@@ -113,6 +114,7 @@ export interface Learner {
   sf9Comments?: Partial<Record<TermId, string>>; // adviser's remarks on the report card
   gender: 'Male' | 'Female';
   sectionId: string;
+  specialization?: string;
   guardianName: string;
   guardianRelation: string;
   guardianContact: string;

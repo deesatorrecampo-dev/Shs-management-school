@@ -1,3 +1,4 @@
+import { SpecSelect } from '../SpecControls';
 import { AttachPhoto, MessageContent, markSeen, readSeen } from '../ChatExtras';
 import { SubjectOptions } from '../Extras';
 import { ClassProgram } from '../ClassProgram';
@@ -1258,6 +1259,8 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
     addAssignment,
     deleteAssignment,
     addLearner,
+    deleteLearner,
+    setLearnerSpecialization,
     notify,
   } = useSchool();
 
@@ -1278,6 +1281,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const [guardianName, setGuardianName] = useState('');
+  const [spec, setSpec] = useState('');
 
   if (!section) {
     return (
@@ -1334,6 +1338,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
       birthDate,
       gender,
       sectionId: section.id,
+      specialization: spec || undefined,
       guardianName: guardianName.trim() || 'Parent / Guardian',
       guardianRelation: 'Parent',
       guardianContact: 'N/A',
@@ -1526,6 +1531,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                 placeholder="Guardian Name"
                 className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs"
               />
+              <SpecSelect section={section} value={spec} onChange={setSpec} />
             </div>
             <button type="submit" className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">
               + Add Learner to {section.name}
@@ -1546,9 +1552,17 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#f1f5fb] px-2 py-0.5 text-[10px] font-bold text-[#4d6282]">
-                  {l.gender}
-                </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <SpecSelect section={section} value={l.specialization ?? ''} onChange={(v) => setLearnerSpecialization(l.id, v)}
+                    label={`Specialization of ${formatLearnerFullName(l)}`}
+                    className="max-w-[140px] rounded-lg border border-[#cfdceb] bg-white px-2 py-1 text-[11px] font-bold text-[#0f2748]" />
+                  <span className="rounded-full bg-[#f1f5fb] px-2 py-0.5 text-[10px] font-bold text-[#4d6282]">{l.gender}</span>
+                  <button type="button" title="Delete learner account" aria-label={`Delete ${formatLearnerFullName(l)}`}
+                    onClick={() => window.confirm(`Delete the account of ${formatLearnerFullName(l)}? This cannot be undone.`) && deleteLearner(l.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -1,3 +1,4 @@
+import { learnerSpec } from './tracks';
 import type { jsPDF as JsPDF } from 'jspdf';
 import { FormSignatories, Learner, SchoolState, Section, TermId } from '../types/school';
 import { monthAttendance } from './monthAttendance';
@@ -180,7 +181,8 @@ export function drawSf9(
   text('LRN:', 46.6, 158.4); text(learner.lrn, 82, 158, 'bold'); h(165.8, 80.3, 164.1);
   text('Grade:', 224, 158.4); text(section.gradeLevel.replace(/grade\s*/i, ''), 263.5, 158, 'bold', 'center'); h(165.8, 249, 277.9);
   text('Section:', 278.5, 158.4); text(section.name, 333.5, 158, 'bold', 'center', 46); h(165.8, 309.5, 357.5);
-  const track = `TechPro${section.specialization ? ` - ${section.specialization}` : ''}`;
+  const spec = learnerSpec(learner, section);
+  const track = `TechPro${spec ? ` - ${spec}` : ''}`;
   text('Track (SHS only):', 46.6, 167.4); text(track, 108, 167, 'bold', 'left', 248); h(174.7, 106.1, 357.5);
 
   text('Dear Parents,', 46.6, 185.3);

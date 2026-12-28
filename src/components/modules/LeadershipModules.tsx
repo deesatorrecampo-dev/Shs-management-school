@@ -1,3 +1,4 @@
+import { learnerSpec, sectionSpecLabel, sectionSpecs } from '../../utils/tracks';
 import { todayIso } from '../../utils/today';
 import React, { useMemo, useState } from 'react';
 import {
@@ -683,7 +684,7 @@ export const JdvpMonitoringModule: React.FC = () => {
         r.learner.gender,
         r.section?.name ?? '',
         r.section?.track ?? '',
-        r.section?.specialization ?? '',
+        learnerSpec(r.learner, r.section),
         r.record?.programType ?? '—',
         r.record?.partnerName ?? '',
         r.record?.supervisorName ?? '',
@@ -873,7 +874,7 @@ export const JdvpMonitoringModule: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-[11px] text-[#5a6a86]">
-                          {section?.name} · {section?.specialization || section?.track}
+                          {section?.name} · {learnerSpec(learner, section) || section?.track}
                         </div>
                       </td>
                       <td className="px-3 py-3">
@@ -1141,7 +1142,7 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       return {
         section: sec,
         track: sec.track || 'Academic',
-        specialization: sec.specialization || sec.track || 'General',
+        specialization: sectionSpecLabel(sec) || sec.track || 'General',
         baseM,
         baseF,
         tiM,
@@ -1171,7 +1172,23 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
         sections: number;
       }
     >();
-    for (const r of sectionRows) {
+    const parts = sectionRows.flatMap((r) => {
+      const specs = sectionSpecs(r.section);
+      if (specs.length < 2) return [r];
+      const roster = state.learners.filter((l) => l.sectionId === r.section.id
+        && (state.learnerStatuses?.[l.id]?.status ?? 'active') === 'active');
+      const names = new Map(roster.map((l) => [l.id, learnerSpec(l, r.section) || 'No specialization yet']));
+      const split = [...new Set(names.values())].map((name) => {
+        const mine = roster.filter((l) => names.get(l.id) === name);
+        const male = mine.filter((l) => l.gender === 'Male').length;
+        return { ...r, specialization: name, activeM: male, activeF: mine.length - male, activeTotal: mine.length };
+      });
+      // Manual adjustments are per section, so any difference is shown on its own line.
+      const m = r.activeM - split.reduce((n, x) => n + x.activeM, 0);
+      const f = r.activeF - split.reduce((n, x) => n + x.activeF, 0);
+      return m || f ? [...split, { ...r, specialization: 'Manual adjustment', activeM: m, activeF: f, activeTotal: m + f }] : split;
+    });
+    for (const r of parts) {
       const key = `${r.track}::${r.specialization}`;
       const existing = map.get(key) ?? {
         track: r.track,
@@ -1188,7 +1205,7 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       map.set(key, existing);
     }
     return Array.from(map.values());
-  }, [sectionRows]);
+  }, [sectionRows, state.learners, state.learnerStatuses]);
 
   const grandTotal = useMemo(() => {
     const male = sectionRows.reduce((s, r) => s + r.activeM, 0);
@@ -1219,7 +1236,7 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       sectionId: sec.id,
       gradeLevel: sec.gradeLevel,
       track: sec.track,
-      specialization: sec.specialization || sec.track,
+      specialization: sectionSpecLabel(sec) || sec.track,
       ...adj,
     });
     setEditingSecId(null);
@@ -1544,7 +1561,7 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
         open={Boolean(editingSecId)}
         onClose={() => setEditingSecId(null)}
         title={`Update Enrollment — ${monthLabel}`}
-        subtitle={editingSection ? `${editingSection.name} · ${editingSection.track} (${editingSection.specialization || ''})` : ''}
+        subtitle={editingSection ? `${editingSection.name} · ${editingSection.track} (${sectionSpecLabel(editingSection)})` : ''}
       >
         <form onSubmit={handleSaveAdj} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">

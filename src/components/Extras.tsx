@@ -1,3 +1,4 @@
+import { SpecSelect } from './SpecControls';
 import { termName } from '../utils/terms';
 import { formatLearnerFullName } from '../utils/grading';
 import { parseFacultyList } from '../utils/facultyList';
@@ -49,6 +50,7 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
   const [result, setResult] = useState('');
   const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const sectionId = pick || sectionIds[0] || '';
+  const [spec, setSpec] = useState('');
 
   const lrns = pastedLines(lrnText).map((x) => x.replace(/\D/g, ''));
   const names = pastedLines(nameText);
@@ -98,13 +100,15 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
       <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Add many learners (paste, one per line)</summary>
       <p className="my-2 text-xs text-[#506581]">Line 1 of every box is the same learner. Do all the males first, then switch to Female and do the females.</p>
       <div className="mb-2 flex flex-wrap gap-2">
-        <select aria-label="Section" value={sectionId} onChange={(e) => setPick(e.target.value)} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
+        <select aria-label="Section" value={sectionId} onChange={(e) => { setPick(e.target.value); setSpec(''); }} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
           {state.sections.filter((s) => sectionIds.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <select aria-label="Sex" value={gender} onChange={(e) => setGender(e.target.value as 'Male' | 'Female')} className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm">
           <option>Male</option>
           <option>Female</option>
         </select>
+        <SpecSelect section={state.sections.find((s) => s.id === sectionId)} value={spec} onChange={setSpec}
+          className="rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm" />
       </div>
       {box('LRN', '(one per line)', lrnText, setLrnText, '127943100001\n127943100002')}
       {box('Names', '(Last, First, Middle)', nameText, setNameText, 'Dela Cruz, Juan, Santos\nReyes, Pedro, -')}
@@ -125,7 +129,7 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
         type="button"
         disabled={!good.length || !!mismatch || good.length !== rows.length || !sectionId}
         onClick={() => {
-          const r = addLearnersBulk(good.map((x) => x.data), sectionId);
+          const r = addLearnersBulk(good.map((x) => ({ ...x.data, specialization: spec || undefined })), sectionId);
           setResult(`${r.added} ${gender.toLowerCase()} account(s) created.`);
           setLrnText('');
           setNameText('');

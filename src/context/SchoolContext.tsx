@@ -1,3 +1,4 @@
+import { ensureTracks, onePerSection } from '../utils/tracks';
 import { dailyId, sectionSubmission } from '../utils/monthAttendance';
 import { officialSubject } from '../utils/ecrWeights';
 import { DEPED_TERMS_2026, hasUnsetTermDates, termOn, termName } from '../utils/terms';
@@ -131,7 +132,12 @@ interface SchoolContextValue {
     weights: GradeWeights;
   }) => { ok: boolean; error?: string };
   reassignTeacher: (assignmentId: string, newTeacherId: string) => void;
-  setSectionAdviser: (sectionId: string, teacherId: string) => void;
+  addSectionAdviser: (sectionId: string, teacherId: string) => void;
+  removeSectionAdviser: (sectionId: string, teacherId: string) => void;
+  deleteTeacher: (teacherId: string) => boolean;
+  teacherDeleteBlock: (teacherId: string) => string;
+  deleteLearner: (learnerId: string) => boolean;
+  setLearnerSpecialization: (learnerId: string, specialization: string) => void;
   setTeacherGradeLeader: (teacherId: string, gradeLevel: string) => void;
   setTeacherShsCoordinator: (teacherId: string, isCoordinator: boolean) => void;
   saveLeaveRequest: (request: LeaveRequest) => void;
@@ -153,9 +159,10 @@ interface SchoolContextValue {
     isShsCoordinator?: boolean;
   }) => { ok: boolean; error?: string };
   updateLearnerDetails: (patches: Record<string, LearnerDetails>) => void;
-  addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female'; birthDate?: string }[], sectionId: string) => { added: number; skipped: number[] };
+  addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female'; birthDate?: string; specialization?: string }[], sectionId: string) => { added: number; skipped: number[] };
   getLearnerLogin: () => { username: string; pin: string } | null;
   addLearner: (payload: {
+    specialization?: string;
     lrn: string;
     firstName: string;
     lastName: string;
@@ -465,7 +472,7 @@ function loadInitialState(): SchoolState {
             : seed.gradeApprovals,
           trackConfigs:
             Array.isArray(parsed.trackConfigs) && parsed.trackConfigs.length > 0
-              ? parsed.trackConfigs
+              ? ensureTracks(parsed.trackConfigs)
               : seed.trackConfigs,
           leaveRequests: Array.isArray(parsed.leaveRequests) ? parsed.leaveRequests : [],
           plusPoints:
@@ -599,6 +606,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const applyRemotePayload = (payload: unknown) => {
       if (!active || !payload || typeof payload !== 'object') return;
       const remote = { ...createSeedState(), ...(payload as Partial<SchoolState>) } as SchoolState;
+      remote.trackConfigs = ensureTracks(remote.trackConfigs);
       const firstLoad = hydratedUserRef.current !== authUser.id;
       const base = lastPushedRef.current ? JSON.parse(lastPushedRef.current) : undefined;
       lastPushedRef.current = JSON.stringify(remote);
@@ -690,7 +698,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (readError) break;
 
         const base = lastPushedRef.current ? JSON.parse(lastPushedRef.current) : undefined;
-        const merged = (row?.payload ? merge3(base, local, row.payload) : local) as SchoolState;
+        const saved = row?.payload as SchoolState | undefined;
+        if (saved) saved.trackConfigs = ensureTracks(saved.trackConfigs);
+        const merged = (saved ? merge3(base, local, saved) : local) as SchoolState;
         const next = {
           slice_key: 'workspace',
           payload: merged,
@@ -1363,22 +1373,22 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [state.assignments, getTeacherName, getSectionName, getSubjectById, getActorInfo, notify]
   );
 
-  const setSectionAdviser = useCallback(
+  const addSectionAdviser = useCallback(
     (sectionId: string, teacherId: string) => {
       const secName = getSectionName(sectionId);
       const tName = getTeacherName(teacherId);
       const actor = getActorInfo();
 
       setState((prev) => {
-        const filtered = prev.advisers.filter(
-          (a) => a.sectionId !== sectionId && a.teacherId !== teacherId
-        );
+        // A teacher advises one section; a section can have several advisers (the first signs the forms).
+        if (prev.advisers.some((a) => a.sectionId === sectionId && a.teacherId === teacherId)) return prev;
+        const filtered = prev.advisers.filter((a) => a.teacherId !== teacherId);
         return {
           ...prev,
           advisers: [
             ...filtered,
             {
-              id: `adv-${sectionId}`,
+              id: `adv-${sectionId}-${teacherId}`,
               sectionId,
               teacherId,
               assignedAt: new Date().toISOString(),
@@ -1397,6 +1407,74 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [getSectionName, getTeacherName, getActorInfo, notify]
   );
+
+  const removeSectionAdviser = useCallback((sectionId: string, teacherId: string) => {
+    const actor = getActorInfo();
+    const details = `Removed ${getTeacherName(teacherId)} as Adviser of ${getSectionName(sectionId)}.`;
+    setState((prev) => ({
+      ...prev,
+      advisers: prev.advisers.filter((a) => !(a.sectionId === sectionId && a.teacherId === teacherId)),
+      activityLogs: appendLog(prev, { ...actor, action: 'Removed Section Adviser', category: 'adviser', sectionId, details }),
+    }));
+    notify('Adviser removed.');
+  }, [getActorInfo, getTeacherName, getSectionName, notify]);
+
+  // Deleting must never orphan saved scores or grades.
+  const teacherDeleteBlock = useCallback((teacherId: string) =>
+    state.assignments.some((a) => a.teacherId === teacherId && a.active
+      && (state.assessments.some((x) => x.assignmentId === a.id) || state.postedGrades.some((x) => x.assignmentId === a.id)))
+      ? 'Cannot delete: this teacher has classes with saved scores or grades. Reassign those classes first.' : '',
+  [state.assignments, state.assessments, state.postedGrades]);
+
+  const deleteTeacher = useCallback((teacherId: string) => {
+    const blocked = teacherDeleteBlock(teacherId);
+    if (blocked) { notify(blocked, 'warning'); return false; }
+    const actor = getActorInfo();
+    const details = `Deleted faculty account of ${getTeacherName(teacherId)}.`;
+    setState((prev) => ({
+      ...prev,
+      teachers: prev.teachers.filter((t) => t.id !== teacherId),
+      advisers: prev.advisers.filter((a) => a.teacherId !== teacherId),
+      assignments: prev.assignments.map((a) => (a.teacherId === teacherId ? { ...a, active: false } : a)),
+      activityLogs: appendLog(prev, { ...actor, action: 'Deleted Faculty', category: 'assignment', details }),
+    }));
+    if (authUser && supabase) {
+      void supabase.from('teachers').delete().eq('id', teacherId)
+        .then(({ error }) => { if (error) console.error('Supabase teacher delete error:', error.message); });
+    }
+    notify('Faculty account deleted.');
+    return true;
+  }, [teacherDeleteBlock, getActorInfo, getTeacherName, authUser, notify]);
+
+  const deleteLearner = useCallback((learnerId: string) => {
+    const learner = state.learners.find((l) => l.id === learnerId);
+    if (!learner) return false;
+    if (state.scores.some((s) => s.learnerId === learnerId && s.score !== null) || state.postedGrades.some((g) => g.learnerId === learnerId)) {
+      notify('Cannot delete: this learner has saved scores or grades. Set the status to Dropped or Transferred out instead.', 'warning');
+      return false;
+    }
+    const actor = getActorInfo();
+    setState((prev) => {
+      const { [learnerId]: _gone, ...learnerStatuses } = prev.learnerStatuses ?? {};
+      return {
+        ...prev,
+        learners: prev.learners.filter((l) => l.id !== learnerId),
+        attendance: prev.attendance.filter((r) => r.learnerId !== learnerId),
+        faceRegisteredIds: prev.faceRegisteredIds.filter((id) => id !== learnerId),
+        learnerStatuses,
+        activityLogs: appendLog(prev, { ...actor, action: 'Deleted Learner', category: 'learner', sectionId: learner.sectionId, details: `Deleted learner account of ${learner.lastName}, ${learner.firstName} (LRN ${learner.lrn}).` }),
+      };
+    });
+    notify('Learner account deleted.');
+    return true;
+  }, [state.learners, state.scores, state.postedGrades, getActorInfo, notify]);
+
+  const setLearnerSpecialization = useCallback((learnerId: string, specialization: string) => {
+    setState((prev) => ({
+      ...prev,
+      learners: prev.learners.map((l) => (l.id === learnerId ? { ...l, specialization: specialization || undefined } : l)),
+    }));
+  }, []);
 
   const saveLeaveRequest = useCallback((request: LeaveRequest) => {
     setState((prev) => {
@@ -1591,6 +1669,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       birthDate?: string;
       gender: 'Male' | 'Female';
       sectionId: string;
+      specialization?: string;
       guardianName: string;
       guardianRelation: string;
       guardianContact: string;
@@ -1622,6 +1701,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         birthDate: payload.birthDate || undefined,
         gender: payload.gender,
         sectionId: payload.sectionId,
+        specialization: payload.specialization || undefined,
         guardianName: payload.guardianName.trim() || 'Parent / Guardian',
         guardianRelation: payload.guardianRelation.trim() || 'Guardian',
         guardianContact: payload.guardianContact.trim() || 'Not provided',
@@ -3161,7 +3241,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           list.map((s) => `${s.assignmentId}::${s.monthKey}`)
         );
         const created: AttendanceSubmission[] = [];
-        prev.advisers
+        onePerSection(prev.advisers)
           .map((adv) => ({ id: dailyId(adv.sectionId), sectionId: adv.sectionId }))
           .forEach((a) => {
             const k = `${a.id}::${targetMonthKey}`;
@@ -4780,7 +4860,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         removeAssignment,
         addAssignment,
         reassignTeacher,
-        setSectionAdviser,
+        addSectionAdviser,
+        removeSectionAdviser,
+        deleteTeacher,
+        teacherDeleteBlock,
+        deleteLearner,
+        setLearnerSpecialization,
         setTeacherGradeLeader,
         setTeacherShsCoordinator,
         saveLeaveRequest,

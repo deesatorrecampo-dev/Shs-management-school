@@ -69,8 +69,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
   const learner = state.learners.find((l) => l.id === learnerId);
 
   const section = learner ? state.sections.find((s) => s.id === learner.sectionId) : undefined;
-  const adviserTag = section ? state.advisers.find((a) => a.sectionId === section.id) : undefined;
-  const adviserName = adviserTag ? getTeacherName(adviserTag.teacherId) : 'Not Assigned';
+  const adviserName = state.advisers.filter((a) => a.sectionId === section?.id).map((a) => getTeacherName(a.teacherId)).join(', ') || 'Not Assigned';
 
   const sectionAssignments = useMemo(() => {
     if (!learner) return [];

@@ -1,3 +1,4 @@
+import { sectionSpecLabel } from './tracks';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { SchoolState } from '../types/school';
 import { MonthLearner, monthAttendance } from './monthAttendance';
@@ -124,13 +125,13 @@ export function fillSf2(template: Uint8Array, state: SchoolState, sectionId: str
   const delta = n - 40;
 
   // Header, summary box and signatures.
-  const track = [section.track, section.specialization].filter((x, i, a) => x && a.indexOf(x) === i).join(' - ');
+  const track = [section.track, sectionSpecLabel(section)].filter((x, i, a) => x && a.indexOf(x) === i).join(' - ');
   const monthLabel = new Date(`${month}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const fixed: Record<string, Val> = {
     I5: state.meta.name, Y5: Number(state.meta.schoolId) || state.meta.schoolId, BH5: state.meta.division, BV5: state.meta.region,
     D7: 'Term', I7: termsInMonth(state.terms, month),
     U8: state.meta.schoolYear, I12: section.name, AN8: section.gradeLevel.replace(/\D/g, ''), BC7: track,
-    AD12: /tvl|tech/i.test(section.track) ? section.specialization ?? '' : '', BN11: monthLabel,
+    AD12: /tvl|tech/i.test(section.track) ? sectionSpecLabel(section) : '', BN11: monthLabel,
     BI40: `Month : ${monthLabel.split(' ')[0]}`, BO40: `No. of Days of Classes: ${classDays.length}`,
     BJ76: (state.teachers.find((t) => t.id === data.adviserId)?.name ?? '').toUpperCase(),
     BK80: formSignatories(state, 'SF2').headName.toUpperCase(),
