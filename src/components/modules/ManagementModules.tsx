@@ -1672,7 +1672,7 @@ export const IdGeneratorModule: React.FC = () => {
                 key={l.id}
                 className="print-break-inside-avoid overflow-hidden rounded-2xl border-2 border-[#0f2748] bg-white shadow-sm"
               >
-                <div className="bg-[#0f2748] px-4 py-3 text-center text-white">
+                <div className="bg-gradient-to-r from-[#0f2748] to-[#1e3e72] px-4 py-3 text-center text-white">
                   <SchoolSeals order="header" size="sm" onDark className="justify-center" />
                   <div className="mt-1.5 font-display text-xs font-extrabold tracking-wide">
                     {state.meta.name}
@@ -1712,7 +1712,7 @@ export const IdGeneratorModule: React.FC = () => {
                 key={t.id}
                 className="print-break-inside-avoid overflow-hidden rounded-2xl border-2 border-[#0f2748] bg-white shadow-sm"
               >
-                <div className="bg-[#0f2748] px-4 py-3 text-center text-white">
+                <div className="bg-gradient-to-r from-[#0f2748] to-[#1e3e72] px-4 py-3 text-center text-white">
                   <SchoolSeals order="header" size="sm" onDark className="justify-center" />
                   <div className="mt-1.5 font-display text-xs font-extrabold tracking-wide">
                     {state.meta.name}

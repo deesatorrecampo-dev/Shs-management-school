@@ -170,7 +170,7 @@ export const LoginView: React.FC = () => {
   if (step === 'welcome') {
     return (
       <div
-        className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#122033] bg-cover bg-center px-6 py-6 text-center text-white"
+        className="gp-ui relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#122033] bg-cover bg-center px-6 py-6 text-center text-white"
         style={{
           backgroundImage: `linear-gradient(180deg, rgba(16, 26, 38, 0.72) 0%, rgba(14, 24, 36, 0.62) 50%, rgba(10, 18, 29, 0.84) 100%), url(${buildingBg})`,
         }}
@@ -217,7 +217,7 @@ export const LoginView: React.FC = () => {
 
   return (
     <div
-      className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-y-auto bg-[#122033] bg-cover bg-center px-4 py-4 sm:px-6"
+      className="gp-ui relative flex min-h-[100dvh] flex-col items-center justify-center overflow-y-auto bg-[#122033] bg-cover bg-center px-4 py-4 sm:px-6"
       style={{
         backgroundImage: `linear-gradient(180deg, rgba(16, 26, 38, 0.78) 0%, rgba(14, 24, 36, 0.70) 50%, rgba(10, 18, 29, 0.88) 100%), url(${buildingBg})`,
       }}

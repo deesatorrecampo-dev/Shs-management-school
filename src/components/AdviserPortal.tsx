@@ -333,7 +333,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
         </section>
 
         <section className="print-surface gp-card overflow-hidden">
-          <div className="border-b border-[#e5ecf5] bg-white px-6 py-4">
+          <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-6 py-4">
             <h1 className="font-display text-lg font-extrabold text-[#0f2748]">
               {section.name} — {activeTerm} Consolidated Grade Summary
             </h1>
