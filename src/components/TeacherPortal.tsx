@@ -51,6 +51,7 @@ import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
 import { WelcomeBanner } from './WelcomeBanner';
 import { AdviserSectionView } from './AdviserPortal';
+import { GradeNotices } from './GradeNotices';
 import { AttendanceModule, ClassScheduleModule } from './modules/TeachingModules';
 import { MyNotebookModule, SchoolCalendarModule } from './modules/MonitoringAndTools';
 import {
@@ -1145,6 +1146,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
       {tab === 'parent-confirm' && advisorySection && <ParentProofs sectionId={advisorySection.id} />}
 
+      {tab === 'adv-summary' && <GradeNotices teacherId={teacherId} />}
+
       {(tab === 'adv-summary' || tab === 'adv-pins') && (
         <AdviserSectionView
           teacherId={teacherId}
@@ -1226,6 +1229,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         tab !== 'notebook' &&
         activeAssignment && (
         <div className="space-y-5">
+          {!fullscreenRecord && <GradeNotices teacherId={teacherId} />}
           {!fullscreenRecord && (
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" disabled={locked} onClick={() => { setAsmtError(''); setShowAddAsmt(true); }} className="gp-btn-navy inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold">
@@ -1423,7 +1427,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               sectionName={getSectionName(activeAssignment.sectionId)}
               weights={activeAssignment.weights}
               gradingMode={state.gradingMode}
-              locked={locked}
+              locked={locked || activeApproval?.status === 'approved'}
               learners={sectionLearners}
               assessments={termAssessments}
               scores={state.scores}
@@ -1768,8 +1772,32 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                   </button>
                   <button
                     type="button"
-                    disabled={locked}
+                    disabled={locked || activeApproval?.status === 'approved'}
                     onClick={() => {
+                      const items = state.assessments.filter(
+                        (x) =>
+                          x.assignmentId === activeAssignment.id &&
+                          x.termId === activeTerm &&
+                          (!/^(WW|PT) \d+$/.test(x.title) || state.scores.some((sc) => sc.assessmentId === x.id && sc.score !== null))
+                      );
+                      const done = new Set(state.scores.filter((sc) => sc.score !== null).map((sc) => `${sc.assessmentId}|${sc.learnerId}`));
+                      const roster = state.learners.filter((l) => l.sectionId === activeAssignment.sectionId);
+                      const noReason = roster.filter((l) => {
+                        const k = `${activeAssignment.id}::${activeTerm}::${l.id}`;
+                        return (state.plusPoints?.[k] ?? 0) !== 0 && !state.plusReasons?.[k]?.trim();
+                      });
+                      if (noReason.length) {
+                        notify(`Add a reason for the plus points of: ${noReason.map((l) => l.lastName).join(', ')}`, 'warning');
+                        return;
+                      }
+                      const missing = roster.filter((l) => items.some((x) => !done.has(`${x.id}|${l.id}`)));
+                      if (
+                        missing.length &&
+                        !window.confirm(
+                          `${missing.length} learner(s) have missing scores:\n${missing.map((l) => `${l.lastName}, ${l.firstName}`).join('\n')}\n\nSend to adviser anyway?`
+                        )
+                      )
+                        return;
                       const res = submitGradesForApproval(activeAssignment.id, activeTerm);
                       if (!res.ok) notify(res.error ?? 'Could not send for approval.', 'warning');
                     }}

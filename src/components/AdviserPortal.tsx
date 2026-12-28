@@ -140,7 +140,17 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
                         </strong>{' '}
                         · {getTeacherName(asgn.teacherId)} ·{' '}
                         <span className="font-extrabold text-emerald-700">Grades submitted &amp; approved</span>
-                        {submission.adviserNotes && <> · Remark: &ldquo;{submission.adviserNotes}&rdquo;</>}
+                        {submission.adviserNotes && <> · Remark: &ldquo;{submission.adviserNotes}&rdquo;</>}{' '}
+                        <button
+                          type="button"
+                          className="font-bold text-[#14308f] underline"
+                          onClick={() => {
+                            if (window.confirm(`Undo approval of ${sub?.title}? The teacher will be able to edit again.`))
+                              reviewGradeSubmission(submission.id, 'submitted');
+                          }}
+                        >
+                          Undo approval
+                        </button>
                       </div>
                     </div>
                     {comments.length > 0 && (

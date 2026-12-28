@@ -1,7 +1,7 @@
 import { officialSubject } from '../utils/ecrWeights';
 import { DEPED_TERMS_2026, hasUnsetTermDates, termOn } from '../utils/terms';
 import { merge3, sameData } from '../utils/merge';
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
   ActivityLog,
   AdminLoadEntry,
@@ -269,7 +269,7 @@ interface SchoolContextValue {
   submitGradesForApproval: (assignmentId: string, termId: TermId) => { ok: boolean; error?: string };
   reviewGradeSubmission: (
     submissionId: string,
-    decision: 'approved' | 'returned',
+    decision: 'approved' | 'returned' | 'submitted',
     adviserNotes?: string
   ) => void;
   setGradesVisibleToLearners: (
@@ -757,6 +757,18 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (termId: TermId) => Boolean(state.terms.find((t) => t.id === termId)?.locked),
     [state.terms]
   );
+
+  // Approved grades stay locked until the adviser undoes the approval.
+  const approvalsRef = useRef(state.gradeApprovals);
+  approvalsRef.current = state.gradeApprovals;
+  const isApproved = useCallback(
+    (assignmentId: string, termId: TermId) =>
+      approvalsRef.current.some(
+        (g) => g.assignmentId === assignmentId && g.termId === termId && g.status === 'approved'
+      ),
+    []
+  );
+  const APPROVED_MSG = 'Already approved by the adviser. Ask the adviser to Undo approval before editing.';
 
   const getActorInfo = useCallback((): { actorId: string; actorName: string; actorRole: Role } => {
     if (!session) return { actorId: 'system', actorName: 'System', actorRole: 'admin' };
@@ -1921,6 +1933,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (isTermLocked(target.termId)) {
         return { ok: false, error: `${target.termId} is closed by Admin.` };
       }
+      if (isApproved(target.assignmentId, target.termId)) return { ok: false, error: APPROVED_MSG };
       setState((prev) => ({
         ...prev,
         assessments: prev.assessments.map((a) => (a.id === assessmentId ? { ...a, ...patch } : a)),
@@ -1938,6 +1951,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (isTermLocked(target.termId)) {
         return { ok: false, error: `${target.termId} is closed by Admin.` };
       }
+      if (isApproved(target.assignmentId, target.termId)) return { ok: false, error: APPROVED_MSG };
       const asgn = state.assignments.find((a) => a.id === target.assignmentId);
       const actor = getActorInfo();
       setState((prev) => ({
@@ -1967,6 +1981,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (isTermLocked(target.termId)) {
         return { ok: false, error: `${target.termId} is closed by Admin. Scores cannot be edited.` };
       }
+      if (isApproved(target.assignmentId, target.termId)) return { ok: false, error: APPROVED_MSG };
       if (score !== null && (Number.isNaN(score) || score < 0 || score > target.maxScore)) {
         return { ok: false, error: `Score must be between 0 and ${target.maxScore}.` };
       }
@@ -3891,7 +3906,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const reviewGradeSubmission = useCallback(
-    (submissionId: string, decision: 'approved' | 'returned', adviserNotes?: string) => {
+    (submissionId: string, decision: 'approved' | 'returned' | 'submitted', adviserNotes?: string) => {
       const actor = getActorInfo();
       const now = new Date().toISOString();
       setState((prev) => {
@@ -3912,7 +3927,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ),
           activityLogs: appendLog(prev, {
             ...actor,
-            action: decision === 'approved' ? 'Adviser Approved Grades' : 'Adviser Returned Grades',
+            action: decision === 'approved' ? 'Adviser Approved Grades' : decision === 'returned' ? 'Adviser Returned Grades' : 'Adviser Undid Approval',
             category: 'adviser',
             termId: target.termId,
             sectionId: target.sectionId,
@@ -3924,7 +3939,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       notify(
         decision === 'approved'
           ? 'Term grades approved.'
-          : 'Term grades returned to subject teacher for revision.',
+          : decision === 'returned'
+          ? 'Term grades returned to subject teacher for revision.'
+          : 'Approval undone. Grades are pending again and can be edited.',
         decision === 'approved' ? 'success' : 'warning'
       );
     },
@@ -4141,6 +4158,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (lockedTerm) {
         return { ok: false, error: `${lockedTerm.termId} is closed by Admin.` };
       }
+      if (targets.some((a) => isApproved(a.assignmentId, a.termId))) return { ok: false, error: APPROVED_MSG };
       const idSet = new Set(assessmentIds);
       const actor = getActorInfo();
       setState((prev) => ({
@@ -4174,6 +4192,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             error: `${asmt.termId} is closed by Admin. Scores cannot be edited.`,
           };
         }
+      }
+      if (updates.some((u) => {
+        const a = asmtMap.get(u.assessmentId);
+        return a && isApproved(a.assignmentId, a.termId);
+      })) {
+        return { ok: false, updated: 0, error: APPROVED_MSG };
       }
       const actor = getActorInfo();
       const now = new Date().toISOString();
@@ -4238,6 +4262,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         notify(`${termId} is closed by Admin.`, 'warning');
         return;
       }
+      if (isApproved(assignmentId, termId)) {
+        notify(APPROVED_MSG, 'warning');
+        return;
+      }
       const key = `${assignmentId}::${termId}::${learnerId}`;
       setState((prev) => ({
         ...prev,
@@ -4245,6 +4273,15 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ...(prev.plusPoints ?? {}),
           [key]: Number.isNaN(points) ? 0 : Math.round(points),
         },
+          activityLogs: appendLog(prev, {
+            ...getActorInfo(),
+            action: 'Changed Plus Points',
+            category: 'grading',
+            termId,
+            details: `Plus points ${prev.plusPoints?.[key] ?? 0} → ${Math.round(points) || 0} for ${
+              prev.learners.find((l) => l.id === learnerId)?.lastName ?? 'learner'
+            }.`,
+          }),
       }));
     },
     [isTermLocked, notify]
@@ -4254,6 +4291,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (assignmentId: string, termId: TermId, learnerId: string, reason: string) => {
       if (isTermLocked(termId)) {
         notify(`${termId} is closed by Admin.`, 'warning');
+        return;
+      }
+      if (isApproved(assignmentId, termId)) {
+        notify(APPROVED_MSG, 'warning');
         return;
       }
       const key = `${assignmentId}::${termId}::${learnerId}`;

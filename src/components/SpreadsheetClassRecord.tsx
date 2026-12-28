@@ -23,7 +23,7 @@ import {
 } from '../types/school';
 import { Modal } from './Modal';
 import {
-  calculateLearnerGrade,
+  addPlusPoints, calculateLearnerGrade,
   formatLearnerFullName,
   round2,
 } from '../utils/grading';
@@ -521,6 +521,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       ReturnType<typeof calculateLearnerGrade> & {
         plusPts: number;
         finalWithPlus: number | null;
+        partial: boolean;
         letter: string;
       }
     >();
@@ -529,11 +530,14 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       const plusKey = `${assignmentId}::${termId}::${l.id}`;
       const plusPts = plusPointsMap[plusKey] ?? 0;
       const finalWithPlus =
-        calc.finalGrade !== null ? Math.max(60, Math.min(100, calc.finalGrade + plusPts)) : null;
+        calc.finalGrade !== null ? addPlusPoints(calc.finalGrade, plusPts) : null;
       map.set(l.id, {
         ...calc,
         plusPts,
         finalWithPlus,
+        partial:
+          calc.finalGrade !== null &&
+          Object.values(calc.components).some((c) => c.scoredCount < c.totalItems),
         letter: getLetterGrade(finalWithPlus),
       });
     });
@@ -847,6 +851,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
               <td className="border-b border-r border-[#c8e3d0] bg-[#eaf8ee] px-3 py-2 text-center font-mono text-sm font-extrabold text-[#14532d] tabular-nums">
                 <span className={info.finalGrade !== null && info.finalGrade < 75 ? 'text-rose-700' : ''}>
                   {info.finalGrade ?? ''}
+                  {info.partial && <small className="block text-[9px] font-bold uppercase text-amber-700">Partial</small>}
                 </span>
               </td>
               {/* Letter */}
@@ -870,9 +875,9 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     const raw = e.target.value.trim();
                     if (raw === String(info.plusPts || '')) return;
                     if (raw === '') onSetPlusPoints(learner.id, 0);
-                    else if (/^\+?\d+$/.test(raw) && Number(raw) <= 40) onSetPlusPoints(learner.id, Number(raw));
+                    else if (/^\+?\d+$/.test(raw) && Number(raw) <= 20) onSetPlusPoints(learner.id, Number(raw));
                     else {
-                      onNotify('Plus points must be 0 to 40.', 'warning');
+                      onNotify('Plus points must be 0 to 20.', 'warning');
                       e.target.value = String(info.plusPts || '');
                     }
                   }}
@@ -888,7 +893,11 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                   placeholder="Quiz Bee, Dance..."
                   aria-label={`Reason for plus points of ${learner.lastName}`}
                   onChange={(e) => onSetPlusReason(learner.id, e.target.value)}
-                  className="h-8 w-40 rounded-lg border border-[#e3cd8f] bg-white px-2 text-xs font-semibold text-[#0f2748] disabled:opacity-50"
+                  className={`h-8 w-40 rounded-lg border bg-white px-2 text-xs font-semibold text-[#0f2748] disabled:opacity-50 ${
+                    info.plusPts && !plusReasonsMap[`${assignmentId}::${termId}::${learner.id}`]?.trim()
+                      ? 'border-rose-500'
+                      : 'border-[#e3cd8f]'
+                  }`}
                 />
               </td>
               {/* Term Grade w/ Plus */}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
-import { calculateLearnerGrade, formatLearnerFullName, getGradeDescriptor } from '../utils/grading';
+import { addPlusPoints, calculateLearnerGrade, formatLearnerFullName, getGradeDescriptor } from '../utils/grading';
 import { officialSubject } from '../utils/ecrWeights';
 import type { Learner, TermId } from '../types/school';
 
@@ -17,14 +17,20 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
   const rows = [...learners]
     .sort((a, b) => (a.gender ?? '').localeCompare(b.gender ?? '') * -1 || formatLearnerFullName(a).localeCompare(formatLearnerFullName(b)))
     .map((l) => {
+      const own: number[] = []; // term grades before plus points
+      let hasPlus = false;
       const grades: (number | null)[] = TERMS.map((t) => {
         const items = state.assessments.filter((a) => a.assignmentId === assignmentId && a.termId === t);
         const g = calculateLearnerGrade(l.id, items, state.scores, assignment.weights, state.gradingMode).finalGrade;
         const plus = state.plusPoints?.[`${assignmentId}::${t}::${l.id}`] ?? 0;
-        return g === null ? null : Math.max(60, Math.min(100, g + plus));
+        if (g === null) return null;
+        own.push(g);
+        if (plus > 0) hasPlus = true;
+        return addPlusPoints(g, plus);
       });
       const done = grades.filter((g): g is number => g !== null);
-      const final = done.length === termCount ? Math.round(done.reduce((s, g) => s + g, 0) / termCount) : null;
+      let final = done.length === termCount ? Math.round(done.reduce((s, g) => s + g, 0) / termCount) : null;
+      if (final !== null && hasPlus && own.reduce((s, g) => s + g, 0) / own.length < 100) final = Math.min(99, final);
       return { l, grades: [...grades, final], final };
     });
 

@@ -167,6 +167,11 @@ export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+// ASRS rule: with plus points the highest grade is 99; a 100 earned without them stays 100.
+export function addPlusPoints(base: number, points: number): number {
+  return points > 0 && base < 100 ? Math.min(99, Math.round(base + points)) : base;
+}
+
 export function getGradeRemarks(grade: number | null): string {
   if (grade === null) return 'Pending';
   return grade >= 75 ? 'Passed' : 'For Remediation';
