@@ -207,7 +207,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={toggleMini}
               title={collapsed ? 'Expand menu' : 'Collapse menu'}
-              className={`flex items-center gap-2 rounded-2xl border border-white/95 bg-gradient-to-b from-white to-[#eef3fb] text-xs font-extrabold text-[#14366f] shadow-[0_2px_6px_rgba(15,39,72,0.1)] transition-all hover:brightness-105 ${
+              className={`flex items-center gap-2 rounded-2xl border border-[#ccd4e0] bg-white text-xs font-extrabold text-[#14366f] transition-colors hover:bg-[#f0f3f8] ${
                 collapsed ? 'w-full justify-center py-2.5' : 'w-full px-3.5 py-2'
               }`}
             >
@@ -659,7 +659,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {userAvatarUrl ? (
                   <img src={userAvatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm sm:h-11 sm:w-11" />
                 ) : (
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11">
                     {getInitials(userName)}
                   </span>
                 )}

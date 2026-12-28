@@ -1624,7 +1624,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               </section>
 
               <section className="gp-card overflow-hidden">
-                <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-5 py-4">
+                <div className="border-b border-[#e5ecf5] bg-white px-5 py-4">
                   <h2 className="font-display text-base font-extrabold text-[#0f2748]">
                     Learner Feedback &amp; Lacking Release — {activeTerm}
                   </h2>

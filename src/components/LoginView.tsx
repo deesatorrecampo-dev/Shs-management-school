@@ -178,34 +178,34 @@ export const LoginView: React.FC = () => {
         <div className="relative z-10 flex w-full max-w-4xl flex-col items-center">
           <SchoolSeals order="welcome" size="lg" onDark className="mb-6 scale-90 sm:scale-100" />
 
-          <div className="text-xs font-extrabold tracking-[0.22em] uppercase text-[#e6c45c] drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-xs">
+          <div className="text-sm font-semibold text-[#e6c45c] sm:text-xs">
             Assessment &amp; Student Record System
           </div>
 
-          <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_6px_26px_rgba(0,0,0,0.5)] sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
+          <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
             {state.meta.name}
           </h1>
 
-          <p className="mt-2.5 text-sm font-medium text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] sm:text-base">
+          <p className="mt-2.5 text-sm font-medium text-white/90 sm:text-base">
             Senior High School · S.Y. {state.meta.schoolYear}
           </p>
 
-          <div className="mt-4 inline-flex items-center justify-center rounded-full border border-white/35 bg-black/15 px-5 py-1.5 text-xs font-semibold text-[#f3df96] backdrop-blur-[2px] sm:text-sm">
+          <div className="mt-4 inline-flex items-center justify-center rounded-lg border border-white/35 bg-black/15 px-5 py-1.5 text-xs font-semibold text-[#f3df96] sm:text-sm">
             {ph.dateLabel}
           </div>
 
-          <div className="mt-6 rounded-[22px] bg-black/30 p-1.5 backdrop-blur-[2px]">
+          <div className="mt-6">
             <button
               type="button"
               onClick={() => setStep('login')}
-              className="inline-flex items-center gap-2.5 gp-depth rounded-full bg-gradient-to-b from-[#f3d46d] to-[#e4b946] px-8 py-3.5 text-sm font-extrabold tracking-tight text-[#101c2d] hover:brightness-105 sm:text-base"
+              className="inline-flex items-center gap-2.5 rounded-lg bg-[#e8b93a] px-8 py-3.5 text-sm font-extrabold tracking-tight text-[#101c2d] hover:brightness-105 sm:text-base"
             >
               Enter the system
               <ArrowRight className="h-5 w-5" />
             </button>
           </div>
 
-          <footer className="mt-7 text-xs font-medium text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] sm:text-xs">
+          <footer className="mt-7 text-xs font-medium text-white/80 sm:text-xs">
             Department of Education · {state.meta.region} · Division of {state.meta.division}
           </footer>
         </div>
@@ -227,16 +227,16 @@ export const LoginView: React.FC = () => {
         <button
           type="button"
           onClick={() => setStep('welcome')}
-          className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-blue-100 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
+          className="mb-2.5 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-blue-100 transition-colors hover:bg-white/20 hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to welcome
         </button>
 
         {/* Frosted Elevated Sign-In Card */}
-        <div className="overflow-hidden rounded-[22px] border border-white/80 bg-white/[0.97] shadow-[0_26px_65px_rgba(4,14,34,0.5)] backdrop-blur-xl">
+        <div className="overflow-hidden rounded-xl border border-white/80 bg-white/[0.97] shadow-lg">
           {/* Card Header */}
-          <div className="border-b border-[#e3eaf4] bg-gradient-to-b from-[#f8fbff] to-white px-6 pt-4 pb-3.5 text-center">
+          <div className="border-b border-[#e3eaf4] bg-white px-6 pt-4 pb-3.5 text-center">
             <SchoolSeals order="header" size="sm" className="justify-center" />
             <div className="mt-2 font-display text-lg font-extrabold tracking-tight text-[#14308f]">
               GRADE POINT
@@ -267,7 +267,7 @@ export const LoginView: React.FC = () => {
                 onClick={() => switchRole('learner')}
                 className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition-all ${
                   role === 'learner'
-                    ? 'bg-gradient-to-b from-[#f9e496] to-[#d9a21b] text-[#0f2748] shadow-[0_3px_0_#a9780e,0_6px_14px_rgba(217,162,27,0.28)]'
+                    ? 'bg-white text-[#0f2748] shadow-sm'
                     : 'text-[#4d6282] hover:text-[#0f2748]'
                 }`}
               >
@@ -281,7 +281,7 @@ export const LoginView: React.FC = () => {
                 onClick={() => switchRole('teacher')}
                 className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition-all ${
                   role === 'teacher'
-                    ? 'bg-gradient-to-b from-[#234a82] to-[#0f2748] text-white shadow-[0_3px_0_#07162d,0_6px_14px_rgba(15,39,72,0.25)]'
+                    ? 'bg-[#0f2748] text-white shadow-[0_3px_0_#07162d,0_6px_14px_rgba(15,39,72,0.25)]'
                     : 'text-[#4d6282] hover:text-[#0f2748]'
                 }`}
               >
@@ -305,11 +305,11 @@ export const LoginView: React.FC = () => {
               <form onSubmit={handleLearnerSubmit} className="mt-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#4d6282]">Viewing as</span>
-                  <div className="inline-flex rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-0.5">
+                  <div className="inline-flex rounded-lg border border-[#d9e3f0] bg-[#f4f6fa] p-0.5">
                     <button
                       type="button"
                       onClick={() => setLearnerAudience('student')}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
                         learnerAudience === 'student'
                           ? 'bg-[#0f2748] text-white'
                           : 'text-[#5a6a86] hover:text-[#0f2748]'
@@ -320,7 +320,7 @@ export const LoginView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setLearnerAudience('parent')}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
                         learnerAudience === 'parent'
                           ? 'bg-[#0f2748] text-white'
                           : 'text-[#5a6a86] hover:text-[#0f2748]'
@@ -403,7 +403,7 @@ export const LoginView: React.FC = () => {
                 <button
                   type="submit"
                   disabled={learnerBusy}
-                  className="gp-depth bg-gradient-to-b from-[#f3d46d] to-[#dcab2e] text-[#0f2748] flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold"
+                  className="bg-[#e8b93a] text-[#0f2748] flex w-full items-center justify-center gap-2 rounded-lg py-3.5 text-base font-bold"
                 >
                   {learnerBusy ? 'Signing in…' : `Sign in as ${learnerAudience === 'parent' ? 'Parent' : 'Learner'}`}
                   <ArrowRight className="h-4 w-4" />
@@ -540,7 +540,7 @@ export const LoginView: React.FC = () => {
                   <button
                     type="submit"
                     disabled={staffBusy}
-                    className="gp-depth bg-gradient-to-b from-[#234a82] to-[#14305a] text-white flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-base font-bold disabled:opacity-60"
+                    className="bg-[#0f2748] text-white flex w-full items-center justify-center gap-2 rounded-lg py-3.5 text-base font-bold disabled:opacity-60"
                   >
                     {staffBusy
                       ? 'Please wait...'

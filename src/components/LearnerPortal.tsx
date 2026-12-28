@@ -352,7 +352,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                   className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[#e8b93a]/70 shadow-sm"
                 />
               ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-base font-extrabold text-[#fae28c] shadow-sm">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0f2748] text-base font-extrabold text-[#fae28c] shadow-sm">
                   {learnerInitials}
                 </div>
               )}
@@ -431,7 +431,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {tab === 'grades' && (
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           {reportCardRows.some((r) => (r.gradesByTerm[activeTerm] ?? 0) >= 90) && (
-            <section className="flex gap-4 rounded-3xl border border-[#e8b93a] bg-gradient-to-br from-[#fdeeb4] to-[#f8da70] p-6 text-[#4a3506] lg:col-span-2">
+            <section className="flex gap-4 rounded-3xl border border-[#e8b93a] bg-[#fdf3d0] p-6 text-[#4a3506] lg:col-span-2">
               <div>
                 <h2 className="text-xl font-extrabold">Congratulations, {learner.firstName}!</h2>
                 <p className="mt-1 text-sm">You are a <strong>Top Performing Student</strong> in <strong>{state.terms.find((t) => t.id === activeTerm)?.label}</strong>. Keep up the excellent work!</p>
@@ -481,7 +481,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                 <div className="space-y-3">
                   <h2 className="text-base font-extrabold text-[#0f2748]">Parent / guardian confirmation</h2>
                   <p className="text-sm font-semibold text-emerald-700">✓ Confirmed by <strong>{acknowledgement.guardianName}</strong> on {formatDateTime(acknowledgement.acknowledgedAt)}</p>
-                  <div className="rounded-2xl border border-[#e3c766] bg-gradient-to-b from-[#fef8df] to-[#fbefbd] p-4 text-sm text-[#5a4312]">
+                  <div className="rounded-2xl border border-[#e3c766] bg-[#fef8df] p-4 text-sm text-[#5a4312]">
                     <strong className="block text-base">Thank you, {acknowledgement.guardianName}!</strong>
                     We received your confirmation of {learner.firstName}’s grade report. Thank you for staying involved in your child’s learning — your support helps every learner do their best.
                   </div>

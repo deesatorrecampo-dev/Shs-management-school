@@ -753,7 +753,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     <div className="space-y-5">
       {/* Highlighted Today's Classes card (prominent at the top of My Class Schedule) */}
       {isPersonalOnly && (
-        <section className="no-print overflow-hidden rounded-2xl border-2 border-[#e8b93a] bg-gradient-to-r from-[#0f2748] via-[#163664] to-[#1e4680] p-5 text-white shadow-[0_12px_28px_rgba(15,39,72,0.18)]">
+        <section className="no-print overflow-hidden rounded-2xl border-2 border-[#e8b93a] bg-[#0f2748] p-5 text-white">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e8b93a] text-[#0f2748] shadow-sm">
@@ -804,7 +804,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       )}
 
       {/* ITL Hero Strip (matches screenshot #3) */}
-      <div className="no-print gp-card flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] bg-gradient-to-r from-[#f2f6ff] to-white px-5 py-4">
+      <div className="no-print gp-card flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] bg-white px-5 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block rounded bg-[#fae596] px-2 py-0.5 text-xs font-extrabold text-[#0f2748]">
@@ -2245,7 +2245,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       </section>
 
       {/* Adviser Submit Attendance to LIS Coordinator / Admin Bar + Deadline Reminder */}
-      <section className="gp-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#14308f] bg-gradient-to-r from-[#f3f7ff] to-white px-5 py-3.5">
+      <section className="gp-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#14308f] bg-white px-5 py-3.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-extrabold text-[#0f2748]">

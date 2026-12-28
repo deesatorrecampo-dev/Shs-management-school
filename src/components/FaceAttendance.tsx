@@ -344,7 +344,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
               </div>
             </div>
           )}
-          <h2 className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-4 py-3 text-lg font-extrabold text-white sm:px-6 sm:py-5 sm:text-2xl">
+          <h2 className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[#0f2748] px-4 py-3 text-lg font-extrabold text-white sm:px-6 sm:py-5 sm:text-2xl">
             <span>{scan ? 'Face scan attendance' : 'Register face'}</span>
             <button type="button" onClick={() => { closeFull(); setMode(''); }} className="rounded-full bg-white/20 px-4 py-2 text-sm">Close</button>
           </h2>
@@ -373,7 +373,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 <p className="my-2 text-sm font-bold">{msg}</p>
                 {!scan && (
                   <>
-                    <button type="button" onClick={() => void capture()} className="mb-2 w-full rounded-xl bg-gradient-to-r from-[#1f4da8] to-[#2b66c9] px-4 py-4 text-sm font-extrabold text-white">Consent on file: capture &amp; next · Space bar</button>
+                    <button type="button" onClick={() => void capture()} className="mb-2 w-full rounded-xl bg-[#0f2748] px-4 py-4 text-sm font-extrabold text-white">Consent on file: capture &amp; next · Space bar</button>
                     <p className="mb-2 text-xs text-[#5a6a86]">Data privacy (RA 10173): a numeric face template is stored, plus a photo of each attendance scan. It is voluntary and can be deleted anytime.</p>
                   </>
                 )}

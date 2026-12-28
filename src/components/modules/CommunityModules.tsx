@@ -74,7 +74,7 @@ export function AvatarCircle({
   }
   return (
     <div
-      className={`${dim} flex shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] font-extrabold text-[#fae28c]`}
+      className={`${dim} flex shrink-0 items-center justify-center rounded-full bg-[#0f2748] font-extrabold text-[#fae28c]`}
     >
       {initials}
     </div>

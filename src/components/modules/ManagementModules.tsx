@@ -1360,7 +1360,7 @@ export const ActivityLogsCalendarModule: React.FC = () => {
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Monthly Calendar Grid */}
           <section className="gp-card overflow-hidden lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-[#e5ecf5] bg-white px-5 py-3.5">
               <button
                 type="button"
                 onClick={prevMonth}
@@ -1672,7 +1672,7 @@ export const IdGeneratorModule: React.FC = () => {
                 key={l.id}
                 className="print-break-inside-avoid overflow-hidden rounded-2xl border-2 border-[#0f2748] bg-white shadow-sm"
               >
-                <div className="bg-gradient-to-r from-[#0f2748] to-[#1e3e72] px-4 py-3 text-center text-white">
+                <div className="bg-[#0f2748] px-4 py-3 text-center text-white">
                   <SchoolSeals order="header" size="sm" onDark className="justify-center" />
                   <div className="mt-1.5 font-display text-xs font-extrabold tracking-wide">
                     {state.meta.name}
@@ -1712,7 +1712,7 @@ export const IdGeneratorModule: React.FC = () => {
                 key={t.id}
                 className="print-break-inside-avoid overflow-hidden rounded-2xl border-2 border-[#0f2748] bg-white shadow-sm"
               >
-                <div className="bg-gradient-to-r from-[#0f2748] to-[#1e3e72] px-4 py-3 text-center text-white">
+                <div className="bg-[#0f2748] px-4 py-3 text-center text-white">
                   <SchoolSeals order="header" size="sm" onDark className="justify-center" />
                   <div className="mt-1.5 font-display text-xs font-extrabold tracking-wide">
                     {state.meta.name}

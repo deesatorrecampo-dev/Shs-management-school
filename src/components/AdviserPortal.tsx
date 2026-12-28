@@ -333,7 +333,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
         </section>
 
         <section className="print-surface gp-card overflow-hidden">
-          <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-6 py-4">
+          <div className="border-b border-[#e5ecf5] bg-white px-6 py-4">
             <h1 className="font-display text-lg font-extrabold text-[#0f2748]">
               {section.name} — {activeTerm} Consolidated Grade Summary
             </h1>
@@ -376,7 +376,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
                               className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#d5deee]"
                             />
                           ) : (
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-[10px] font-extrabold text-[#fae28c]">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f2748] text-[10px] font-extrabold text-[#fae28c]">
                               {`${learner.firstName?.[0] ?? ''}${learner.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
                             </div>
                           )}
@@ -531,7 +531,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
                             className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#d5deee]"
                           />
                         ) : (
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-[10px] font-extrabold text-[#fae28c]">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f2748] text-[10px] font-extrabold text-[#fae28c]">
                             {`${learner.firstName?.[0] ?? ''}${learner.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
                           </div>
                         )}

@@ -300,7 +300,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
                   className={`flex min-h-20 min-w-0 flex-col items-center justify-center rounded-2xl p-1 text-sm font-bold transition ${
-                    chosen ? 'bg-gradient-to-b from-[#2a5fb5] to-[#14308f] text-white shadow-[0_6px_14px_rgba(20,48,143,.35)]'
+                    chosen ? 'bg-[#14308f] text-white'
                     : holiday ? 'bg-rose-50 text-rose-500'
                     : weekend ? 'text-slate-400'
                     : out.length ? 'bg-[#fdf3d3] text-[#0f2748] hover:bg-[#fbeab0]'
