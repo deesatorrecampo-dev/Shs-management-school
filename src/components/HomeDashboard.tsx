@@ -8,11 +8,12 @@ interface Props {
   teacherId?: string; // empty = whole school
   onStudents: () => void;
   onRecords: () => void;
+  onOpenRecord?: (assignmentId: string) => void;
   onAttendance: () => void;
   onSchedule: () => void;
 }
 
-export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onAttendance, onSchedule }) => {
+export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onOpenRecord, onAttendance, onSchedule }) => {
   const { state, getSubjectById, getSectionName } = useSchool();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -50,6 +51,19 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
 
   return (
     <div className="space-y-4">
+      {onOpenRecord && mine.some((a) => a.active) && (
+        <section className="rounded-2xl bg-[#12305c] p-4">
+          <h2 className="mb-3 text-lg font-bold text-white">Class Record</h2>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {mine.filter((a) => a.active).map((a) => (
+              <button key={a.id} type="button" onClick={() => onOpenRecord(a.id)} className="rounded-xl bg-white px-4 py-3 text-left hover:bg-[#eef4ff]">
+                <div className="text-sm font-bold text-[#0f2748]">{getSubjectById(a.subjectId)?.title ?? 'Subject'}</div>
+                <div className="text-xs text-[#5a6a86]">{getSectionName(a.sectionId)} · Open →</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="overflow-hidden rounded-3xl bg-cover bg-center text-white" style={{ backgroundImage: `linear-gradient(90deg, rgba(12,30,66,.95), rgba(12,30,66,.7)), url(${building})` }}>
         <div className="flex flex-wrap items-end justify-between gap-3 p-5">
           <div>

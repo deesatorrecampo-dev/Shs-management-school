@@ -43,6 +43,7 @@ interface SpreadsheetClassRecordProps {
   canImportExcel: boolean;
   fullscreen: boolean;
   onToggleFullscreen?: () => void;
+  topBar?: React.ReactNode; // shown only in fullscreen
   onAddAssessment: (category: ComponentCategory, title: string, maxScore: number) => void;
   onUpdateAssessment: (
     assessmentId: string,
@@ -93,6 +94,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
   canImportExcel,
   fullscreen,
   onToggleFullscreen,
+  topBar,
   onAddAssessment,
   onUpdateAssessment,
   onDeleteAssessmentsBulk,
@@ -818,6 +820,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       }
     >
       <div className={fullscreen ? 'gp-card flex flex-1 flex-col overflow-visible shadow-2xl ring-2 ring-[#0f2a52]/20' : ''}>
+      {fullscreen && topBar}
       {/* Top KPI Pills + Tools Dropdown (matches screenshots) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ecf5] bg-white px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2.5">

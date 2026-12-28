@@ -22,49 +22,28 @@ export const COMPONENT_SHORT: Record<ComponentCategory, string> = {
  * Official DepEd K–12 Transmutation Table (DO No. 8, s. 2015).
  * Converts weighted initial grade (0–100) into final report card grade (60–100).
  */
+// Upper bounds from the official DepEd ECR (HELPER!C7:D47, DO 15 s. 2026): grades 60..100.
+const ECR_BOUNDS = [4.67, 9.34, 14, 18.67, 23.34, 28, 32.67, 37.33, 42, 46.66, 51.33, 56, 60.66, 65.33, 69.99,
+  71.17, 72.35, 73.53, 74.71, 75.89, 77.07, 78.25, 79.43, 80.61, 81.79, 82.97, 84.15, 85.33, 86.51, 87.69,
+  88.87, 90.05, 91.23, 92.41, 93.59, 94.77, 95.95, 97.13, 98.31, 99.49, 100];
+
+// Same as XLOOKUP(initial, bounds, grades, , 1): exact match or next larger.
 export function transmuteDepEdGrade(initial: number): number {
-  const g = Math.max(0, Math.min(100, initial));
-  if (g === 100) return 100;
-  if (g >= 98.4) return 99;
-  if (g >= 96.8) return 98;
-  if (g >= 95.2) return 97;
-  if (g >= 93.6) return 96;
-  if (g >= 92.0) return 95;
-  if (g >= 90.4) return 94;
-  if (g >= 88.8) return 93;
-  if (g >= 87.2) return 92;
-  if (g >= 85.6) return 91;
-  if (g >= 84.0) return 90;
-  if (g >= 82.4) return 89;
-  if (g >= 80.8) return 88;
-  if (g >= 79.2) return 87;
-  if (g >= 77.6) return 86;
-  if (g >= 76.0) return 85;
-  if (g >= 74.4) return 84;
-  if (g >= 72.8) return 83;
-  if (g >= 71.2) return 82;
-  if (g >= 69.6) return 81;
-  if (g >= 68.0) return 80;
-  if (g >= 66.4) return 79;
-  if (g >= 64.8) return 78;
-  if (g >= 63.2) return 77;
-  if (g >= 61.6) return 76;
-  if (g >= 60.0) return 75;
-  if (g >= 56.0) return 74;
-  if (g >= 52.0) return 73;
-  if (g >= 48.0) return 72;
-  if (g >= 44.0) return 71;
-  if (g >= 40.0) return 70;
-  if (g >= 36.0) return 69;
-  if (g >= 32.0) return 68;
-  if (g >= 28.0) return 67;
-  if (g >= 24.0) return 66;
-  if (g >= 20.0) return 65;
-  if (g >= 16.0) return 64;
-  if (g >= 12.0) return 63;
-  if (g >= 8.0) return 62;
-  if (g >= 4.0) return 61;
-  return 60;
+  const i = ECR_BOUNDS.findIndex((bound) => bound >= initial - 1e-9);
+  return i < 0 ? 100 : 60 + i;
+}
+
+// Official exam split: ST1 30, ST2 30, TE 40. Returns null for other column names.
+function examPercentage(items: Assessment[], scoreMap: Map<string, number>): number | null {
+  const part = (title: string) => (/^(SA|ST) ?1\b/i.test(title) ? 30 : /^(SA|ST) ?2\b/i.test(title) ? 30 : /^TE\b/i.test(title) ? 40 : 0);
+  if (!items.length || items.some((a) => !part(a.title) || a.maxScore <= 0)) return null;
+  let points = 0;
+  let total = 0;
+  for (const a of items) {
+    total += part(a.title);
+    if (scoreMap.has(a.id)) points += round2((Math.min(a.maxScore, Math.max(0, scoreMap.get(a.id)!)) / a.maxScore) * part(a.title));
+  }
+  return (points / total) * 100;
 }
 
 export interface ComponentBreakdown {
@@ -128,9 +107,13 @@ export function calculateLearnerGrade(
     }
 
     totalScored += scoredCount;
-    const percentageScore = possible > 0 ? (earned / possible) * 100 : 0;
+    const official = mode === 'deped_transmuted';
+    const exam = official && cat === 'QA' ? examPercentage(catItems, scoreMap) : null;
+    let percentageScore = exam ?? (possible > 0 ? (earned / possible) * 100 : 0);
+    if (official) percentageScore = round2(percentageScore);
     const weight = weights[cat] ?? 0;
-    const weightedScore = possible > 0 ? (percentageScore * weight) / 100 : 0;
+    let weightedScore = possible > 0 ? (percentageScore * weight) / 100 : 0;
+    if (official) weightedScore = round2(weightedScore);
 
     if (possible > 0) {
       activeWeightSum += weight;
@@ -155,7 +138,11 @@ export function calculateLearnerGrade(
   let initialGrade: number | null = null;
   let finalGrade: number | null = null;
 
-  if (hasAnyScore && activeWeightSum > 0) {
+  // Official ECR: no grade until every weighted component has a score.
+  const ready = mode !== 'deped_transmuted' ||
+    categories.every((c) => !(weights[c] > 0) || components[c].scoredCount > 0);
+
+  if (ready && hasAnyScore && activeWeightSum > 0) {
     // Normalize if one component has no assessments yet so live previews stay meaningful
     const normalized = activeWeightSum === 100 ? weightedSum : (weightedSum / activeWeightSum) * 100;
     initialGrade = round2(Math.max(0, Math.min(100, normalized)));
@@ -190,7 +177,8 @@ export function getGradeDescriptor(grade: number | null): string {
   if (grade >= 90) return 'Advancing';
   if (grade >= 80) return 'Benchmarking';
   if (grade >= 75) return 'Connecting';
-  return 'Developing';
+  if (grade >= 65) return 'Developing';
+  return 'Emerging';
 }
 
 export function getHonorsLabel(average: number | null): string | null {

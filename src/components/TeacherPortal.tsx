@@ -8,7 +8,7 @@ import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
 import { AnnouncementSpotlight, DllStatusCard, ReceivedGradesCard } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -162,6 +162,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>(myAssignments[0]?.id ?? '');
   const [tab, setTab] = useState<TeacherTab>('dashboard');
   const [fullscreenRecord, setFullscreenRecord] = useState(false);
+  // Class Record always opens in fullscreen (Esc exits)
+  useEffect(() => setFullscreenRecord(tab === 'record'), [tab]);
   const [approvalReplyDraft, setApprovalReplyDraft] = useState('');
   const [manualDraft, setManualDraft] = useState<Record<string, string>>({});
 
@@ -499,6 +501,13 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       badgeTone: announcementsCount > 0 ? 'alert' : 'default',
       group: 'Home',
     },
+    {
+      id: 'record',
+      label: 'Class Record',
+      icon: ClipboardCheck,
+      badge: termAssessments.length,
+      group: 'My teaching',
+    },
     ...(perms.canEditAttendance
       ? [
           {
@@ -511,13 +520,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           },
         ]
       : []),
-    {
-      id: 'record',
-      label: 'Class Record',
-      icon: ClipboardCheck,
-      badge: termAssessments.length,
-      group: 'My teaching',
-    },
     {
       id: 'feedback',
       label: 'Feedback & Lacking',
@@ -997,6 +999,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             teacherId={teacherId}
             onStudents={() => setTab('record')}
             onRecords={() => setTab('record')}
+            onOpenRecord={(id) => { setSelectedAssignmentId(id); setTab('record'); }}
             onAttendance={() => setTab('attendance')}
             onSchedule={() => setTab('schedule')}
           />
@@ -1387,6 +1390,27 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               plusPointsMap={state.plusPoints ?? {}}
               canImportExcel={perms.canImportExcel}
               fullscreen={fullscreenRecord}
+              topBar={
+                <div className="flex flex-wrap items-center gap-3 bg-[#12305c] px-4 py-3">
+                  <select aria-label="Subject and section" value={activeAssignment.id} onChange={(e) => setSelectedAssignmentId(e.target.value)}
+                    className="max-w-full rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#0f2748]">
+                    {myAssignments.map((a) => (
+                      <option key={a.id} value={a.id}>{getSubjectById(a.subjectId)?.title ?? 'Subject'} · {getSectionName(a.sectionId)}</option>
+                    ))}
+                  </select>
+                  <div className="inline-flex gap-1 rounded-xl bg-[#e8eef8] p-1">
+                    {state.terms.map((t) => (
+                      <button key={t.id} type="button" aria-pressed={t.id === activeTerm} onClick={() => setActiveTerm(t.id as TermId)}
+                        className={`rounded-lg px-4 py-1.5 text-sm font-bold ${t.id === activeTerm ? 'bg-[#2457b8] text-white' : 'text-[#12305c]'}`}>
+                        Term {t.id.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setFullscreenRecord(false)} className="ml-auto rounded-lg bg-[#2457b8] px-4 py-2 text-sm font-bold text-white">
+                    ✕ Exit (Esc)
+                  </button>
+                </div>
+              }
               onToggleFullscreen={() => setFullscreenRecord((v) => !v)}
               onAddAssessment={(category, title, maxScore) => {
                 const res = addAssessment({
