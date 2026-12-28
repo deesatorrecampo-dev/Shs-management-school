@@ -6,6 +6,15 @@ import type { Learner, TermId } from '../types/school';
 
 const TERMS: TermId[] = ['T1', 'T2', 'T3'];
 const LABELS = ['First Term', 'Second Term', 'Third Term', 'Final Grade'];
+// Browsers do not report a voice's gender, so female voices are matched by name (listed best first)
+const FEMALE_VOICES = [/blessica/i, /rosa/i, /aria|jenny|michelle/i, /samantha/i, /zira/i, /google us english/i, /\bfemale\b/i, /ava|allison|susan|karen|moira|tessa|victoria|libby|sonia|hazel/i];
+const femaleVoice = (list: SpeechSynthesisVoice[]) => {
+  for (const name of FEMALE_VOICES) {
+    const found = list.find((v) => name.test(v.name));
+    if (found) return found;
+  }
+  return undefined;
+};
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; bar: React.ReactNode }> = ({ assignmentId, learners, bar }) => {
@@ -51,6 +60,9 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
     return () => { run.current++; synth.removeEventListener('voiceschanged', load); synth.cancel(); };
   }, [synth]);
 
+  const langVoices = voices.filter((v) => (lang === 'fil' ? /^(fil|tl)/i : /^en/i).test(v.lang));
+  const autoVoice = femaleVoice(langVoices);
+
   const stop = () => { run.current++; synth?.cancel(); setNow(null); setPaused(false); };
   // Reads column `col` from learner `start` downward
   const read = (start: number, col: number) => {
@@ -65,7 +77,7 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
       document.getElementById(`fg-${i}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       const u = new SpeechSynthesisUtterance(`${l.lastName}. ${grades[col] ?? (lang === 'fil' ? 'walang grado' : 'no grade')}`);
       u.lang = lang === 'fil' ? 'fil-PH' : 'en-US';
-      const chosen = voices.find((v) => v.name === voice);
+      const chosen = voices.find((v) => v.name === voice) ?? autoVoice;
       if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
       u.rate = rate;
       u.onend = () => window.setTimeout(() => next(i + 1), 600);
@@ -106,8 +118,8 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
           <option value="en">English (clear)</option><option value="fil">Filipino</option>
         </select>
         <select aria-label="Voice" className={sel} value={voice} onChange={(e) => setVoice(e.target.value)}>
-          <option value="">Default voice</option>
-          {voices.filter((v) => (lang === 'fil' ? /^(fil|tl)/i : /^en/i).test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}
+          <option value="">{autoVoice ? 'Female voice (auto)' : 'Default voice'}</option>
+          {langVoices.map((v) => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}
         </select>
         <select aria-label="Speed" className={sel} value={rate} onChange={(e) => setRate(Number(e.target.value))}>
           <option value={0.8}>Slow</option><option value={1}>Normal</option><option value={1.25}>Fast</option>
