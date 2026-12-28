@@ -2411,7 +2411,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             >
               {filteredAssignments.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {getSubjectById(a.subjectId)?.title ?? 'Subject'}
+                  {getSubjectById(a.subjectId)?.title ?? 'Subject'} · {getSectionName(a.sectionId)}
                 </option>
               ))}
             </select>
