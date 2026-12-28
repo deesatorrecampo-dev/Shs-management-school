@@ -1,4 +1,6 @@
 import { HomeDashboard } from './HomeDashboard';
+import { FinalGrades } from './FinalGrades';
+import { officialSubject } from '../utils/ecrWeights';
 import { useSeen } from './ChatExtras';
 import { ParentProofs } from './ParentConfirmations';
 import { StatusGate, useDueStatusMonth } from './StatusGate';
@@ -164,6 +166,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const [fullscreenRecord, setFullscreenRecord] = useState(false);
   // Class Record always opens in fullscreen (Esc exits)
   useEffect(() => setFullscreenRecord(tab === 'record'), [tab]);
+  const [showFinal, setShowFinal] = useState(false);
+  useEffect(() => setShowFinal(false), [tab]);
   const [approvalReplyDraft, setApprovalReplyDraft] = useState('');
   const [manualDraft, setManualDraft] = useState<Record<string, string>>({});
 
@@ -506,7 +510,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       label: 'Class Record',
       icon: ClipboardCheck,
       badge: termAssessments.length,
-      group: 'My teaching',
+      group: 'Home',
     },
     ...(perms.canEditAttendance
       ? [
@@ -939,6 +943,38 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       </AppShell>
     );
   }
+
+  const officialWeights = activeAssignment ? officialSubject(getSubjectById(activeAssignment.subjectId)?.title ?? '') : null;
+  const recordBar = activeAssignment ? (
+                <div className="flex flex-wrap items-center gap-3 bg-[#12305c] px-4 py-3">
+                  <select aria-label="Subject and section" value={activeAssignment.id} onChange={(e) => setSelectedAssignmentId(e.target.value)}
+                    className="max-w-full rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#0f2748]">
+                    {myAssignments.map((a) => (
+                      <option key={a.id} value={a.id}>{getSubjectById(a.subjectId)?.title ?? 'Subject'} · {getSectionName(a.sectionId)}</option>
+                    ))}
+                  </select>
+                  <div className="inline-flex gap-1 rounded-xl bg-[#e8eef8] p-1">
+                    {state.terms.map((t) => (
+                      <button key={t.id} type="button" aria-pressed={t.id === activeTerm && !showFinal} onClick={() => { setActiveTerm(t.id as TermId); setShowFinal(false); }}
+                        className={`rounded-lg px-4 py-1.5 text-sm font-bold ${t.id === activeTerm && !showFinal ? 'bg-[#2457b8] text-white' : 'text-[#12305c]'}`}>
+                        Term {t.id.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setShowFinal(true)} className={`rounded-lg px-4 py-2 text-sm font-bold ${showFinal ? 'bg-[#2457b8] text-white' : 'bg-[#e8eef8] text-[#12305c]'}`}>
+                    Final Grades
+                  </button>
+                  {officialWeights && activeAssignment && (['WW', 'PT', 'QA'] as const).some((c) => officialWeights.weights[c] !== activeAssignment.weights[c]) && (
+                    <button type="button" onClick={() => { const r = updateAssignmentWeights(activeAssignment.id, officialWeights.weights); notify(r.ok ? 'DepEd weights applied.' : r.error ?? 'Not applied.', r.ok ? 'success' : 'warning'); }}
+                      className="rounded-lg bg-[#f6c84c] px-3 py-2 text-sm font-bold text-[#2b1d03]">
+                      Apply DepEd weights {officialWeights.weights.WW}/{officialWeights.weights.PT}/{officialWeights.weights.QA}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setFullscreenRecord(false)} className="ml-auto rounded-lg bg-[#2457b8] px-4 py-2 text-sm font-bold text-white">
+                    ✕ Exit (Esc)
+                  </button>
+                </div>
+  ) : null;
 
   return (
     <AppShell
@@ -1376,6 +1412,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                   </button>
                 </div>
               )}
+              {fullscreenRecord && showFinal && (
+                <FinalGrades key={activeAssignment.id} assignmentId={activeAssignment.id} learners={sectionLearners} bar={recordBar} />
+              )}
               <SpreadsheetClassRecord
               assignmentId={activeAssignment.id}
               termId={activeTerm}
@@ -1390,27 +1429,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               plusPointsMap={state.plusPoints ?? {}}
               canImportExcel={perms.canImportExcel}
               fullscreen={fullscreenRecord}
-              topBar={
-                <div className="flex flex-wrap items-center gap-3 bg-[#12305c] px-4 py-3">
-                  <select aria-label="Subject and section" value={activeAssignment.id} onChange={(e) => setSelectedAssignmentId(e.target.value)}
-                    className="max-w-full rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#0f2748]">
-                    {myAssignments.map((a) => (
-                      <option key={a.id} value={a.id}>{getSubjectById(a.subjectId)?.title ?? 'Subject'} · {getSectionName(a.sectionId)}</option>
-                    ))}
-                  </select>
-                  <div className="inline-flex gap-1 rounded-xl bg-[#e8eef8] p-1">
-                    {state.terms.map((t) => (
-                      <button key={t.id} type="button" aria-pressed={t.id === activeTerm} onClick={() => setActiveTerm(t.id as TermId)}
-                        className={`rounded-lg px-4 py-1.5 text-sm font-bold ${t.id === activeTerm ? 'bg-[#2457b8] text-white' : 'text-[#12305c]'}`}>
-                        Term {t.id.slice(1)}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" onClick={() => setFullscreenRecord(false)} className="ml-auto rounded-lg bg-[#2457b8] px-4 py-2 text-sm font-bold text-white">
-                    ✕ Exit (Esc)
-                  </button>
-                </div>
-              }
+              topBar={recordBar}
               onToggleFullscreen={() => setFullscreenRecord((v) => !v)}
               onAddAssessment={(category, title, maxScore) => {
                 const res = addAssessment({

@@ -1,3 +1,4 @@
+import { officialSubject } from '../utils/ecrWeights';
 import { DEPED_TERMS_2026, hasUnsetTermDates, termOn } from '../utils/terms';
 import { merge3, sameData } from '../utils/merge';
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
@@ -1170,6 +1171,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const addSubject = useCallback(
     (payload: Omit<Subject, 'id'>) => {
+      const official = officialSubject(payload.title);
+      if (official) payload = { ...payload, defaultWeights: official.weights };
       if (!payload.code.trim() || !payload.title.trim()) {
         return { ok: false, error: 'Subject code and title are required.' };
       }
@@ -1266,6 +1269,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       schedule: string;
       weights: GradeWeights;
     }) => {
+      const official = officialSubject(state.subjects.find((x) => x.id === payload.subjectId)?.title ?? '');
+      if (official) payload = { ...payload, weights: official.weights };
       const total = payload.weights.WW + payload.weights.PT + payload.weights.QA;
       if (total !== 100) {
         return { ok: false, error: 'Component weights must add up to exactly 100%.' };
