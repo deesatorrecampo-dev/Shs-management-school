@@ -854,7 +854,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                   key={info.plusPts}
                   type="text"
                   inputMode="numeric"
-                  disabled={locked || info.finalGrade === null}
+                  disabled={locked}
                   defaultValue={info.plusPts || ''}
                   placeholder="+pts"
                   aria-label={`Plus points of ${learner.lastName}`}
