@@ -3866,6 +3866,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           submittedAt: now,
           visibleToLearners: existing?.visibleToLearners ?? false,
           adviserNotes: existing?.adviserNotes,
+          comments: existing?.comments,
         };
         return {
           ...prev,
@@ -3952,6 +3953,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           reviewedBy: existing?.reviewedBy,
           reviewedAt: existing?.reviewedAt,
           adviserNotes: existing?.adviserNotes,
+          comments: existing?.comments,
           visibleToLearners: visible,
         };
         return {

@@ -127,6 +127,41 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
               const sub = getSubjectById(asgn.subjectId);
               const submission = termSubmissions.find((s) => s.assignmentId === asgn.id);
               const status = submission?.status ?? 'draft';
+              // Approved: only a one-line remark stays; comments fold into a dropdown.
+              if (submission && status === 'approved') {
+                const comments = submission.comments ?? [];
+                return (
+                  <div key={asgn.id} className="px-5 py-2.5 text-xs">
+                    <div className="flex items-start gap-2 text-[#334b6b]">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <div>
+                        <strong className="text-[#0f2748]">
+                          {sub?.code} — {sub?.title}
+                        </strong>{' '}
+                        · {getTeacherName(asgn.teacherId)} ·{' '}
+                        <span className="font-extrabold text-emerald-700">Grades submitted &amp; approved</span>
+                        {submission.adviserNotes && <> · Remark: &ldquo;{submission.adviserNotes}&rdquo;</>}
+                      </div>
+                    </div>
+                    {comments.length > 0 && (
+                      <details className="mt-1 pl-5">
+                        <summary className="cursor-pointer text-[11px] font-bold text-[#14308f]">
+                          Comments ({comments.length})
+                        </summary>
+                        <div className="mt-1 max-h-40 space-y-1 overflow-y-auto">
+                          {comments.map((c) => (
+                            <div key={c.id} className="rounded-lg border border-[#e3eaf4] bg-[#f8fbff] px-2.5 py-1.5 text-[11px]">
+                              <strong className="text-[#0f2748]">{c.authorName}</strong>{' '}
+                              <span className="text-[#7888a0]">{formatDateTime(c.createdAt)}</span>
+                              <div className="text-[#334b6b]">{c.text}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <div key={asgn.id} className="space-y-2.5 px-5 py-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-3">
