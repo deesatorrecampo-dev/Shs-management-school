@@ -198,10 +198,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const [showPerfTemplates, setShowPerfTemplates] = useState(false);
   const [perfOverwrite, setPerfOverwrite] = useState(false);
   const [perfTemplates, setPerfTemplates] = useState({
-    outstanding: 'Outstanding performance! Keep up the consistent excellence and leadership in class.',
-    verySatisfactory: 'Very satisfactory work this term. Continue refining your skills to reach the highest level.',
-    satisfactory: 'Satisfactory progress. Focus on consistent practice and reviewing feedback before tasks.',
-    fairlySatisfactory: 'Fairly satisfactory performance. Complete missing tasks early and seek help when needed.',
+    outstanding: 'Advancing performance! Keep up the consistent excellence and leadership in class.',
+    verySatisfactory: 'You are benchmarking well this term. Continue refining your skills to reach the highest level.',
+    satisfactory: 'You are connecting with the lessons. Focus on consistent practice and reviewing feedback before tasks.',
+    fairlySatisfactory: 'Your skills are still developing. Complete missing tasks early and seek help when needed.',
     needsImprovement: 'Needs immediate remediation and closer monitoring. Please schedule a consultation to catch up.',
   });
 
@@ -800,9 +800,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const getPerformanceTemplate = (grade: number | null): string => {
     if (grade === null) return '';
     if (grade >= 90) return perfTemplates.outstanding;
-    if (grade >= 85) return perfTemplates.verySatisfactory;
-    if (grade >= 80) return perfTemplates.satisfactory;
-    if (grade >= 75) return perfTemplates.fairlySatisfactory;
+    if (grade >= 80) return perfTemplates.verySatisfactory;
+    if (grade >= 75) return perfTemplates.satisfactory;
+    if (grade >= 65) return perfTemplates.fairlySatisfactory;
     return perfTemplates.needsImprovement;
   };
 
@@ -1551,27 +1551,27 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                       {[
                         {
                           key: 'outstanding' as const,
-                          label: '90–100 · Outstanding',
+                          label: '90–100 · Advancing',
                           badge: 'bg-emerald-100 text-emerald-800',
                         },
                         {
                           key: 'verySatisfactory' as const,
-                          label: '85–89 · Very Satisfactory',
+                          label: '80–89 · Benchmarking',
                           badge: 'bg-blue-100 text-[#14308f]',
                         },
                         {
                           key: 'satisfactory' as const,
-                          label: '80–84 · Satisfactory',
+                          label: '75–79 · Connecting',
                           badge: 'bg-sky-100 text-sky-800',
                         },
                         {
                           key: 'fairlySatisfactory' as const,
-                          label: '75–79 · Fairly Satisfactory',
+                          label: '65–74 · Developing',
                           badge: 'bg-amber-100 text-amber-800',
                         },
                         {
                           key: 'needsImprovement' as const,
-                          label: 'Below 75 · Needs Improvement',
+                          label: '0–64 · Emerging',
                           badge: 'bg-rose-100 text-rose-800',
                         },
                       ].map((lvl) => (

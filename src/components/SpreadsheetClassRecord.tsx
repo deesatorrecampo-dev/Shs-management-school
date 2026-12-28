@@ -443,7 +443,12 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
     seeded.current.add(key);
     for (let n = wwItems.length + 1; n <= 5; n++) onAddAssessment('WW', `WW ${n}`, 20);
     for (let n = ptItems.length + 1; n <= 5; n++) onAddAssessment('PT', `PT ${n}`, 50);
-  }, [assignmentId, termId, locked, wwItems.length, ptItems.length]);
+    if (qaItems.length === 0) {
+      onAddAssessment('QA', 'SA1', 40);
+      onAddAssessment('QA', 'SA2', 40);
+      onAddAssessment('QA', 'TE', 60);
+    }
+  }, [assignmentId, termId, locked, wwItems.length, ptItems.length, qaItems.length]);
 
   const handleAddColumn = (category: ComponentCategory) => {
     const nextNum =

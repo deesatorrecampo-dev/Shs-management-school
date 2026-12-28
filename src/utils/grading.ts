@@ -190,7 +190,7 @@ export function getHonorsLabel(average: number | null): string | null {
 }
 
 export interface DepEdDescriptor412 {
-  key: 'adv' | 'bm' | 'cn' | 'dv';
+  key: 'adv' | 'bm' | 'cn' | 'dv' | 'em';
   en: string;
   fil: string;
   range: string;
@@ -227,8 +227,16 @@ export const DEPED_DESCRIPTORS_412: DepEdDescriptor412[] = [
     key: 'dv',
     en: 'Developing',
     fil: 'Napauunlad',
-    range: 'Below 75',
+    range: '65–74',
     note: 'Needs targeted teacher support and remediation activities.',
+    badgeClass: 'bg-orange-50 text-orange-800 border-orange-200',
+  },
+  {
+    key: 'em',
+    en: 'Emerging',
+    fil: 'Nagsisimula',
+    range: '0–64',
+    note: 'Needs intensive support to build foundational skills.',
     badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
   },
 ];
@@ -238,7 +246,8 @@ export function getDepEdDescriptor412(grade: number | null): DepEdDescriptor412 
   if (grade >= 90) return DEPED_DESCRIPTORS_412[0];
   if (grade >= 80) return DEPED_DESCRIPTORS_412[1];
   if (grade >= 75) return DEPED_DESCRIPTORS_412[2];
-  return DEPED_DESCRIPTORS_412[3];
+  if (grade >= 65) return DEPED_DESCRIPTORS_412[3];
+  return DEPED_DESCRIPTORS_412[4];
 }
 
 export function getPhilippineTimeInfo(now: Date = new Date()): {

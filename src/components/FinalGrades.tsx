@@ -130,7 +130,7 @@ export const FinalGrades: React.FC<{ assignmentId: string; learners: Learner[]; 
                     </td>
                   ))}
                   <td className={cell}>{r.final === null ? '' : getGradeDescriptor(r.final)}</td>
-                  <td className={cell}>{r.final === null ? 'Incomplete academic requirements' : r.final >= 75 ? 'PASSED' : 'FAILED'}</td>
+                  <td className={cell}>{r.final === null ? '' : r.final >= 75 ? 'PASSED' : 'FAILED'}</td>
                   <td className={cell}><button type="button" className="rounded-lg bg-[#e8eef8] px-3 py-1 font-bold" onClick={() => slip(r)}>Slip</button></td>
                 </tr>
               </React.Fragment>

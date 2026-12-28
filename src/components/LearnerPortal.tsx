@@ -548,7 +548,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                     <dt className={`font-extrabold ${d.badgeClass.split(' ').filter((c) => c.startsWith('text-')).join(' ')}`}>{d.range}</dt>
                     <dd className="text-[#6b7a99]">
                       <strong className={d.badgeClass.split(' ').filter((c) => c.startsWith('text-')).join(' ')}>{d.en}</strong> ({d.fil})
-                      {(d.key === DEPED_DESCRIPTORS_412[2]?.key || d.key === DEPED_DESCRIPTORS_412[3]?.key) && <span className="block text-sm">{d.note}</span>}
+                      {['cn', 'dv', 'em'].includes(d.key) && <span className="block text-sm">{d.note}</span>}
                     </dd>
                   </div>
                 ))}
