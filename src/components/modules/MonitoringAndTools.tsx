@@ -1,3 +1,4 @@
+import { todayIso } from '../../utils/today';
 import { dailyId } from '../../utils/monthAttendance';
 import React, { useMemo, useState } from 'react';
 import {
@@ -47,7 +48,7 @@ export const AnecdotalRecordsModule: React.FC = () => {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [actionTaken, setActionTaken] = useState('');
-  const [date, setDate] = useState('2026-12-21');
+  const [date, setDate] = useState(todayIso);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();

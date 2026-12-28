@@ -139,9 +139,9 @@ export const BulkLearners: React.FC<{ sectionIds: string[] }> = ({ sectionIds })
 };
 
 const MEDALS = [
-  { icon: '🥇', label: '1st place', row: 'bg-[#fff4cc]' },
-  { icon: '🥈', label: '2nd place', row: 'bg-[#eceff4]' },
-  { icon: '🥉', label: '3rd place', row: 'bg-[#f9e6d6]' },
+  { icon: '1', label: '1st place', row: 'bg-[#fff4cc]' },
+  { icon: '2', label: '2nd place', row: 'bg-[#eceff4]' },
+  { icon: '3', label: '3rd place', row: 'bg-[#f9e6d6]' },
 ];
 
 /** Equal scores share a rank, so tied learners get the same medal. */
@@ -149,7 +149,7 @@ const rankOf = (score: number, all: number[]) => [...new Set(all.map((n) => n.to
 
 const RankMark: React.FC<{ rank: number }> = ({ rank }) =>
   MEDALS[rank]
-    ? <span role="img" aria-label={MEDALS[rank].label} className="w-8 text-xl leading-none">{MEDALS[rank].icon}</span>
+    ? <span role="img" aria-label={MEDALS[rank].label} className="w-8 text-center font-extrabold text-[#0f2748]">{MEDALS[rank].icon}</span>
     : <span className="w-8 text-center font-bold text-[#506581]">{rank + 1}</span>;
 
 export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds }) => {
@@ -192,7 +192,7 @@ export const TopPerformers: React.FC<{ sectionIds?: string[] }> = ({ sectionIds 
   const sel = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
   return (
     <section className="gp-card p-5">
-      <h2 className="text-lg font-extrabold text-[#0f2748]"><span aria-hidden="true">🏆 </span>Top Performing Students</h2>
+      <h2 className="text-lg font-extrabold text-[#0f2748]">Top Performing Students</h2>
       <p className="text-sm text-[#506581]">Posted term grades of 89 to 100.</p>
       <div className="my-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => void copy(rows.map((r) => r.name))} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-bold">Copy names</button>

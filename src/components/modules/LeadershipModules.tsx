@@ -1,3 +1,4 @@
+import { todayIso } from '../../utils/today';
 import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
@@ -1098,7 +1099,10 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
     recordGeneratedForm,
     notify,
   } = useSchool();
-  const [monthKey, setMonthKey] = useState('2026-12');
+  const [monthKey, setMonthKey] = useState(() => {
+    const now = todayIso().slice(0, 7);
+    return SCHOOL_MONTHS.some((m) => m.key === now) ? now : SCHOOL_MONTHS[SCHOOL_MONTHS.length - 1].key;
+  });
   const [gradeFilter, setGradeFilter] = useState(scopeGradeLevel ?? 'all');
 
   const [editingSecId, setEditingSecId] = useState<string | null>(null);

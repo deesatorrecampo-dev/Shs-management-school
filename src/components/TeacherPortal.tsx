@@ -1,3 +1,4 @@
+import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
 import { HomeDashboard } from './HomeDashboard';
 import { FinalGrades } from './FinalGrades';
@@ -327,7 +328,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     : 0;
 
   // Today's classes for highlighted Dashboard card (using school day snapshot)
-  const todayIso = '2026-12-21';
+  const todayIso = currentDate();
   const todayHoliday = state.holidays.find((h) => h.date === todayIso)?.name;
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const todayDayName = dayNames[new Date(`${todayIso}T12:00:00`).getDay()];

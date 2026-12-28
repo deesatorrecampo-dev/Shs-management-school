@@ -432,13 +432,12 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           {reportCardRows.some((r) => (r.gradesByTerm[activeTerm] ?? 0) >= 90) && (
             <section className="flex gap-4 rounded-3xl border border-[#e8b93a] bg-gradient-to-br from-[#fdeeb4] to-[#f8da70] p-6 text-[#4a3506] lg:col-span-2">
-              <span aria-hidden="true" className="text-5xl">🏆</span>
               <div>
-                <h2 className="text-xl font-extrabold">Congratulations, {learner.firstName}! 🎉</h2>
-                <p className="mt-1 text-sm">🏆 You are a <strong>Top Performing Student</strong> in <strong>{state.terms.find((t) => t.id === activeTerm)?.label}</strong>. Keep up the excellent work!</p>
+                <h2 className="text-xl font-extrabold">Congratulations, {learner.firstName}!</h2>
+                <p className="mt-1 text-sm">You are a <strong>Top Performing Student</strong> in <strong>{state.terms.find((t) => t.id === activeTerm)?.label}</strong>. Keep up the excellent work!</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {reportCardRows.filter((r) => (r.gradesByTerm[activeTerm] ?? 0) >= 90).map((r) => (
-                    <span key={r.assignment.id} className="rounded-full bg-[#0f2748] px-4 py-1.5 text-sm font-bold text-white">⭐ {r.subjectTitle}</span>
+                    <span key={r.assignment.id} className="rounded-full bg-[#0f2748] px-4 py-1.5 text-sm font-bold text-white">{r.subjectTitle}</span>
                   ))}
                 </div>
               </div>
@@ -461,7 +460,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-[17px] font-extrabold text-[#13294b]">{row.subjectTitle}</span>
-                            {(grade ?? 0) >= 90 && <span className="rounded-full bg-[#e8b93a] px-3 py-0.5 text-xs font-extrabold text-[#13294b]">🏆 Top Performing</span>}
+                            {(grade ?? 0) >= 90 && <span className="rounded-full bg-[#e8b93a] px-3 py-0.5 text-xs font-extrabold text-[#13294b]">Top Performing</span>}
                           </div>
                           {desc && <span className={`mt-2 inline-block rounded-full border px-4 py-1 text-sm ${desc.badgeClass}`}><strong>{desc.en}</strong> {desc.fil}</span>}
                         </div>
@@ -483,7 +482,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
                   <h2 className="text-base font-extrabold text-[#0f2748]">Parent / guardian confirmation</h2>
                   <p className="text-sm font-semibold text-emerald-700">✓ Confirmed by <strong>{acknowledgement.guardianName}</strong> on {formatDateTime(acknowledgement.acknowledgedAt)}</p>
                   <div className="rounded-2xl border border-[#e3c766] bg-gradient-to-b from-[#fef8df] to-[#fbefbd] p-4 text-sm text-[#5a4312]">
-                    <strong className="block text-base">💛 Thank you, {acknowledgement.guardianName}!</strong>
+                    <strong className="block text-base">Thank you, {acknowledgement.guardianName}!</strong>
                     We received your confirmation of {learner.firstName}’s grade report. Thank you for staying involved in your child’s learning — your support helps every learner do their best.
                   </div>
                 </div>
@@ -516,7 +515,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
           {/* RIGHT COLUMN: Teacher Feedback + DepEd Grade Descriptors */}
           <div className="space-y-5">
             <section className="gp-card p-4 sm:p-6">
-              <h2 className="text-xl font-extrabold text-[#13294b]"><span aria-hidden="true">💬</span> Teacher feedback</h2>
+              <h2 className="text-xl font-extrabold text-[#13294b]">Teacher feedback</h2>
               {myFeedbacks.length === 0 && <p className="mt-3 text-sm text-[#6b7a99]">No teacher feedback posted for {activeTerm} yet.</p>}
               <ul className="mt-3 space-y-3">
                 {myFeedbacks.map((fb) => {

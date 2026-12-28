@@ -1,3 +1,4 @@
+import { todayIso as currentDate } from '../../utils/today';
 import { BulkFaculty, BulkLearners, SubjectOptions } from '../Extras';
 import { schoolWeek } from '../../utils/schoolWeek';
 import { BulkLrn } from '../BulkLrn';
@@ -1220,7 +1221,7 @@ export const ActivityLogsCalendarModule: React.FC = () => {
   const initialDate = useMemo(() => {
     const first = state.activityLogs[0]?.timestamp;
     if (first) return getLocalDateKey(first);
-    return '2026-12-21';
+    return currentDate();
   }, [state.activityLogs]);
 
   const [monthCursor, setMonthCursor] = useState(() => {
@@ -2159,6 +2160,7 @@ export const ReportsExportModule: React.FC = () => {
       formType: 'School Backup',
       title: `Full JSON School Backup (${state.meta.schoolYear})`,
     });
+    try { localStorage.setItem('gp_last_backup', String(Date.now())); } catch { /* storage blocked */ }
     notify('JSON backup downloaded.');
   };
 

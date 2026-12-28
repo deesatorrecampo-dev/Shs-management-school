@@ -6,11 +6,13 @@
 import React from 'react';
 import { SchoolProvider, useSchool } from './context/SchoolContext';
 import { LoginView } from './components/LoginView';
-import { AdminPortal } from './components/AdminPortal';
-import { TeacherPortal } from './components/TeacherPortal';
-import { AdviserPortal } from './components/AdviserPortal';
-import { LearnerPortal } from './components/LearnerPortal';
 import { ToastStack } from './components/Toast';
+
+// Each portal is downloaded only when that kind of user signs in
+const AdminPortal = React.lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
+const TeacherPortal = React.lazy(() => import('./components/TeacherPortal').then((m) => ({ default: m.TeacherPortal })));
+const AdviserPortal = React.lazy(() => import('./components/AdviserPortal').then((m) => ({ default: m.AdviserPortal })));
+const LearnerPortal = React.lazy(() => import('./components/LearnerPortal').then((m) => ({ default: m.LearnerPortal })));
 
 const AppRouter: React.FC = () => {
   const { session, state } = useSchool();
@@ -44,7 +46,9 @@ const AppRouter: React.FC = () => {
 export default function App() {
   return (
     <SchoolProvider>
-      <AppRouter />
+      <React.Suspense fallback={<div className="p-8 text-center text-sm font-bold text-[#5a6a86]">Loading…</div>}>
+        <AppRouter />
+      </React.Suspense>
       <ToastStack />
     </SchoolProvider>
   );

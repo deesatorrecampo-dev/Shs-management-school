@@ -1,3 +1,4 @@
+import { todayIso as currentDate } from '../../utils/today';
 import type { Assignment } from '../../types/school';
 import { dailyId, sectionSubmission } from '../../utils/monthAttendance';
 import { AncillaryInput, SubjectOptions } from '../Extras';
@@ -408,7 +409,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const syStart = state.meta.schoolYearStart ?? '2026-06-08';
   const syEnd = state.meta.schoolYearEnd ?? '2027-04-08';
-  const todayIso = '2026-12-21';
+  const todayIso = currentDate();
 
   const holidayMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -2437,7 +2438,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => activeAsgn && clearAttendanceDay(activeAsgn.id, date)}
+            onClick={() => {
+              if (!activeAsgn) return;
+              if (window.confirm(`Clear all attendance marks for ${subjectName(activeAsgn)}, Section ${getSectionName(activeAsgn.sectionId)} on ${formatLongDate(date)}? This cannot be undone.`)) clearAttendanceDay(activeAsgn.id, date);
+            }}
             className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-50"
           >
             Clear this day
@@ -3013,7 +3017,7 @@ export const AdminClassRecordModule: React.FC = () => {
   const [asmtCat, setAsmtCat] = useState<ComponentCategory>('WW');
   const [asmtTitle, setAsmtTitle] = useState('');
   const [asmtMax, setAsmtMax] = useState('25');
-  const [asmtDate, setAsmtDate] = useState('2026-12-21');
+  const [asmtDate, setAsmtDate] = useState(currentDate);
 
   const [showWeights, setShowWeights] = useState(false);
   const [showExcelModal, setShowExcelModal] = useState(false);

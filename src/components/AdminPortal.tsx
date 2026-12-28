@@ -210,8 +210,19 @@ export const AdminPortal: React.FC = () => {
         targetTab: 'attendance',
       });
     }
+    let lastBackup = 0;
+    try { lastBackup = Number(localStorage.getItem('gp_last_backup') ?? 0); } catch { /* storage blocked */ }
+    if (Date.now() - lastBackup > 7 * 24 * 60 * 60 * 1000) {
+      list.push({
+        id: 'adm-backup',
+        title: 'School data backup is due',
+        detail: 'No backup downloaded on this device in the last 7 days. Open Reports to download one.',
+        tone: 'warning',
+        targetTab: 'reports',
+      });
+    }
     return list;
-  }, [pendingMedicalCount, missingDllCount, pendingAttendanceCount, activeTerm, activeWeek]);
+  }, [tab, pendingMedicalCount, missingDllCount, pendingAttendanceCount, activeTerm, activeWeek]);
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },

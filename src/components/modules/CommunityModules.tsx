@@ -333,7 +333,7 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
         </div>
       ) : (
         <div className="gp-card space-y-4 p-4 sm:p-6">
-          <h2 className="text-xl font-extrabold text-[#13294b]"><span aria-hidden="true">📢</span> Announcements</h2>
+          <h2 className="text-xl font-extrabold text-[#13294b]">Announcements</h2>
           {visibleAnnouncements.map((ann) => {
             const manageable = canManage(ann);
             const commentsOpen = Boolean(openComments[ann.id]);
@@ -348,7 +348,7 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
                     <h3 className="text-[17px] font-extrabold text-[#13294b]">
                       {ann.title}
                     </h3>
-                    {ann.pinned && <span className="text-[13px] font-bold text-[#8a6410]"><span aria-hidden="true">📌</span> Pinned</span>}
+                    {ann.pinned && <span className="text-[13px] font-bold text-[#8a6410]">Pinned</span>}
                     {mode !== 'learner' && (<span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         ann.audience === 'all_teachers'

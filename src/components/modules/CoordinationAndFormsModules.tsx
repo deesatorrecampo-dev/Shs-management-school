@@ -100,7 +100,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       ...(remarkText ? [`Remarks: ${remarkText}`] : []),
       `Status: ${submittedRows.length}/${trackerRows.length} Submitted`,
       '',
-      `✅ SUBMITTED (${submittedRows.length}):`,
+      `SUBMITTED (${submittedRows.length}):`,
       ...(submittedRows.length > 0
         ? submittedRows.map(
             (r, i) =>
@@ -108,7 +108,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
           )
         : ['(None yet)']),
       '',
-      `⏳ NOT YET SUBMITTED (${missingRows.length}):`,
+      `NOT YET SUBMITTED (${missingRows.length}):`,
       ...(missingRows.length > 0
         ? missingRows.map((r, i) => `${i + 1}. ${r.teacher.name}`)
         : [selected.noClasses ? '(No DLL required this week)' : '(All teachers have submitted!)']),
@@ -527,7 +527,7 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
                   {r.notes && <p className="text-xs text-[#5a6a86]">{r.notes}</p>}
                   {r.status !== 'pending' && (
                     <p className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800">
-                      ✅ Request completed. Feedback: {r.actionTaken ?? 'Attended'}
+                      Request completed. Feedback: {r.actionTaken ?? 'Attended'}
                     </p>
                   )}
                   <div className="text-[11px] text-[#64748b]">
