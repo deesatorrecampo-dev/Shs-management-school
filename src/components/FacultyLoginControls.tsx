@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Copy, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '../supabase';
 import type { Teacher } from '../types/school';
 
@@ -25,6 +26,13 @@ export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }
     if (action === 'remove') setMessage('Login removed.');
   };
 
+  const toggle = async () => {
+    if (!login) await run('view');
+    setShow(!show || !login);
+  };
+  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => setMessage('Copied.'));
+  const icon = 'rounded-md p-1 text-[#14308f] hover:bg-[#eef4ff] disabled:opacity-50';
+
   const button = 'rounded-lg border border-[#cfdceb] bg-white px-2.5 py-1 text-xs font-bold text-[#14308f] disabled:opacity-50';
 
   return (
@@ -36,21 +44,17 @@ export const FacultyLoginControls: React.FC<{ teacher: Teacher }> = ({ teacher }
         <button type="button" disabled={busy} className={button} onClick={() => void run('remove')}>
           Remove
         </button>
-        <button type="button" disabled={busy} className={button} onClick={() => void run('view')}>
-          View
+      </div>
+      <div className="flex items-center gap-1 font-mono text-xs text-[#0f2748]">
+        <span>{login && show ? login.code : '••••••'}</span>
+        {login && show && <button type="button" className={icon} aria-label="Copy username" onClick={() => copy(login.code)}><Copy className="h-3.5 w-3.5" /></button>}
+        <span className="text-[#7888a0]">/</span>
+        <span>{login && show ? login.password : '••••••'}</span>
+        {login && show && <button type="button" className={icon} aria-label="Copy password" onClick={() => copy(login.password)}><Copy className="h-3.5 w-3.5" /></button>}
+        <button type="button" disabled={busy} className={icon} aria-label={show ? 'Hide login' : 'Show login'} onClick={() => void toggle()}>
+          {show && login ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {login && (
-        <div className="font-mono text-xs text-[#0f2748]">
-          Code: {login.code}
-          <br />
-          Password: {show ? login.password : '••••••'}{' '}
-          <button type="button" className="underline" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>{' '}
-          <button type="button" className="underline" onClick={() => void navigator.clipboard.writeText(`${login.code} / ${login.password}`)}>Copy</button>
-          <br />
-          <span className="font-sans text-[#5a6a86]">You can view this again anytime.</span>
-        </div>
-      )}
       {message && <div className="text-xs text-[#5a6a86]">{message}</div>}
     </div>
   );

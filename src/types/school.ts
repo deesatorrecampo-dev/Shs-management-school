@@ -579,6 +579,7 @@ export interface LeaveRequest {
   noted?: { by: string; at: string };
   recommended?: { by: string; at: string };
   approved?: { by: string; at: string };
+  forwarded?: { by: string; at: string }; // sent to the ADAS for Form 6
 }
 
 export interface SchoolState {

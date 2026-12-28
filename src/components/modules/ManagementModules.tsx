@@ -3007,7 +3007,7 @@ export const UserManagementModule: React.FC<{
     window.print();
   };
 
-  const [facultyGroup, setFacultyGroup] = useState('All');
+  const [facultyGroup, setFacultyGroup] = useState('Grade 11');
   const inGroup = (teacherId: string, group: string) => {
     if (group === 'All') return true;
     const advised = state.advisers.filter((a) => a.teacherId === teacherId).map((a) => a.sectionId);
@@ -3273,13 +3273,14 @@ export const UserManagementModule: React.FC<{
         <section className="gp-card overflow-hidden">
           <BulkFaculty />
           <BulkFacultyLogins teachers={state.teachers} />
-          <div className="flex flex-wrap gap-2 border-b border-[#e5ecf5] px-5 py-3">
-            {['All', 'Grade 11', 'Grade 12', 'Subject Teachers', 'No Class Yet'].map((g) => (
-              <button key={g} type="button" aria-pressed={facultyGroup === g} onClick={() => setFacultyGroup(g)}
-                className={`rounded-full px-4 py-2 text-xs font-extrabold ${facultyGroup === g ? 'bg-[#14308f] text-white' : 'bg-[#eef4ff] text-[#14308f] hover:bg-[#dbe8fb]'}`}>
-                {g} · {state.teachers.filter((t) => inGroup(t.id, g)).length}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#e5ecf5] px-5 py-3">
+            <label htmlFor="faculty-group" className="text-xs font-extrabold text-[#1b2f52]">Grade level</label>
+            <select id="faculty-group" value={facultyGroup} onChange={(e) => setFacultyGroup(e.target.value)}
+              className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-bold text-[#0f2748]">
+              {['Grade 11', 'Grade 12', 'Subject Teachers', 'No Class Yet', 'All'].map((g) => (
+                <option key={g} value={g}>{g === 'All' ? 'All teachers' : g} ({state.teachers.filter((t) => inGroup(t.id, g)).length})</option>
+              ))}
+            </select>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

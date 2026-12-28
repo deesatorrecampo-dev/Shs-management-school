@@ -28,6 +28,7 @@ const STATUS: Record<LeaveStatus, [string, string]> = {
 };
 
 const statusText = (r: LeaveRequest) =>
+  r.status === 'approved' && r.forwarded ? 'Approved · Forwarded to ADAS for Form 6' :
   r.status === 'approved' && r.approved?.by === 'School Admin' ? 'Approved by School Admin' : STATUS[r.status][0];
 
 // What this person may do next on a request (teacherId null = Admin).
@@ -157,6 +158,12 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     });
   };
 
+  const forward = (r: LeaveRequest) => {
+    if (!window.confirm('Mark this approved Wellness Leave as forwarded to the ADAS for Form 6?')) return;
+    const by = isAdmin ? 'School Admin' : getTeacherName(teacherId!);
+    saveLeaveRequest({ ...r, forwarded: { by, at: new Date().toISOString() } });
+  };
+
   const forAction = all.filter((r) => nextLeaveActions(r, me).length).sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
   const mine = all
     .filter((r) => (isAdmin ? !forAction.includes(r) : r.teacherId === teacherId))
@@ -176,6 +183,13 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
             </div>
           </li>
         ))}
+        {r.type === 'wellness' && r.status === 'approved' && (
+          <li className={`rounded-xl border px-3 py-2 text-xs ${r.forwarded ? 'border-emerald-300 bg-emerald-50' : 'border-dashed border-amber-400 bg-amber-50'}`}>
+            <div className="font-bold text-[#5a6a86]">ADAS · Form 6</div>
+            <div className="font-extrabold text-[#0f2748]">{r.forwarded ? `Forwarded by ${r.forwarded.by}` : 'Ready to forward'}</div>
+            <div className="font-bold text-emerald-700">{r.forwarded ? `✓ ${nice(r.forwarded.at)}` : ''}</div>
+          </li>
+        )}
       </ol>
     );
   };
@@ -210,7 +224,12 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
             {a.label}
           </button>
         ))}
-        {(r.teacherId === teacherId || isAdmin) && active(r) && (
+        {r.type === 'wellness' && r.status === 'approved' && !r.forwarded && (isAdmin || teacher?.isShsCoordinator || r.teacherId === teacherId) && (
+          <button type="button" onClick={() => forward(r)} className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">
+            Forward to ADAS
+          </button>
+        )}
+        {(r.teacherId === teacherId || isAdmin || (teacher?.isShsCoordinator && r.status === 'approved')) && active(r) && (
           <button type="button" onClick={() => setPrinting(r)} className="gp-btn-line inline-flex items-center gap-1 rounded-full px-4 py-2 text-xs font-bold">
             <Printer className="h-3.5 w-3.5" /> Form
           </button>
@@ -236,7 +255,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
   const field = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-sm font-semibold text-[#0f2748]';
 
   return (
-    <div className="space-y-5">
+    <div className="gp-scheduler space-y-5">
       <header
         className="relative overflow-hidden rounded-[28px] border border-white/20 p-5 text-white sm:p-7"
         style={{
