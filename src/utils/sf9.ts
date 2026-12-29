@@ -4,13 +4,14 @@ import { FormSignatories, Learner, SchoolState, Section, TermId } from '../types
 import { monthAttendance } from './monthAttendance';
 import { loadImage } from './sf5a';
 
-/* SF9 Learner's Performance Report, Grade 11 TechPro (S.Y. 2026-2027). Other grades and tracks use other layouts. */
+/* SF9 Learner's Performance Report, Grade 11 TechPro and Academic (S.Y. 2026-2027). */
 
 const TERMS: TermId[] = ['T1', 'T2', 'T3'];
 
-export const hasSf9Layout = (section: Section) => /11/.test(section.gradeLevel) && /tech|tvl/i.test(section.track);
+export const hasSf9Layout = (section: Section) => /11/.test(section.gradeLevel) && /tech|tvl|academic/i.test(section.track);
+export const isSf9Academic = (section?: Section) => /academic/i.test(section?.track ?? '');
 
-export type Sf9Slot = 'effcom' | 'mabkom' | 'genmath' | 'gensci' | 'lcs' | 'pklp' | 'elective';
+export type Sf9Slot = 'effcom' | 'mabkom' | 'genmath' | 'gensci' | 'lcs' | 'pklp' | 'elective' | 'elective2' | 'elective3';
 export const SF9_SLOTS: { key: Sf9Slot; label: string; match: RegExp }[] = [
   { key: 'effcom', label: 'Effective Communication', match: /effective\s*comm/i },
   { key: 'mabkom', label: 'Mabisang Komunikasyon', match: /mabisang\s*kom/i },
@@ -18,7 +19,9 @@ export const SF9_SLOTS: { key: Sf9Slot; label: string; match: RegExp }[] = [
   { key: 'gensci', label: 'General Science', match: /gen(eral|\.)?\s*sci/i },
   { key: 'lcs', label: 'Life and Career Skills', match: /life\s*(and|&)?\s*career/i },
   { key: 'pklp', label: 'Pag-Aaral ng Kasaysayan at Lipunang Pilipino', match: /kasaysayan|pklp/i },
-  { key: 'elective', label: 'TechPro Elective 1', match: /(?!)/ },
+  { key: 'elective', label: 'Elective 1', match: /(?!)/ },
+  { key: 'elective2', label: 'Academic Elective 2 (Term 2)', match: /(?!)/ },
+  { key: 'elective3', label: 'Academic Elective 3 (Term 3)', match: /(?!)/ },
 ];
 
 /** Which of the section's subject assignments fills each row: the saved choice, else a match by title. */
@@ -34,7 +37,7 @@ export function sf9Mapping(state: SchoolState, sectionId: string): Record<Sf9Slo
     else out[slot.key] = list.find((x) => slot.match.test(x.subject?.title ?? ''))?.id ?? '';
   }
   if (saved.elective === undefined || (saved.elective && !list.some((x) => x.id === saved.elective))) {
-    const core = SF9_SLOTS.filter((s) => s.key !== 'elective');
+    const core = SF9_SLOTS.filter((s) => !s.key.startsWith('elective'));
     const others = list.filter((x) => !core.some((s) => s.match.test(x.subject?.title ?? '') || out[s.key] === x.id));
     // Only fill the elective by itself when there is no doubt which one it is.
     const specialized = others.filter((x) => x.subject?.category === 'Specialized');
@@ -78,9 +81,20 @@ export function buildSf9(state: SchoolState, learner: Learner) {
     lcs: line(grades(map.lcs)),
     pklp: line(grades(map.pklp)),
     elective: line(grades(map.elective)),
+    elective2: line(grades(map.elective2)),
+    elective3: line(grades(map.elective3)),
   };
+  // Academic: one elective per term, so that term's grade is its final grade.
+  const academic = isSf9Academic(state.sections.find((s) => s.id === learner.sectionId));
+  if (academic) {
+    (['elective', 'elective2', 'elective3'] as const).forEach((key, i) => {
+      const g = rows[key].terms[i];
+      rows[key] = { terms: [null, null, null].map((_, n) => (n === i ? g : null)), final: g };
+    });
+  }
   const weighted: [Sf9Line, number][] = [
-    [rows.communication, 6], [rows.genmath, 6], [rows.gensci, 6], [rows.lcs, 6], [rows.pklp, 6], [rows.elective, 12],
+    [rows.communication, 6], [rows.genmath, 6], [rows.gensci, 6], [rows.lcs, 6], [rows.pklp, 6],
+    ...(academic ? [[rows.elective, 3], [rows.elective2, 3], [rows.elective3, 3]] as [Sf9Line, number][] : [[rows.elective, 12]] as [Sf9Line, number][]),
   ];
   const units = weighted.reduce((n, [, u]) => n + u, 0);
   const complete = weighted.every(([r]) => r.final !== null);
@@ -98,7 +112,7 @@ export function buildSf9(state: SchoolState, learner: Learner) {
     return { classDays: days.length, present, absent: days.length - present };
   });
 
-  return { map, rows, units, average, promoted, months };
+  return { map, rows, units, average, promoted, months, academic };
 }
 
 export const ageOn = (birthDate?: string, today = new Date()) => {
@@ -182,7 +196,7 @@ export function drawSf9(
   text('Grade:', 224, 158.4); text(section.gradeLevel.replace(/grade\s*/i, ''), 263.5, 158, 'bold', 'center'); h(165.8, 249, 277.9);
   text('Section:', 278.5, 158.4); text(section.name, 333.5, 158, 'bold', 'center', 46); h(165.8, 309.5, 357.5);
   const spec = learnerSpec(learner, section);
-  const track = `TechPro${spec ? ` - ${spec}` : ''}`;
+  const track = `${data.academic ? 'Academic' : 'TechPro'}${spec ? ` - ${spec}` : ''}`;
   text('Track (SHS only):', 46.6, 167.4); text(track, 108, 167, 'bold', 'left', 248); h(174.7, 106.1, 357.5);
 
   text('Dear Parents,', 46.6, 185.3);
@@ -231,15 +245,35 @@ export function drawSf9(
   text('Life and Career Skills', 46.6, 394.6); grade(rows.lcs, 394.6, 6);
   text('Pag-Aaral ng Kasaysayan at', 46.6, 406.5); text('Lipunang Pilipino', 46.6, 415.6);
   grade(rows.pklp, 411.1, 6);
-  const electiveId = state.assignments.find((a) => a.id === data.map.elective)?.subjectId;
-  text(state.subjects.find((s) => s.id === electiveId)?.title ?? 'TechPro Elective 1', 46.6, 442.1, 'normal', 'left', 114);
-  grade(rows.elective, 442.1, 12);
+  const electiveTitle = (slot: 'elective' | 'elective2' | 'elective3', fallback: string) => {
+    const id = state.assignments.find((x) => x.id === data.map[slot])?.subjectId;
+    return state.subjects.find((s) => s.id === id)?.title ?? fallback;
+  };
+  let extra = 0;
+  if (data.academic) {
+    extra = 29;
+    [480.7, 495.3].forEach((y) => h(y, 45.8, 357.7));
+    v(46, 466, 495.5); v(357.5, 466, 495.5);
+    [164.1, 193.1, 220, 249].forEach((x) => v(x, 451.5, 480.7));
+    [249, 277.9, 309.5].forEach((x) => v(x, 466, 495.3));
+    (['elective', 'elective2', 'elective3'] as const).forEach((slot, i) => {
+      const y = 442.1 + i * 14.6;
+      // Shade the terms in which this elective is not offered.
+      pdf.setFillColor(185, 185, 185);
+      [[164.1, 29], [193.1, 26.9], [220, 29]].forEach(([x, w], n) => { if (n !== i) pdf.rect(x + 0.5, y - 5.1, w - 1, 13.6, 'F'); });
+      text(electiveTitle(slot, `Academic Elective ${i + 1}`), 46.6, y, 'normal', 'left', 114);
+      grade(rows[slot], y, 3);
+    });
+  } else {
+    text(electiveTitle('elective', 'TechPro Elective 1'), 46.6, 442.1, 'normal', 'left', 114);
+    grade(rows.elective, 442.1, 12);
+  }
 
-  text('General Average', 213.8, 456.7, 'bolditalic', 'center', 0, 8.6);
-  text(String(data.units), 263.5, 456.9, 'bold', 'center');
+  text('General Average', 213.8, 456.7 + extra, 'bolditalic', 'center', 0, 8.6);
+  text(String(data.units), 263.5, 456.9 + extra, 'bold', 'center');
   if (data.average !== null) {
-    text(String(data.average), 293.7, 456.9, 'bold', 'center');
-    text(data.average >= 75 ? 'Passed' : 'Failed', 333.5, 456.9, 'bold', 'center');
+    text(String(data.average), 293.7, 456.9 + extra, 'bold', 'center');
+    text(data.average >= 75 ? 'Passed' : 'Failed', 333.5, 456.9 + extra, 'bold', 'center');
   }
 
   text('PERFORMANCE DESCRIPTORS', 46.6, 505.7, 'bold');

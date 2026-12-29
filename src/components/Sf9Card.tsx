@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Printer } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { Learner, Section } from '../types/school';
-import { buildSf9, downloadSf9, hasSf9Layout, SF9_SLOTS, sf9Mapping } from '../utils/sf9';
+import { buildSf9, downloadSf9, hasSf9Layout, isSf9Academic, SF9_SLOTS, sf9Mapping } from '../utils/sf9';
 import { formSignatories } from '../utils/signatories';
 
 const select = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm font-normal';
@@ -21,6 +21,8 @@ export const Sf9Card: React.FC<{ section?: Section; onDetails: () => void; onSig
     : [];
   const assignments = section ? state.assignments.filter((a) => a.sectionId === section.id && a.active) : [];
   const map = section ? sf9Mapping(state, section.id) : undefined;
+
+  const slots = SF9_SLOTS.filter((s) => isSf9Academic(section) || !/elective[23]/.test(s.key));
 
   const generate = async (list: Learner[], fileName: string) => {
     if (!section || !list.length) {
@@ -48,15 +50,15 @@ export const Sf9Card: React.FC<{ section?: Section; onDetails: () => void; onSig
         <h2 className="font-display text-lg font-extrabold text-[#0f2748]">SF 9</h2>
         <div className="text-xs font-bold text-[#14308f]">Learner's Performance Report</div>
         <p className="mt-1.5 text-xs text-[#5a6a86]">
-          {supported ? 'Grade 11 TechPro layout, filled from posted grades and attendance.' : 'Only the Grade 11 TechPro layout is available so far. This section needs its own template.'}
+          {supported ? 'Grade 11 layout, filled from posted grades and attendance.' : 'Only the Grade 11 TechPro and Academic layout is available so far. This section needs its own template.'}
         </p>
       </div>
       {supported && map && section && (
         <>
           <details className="text-xs font-bold text-[#0f2748]">
-            <summary className="cursor-pointer">Subjects on the card ({SF9_SLOTS.filter((s) => map[s.key]).length}/{SF9_SLOTS.length} matched)</summary>
+            <summary className="cursor-pointer">Subjects on the card ({slots.filter((s) => map[s.key]).length}/{slots.length} matched)</summary>
             <div className="mt-2 grid gap-2">
-              {SF9_SLOTS.map((slot) => (
+              {slots.map((slot) => (
                 <label key={slot.key} className="grid gap-1">
                   {slot.label}
                   <select

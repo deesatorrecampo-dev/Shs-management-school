@@ -679,7 +679,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           },
           {
             id: 'adv-summary',
-            label: 'Subject Grades',
+            label: 'Class Summary',
             icon: Table2,
             badge: pendingGradeApprovalsCount > 0 ? pendingGradeApprovalsCount : undefined,
             badgeTone: (pendingGradeApprovalsCount > 0 ? 'alert' : 'default') as 'alert' | 'default',
