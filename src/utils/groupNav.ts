@@ -1,4 +1,4 @@
-import { ClipboardCheck, FolderOpen, Inbox, MessagesSquare, Users } from 'lucide-react';
+import { ClipboardCheck, FolderOpen, MessagesSquare, Users } from 'lucide-react';
 import type { NavItem } from '../components/AppShell';
 
 // Folds related modules into one expandable item so the sidebar stays short.
@@ -6,8 +6,7 @@ const FOLDERS = [
   { id: 'f-class', label: 'My Class', icon: Users, ids: ['adv-setup', 'adv-pins', 'status', 'parent-confirm'] },
   { id: 'f-record', label: 'Grading', icon: ClipboardCheck, ids: ['record', 'feedback', 'post', 'adv-summary'] },
   { id: 'f-chat', label: 'Messages', icon: MessagesSquare, ids: ['messages', 'faculty-chat'] },
-  { id: 'f-sub', label: 'Submissions', icon: Inbox, ids: ['dll', 'attendance', 'medical'] },
-  { id: 'f-more', label: 'Records and tools', icon: FolderOpen, ids: ['calendar', 'notebook'] },
+  { id: 'f-more', label: 'Records and tools', icon: FolderOpen, ids: ['dll', 'medical', 'calendar', 'notebook'] },
 ];
 
 export function groupNav(items: NavItem[]): NavItem[] {

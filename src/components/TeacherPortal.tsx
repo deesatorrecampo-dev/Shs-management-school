@@ -723,7 +723,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
-    ['Daily work', ['dashboard', 'f-sub', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'schedule']],
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'schedule']],
     ['My class', ['f-class', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-program', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
     ['Others', ['leave', 'top', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
@@ -1078,55 +1078,41 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           <BirthdayBanner />
           <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
           {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
-          <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
-
-          {/* Dashboard Alerts: Attendance Deadline Reminder & Lacking DLL Submissions */}
-          {(unsubmittedAttendanceCount > 0 || myDllReminders.length > 0) && (
-            <div className="grid gap-3 md:grid-cols-2">
-              {unsubmittedAttendanceCount > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs">
-                  <div>
-                    <div className="font-extrabold text-amber-900">
-                      Monthly Attendance Deadline: {attendanceDeadlineDay}th of the month
-                    </div>
-                    <div className="text-amber-800">
-                      {unsubmittedAttendanceCount} advisory section(s) pending submission. Auto-submit triggers after the deadline.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('attendance')}
-                    className="rounded-full bg-amber-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-amber-700"
-                  >
-                    Open Attendance
-                  </button>
-                </div>
-              )}
-              {myDllReminders.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs">
-                  <div>
-                    <div className="font-extrabold text-rose-900">
-                      DLL hard copy to submit ({myDllReminders.length})
-                    </div>
-                    <div className="text-rose-800">
-                      {myDllReminders
-                        .map((r) => `${r.termId} · Week #${r.weekNumber}`)
-                        .join(', ')}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('dll')}
-                    className="rounded-full bg-rose-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-700"
-                  >
-                    View DLL status
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
+
+          <section aria-label="Submissions" className="gp-card space-y-3 p-4 sm:p-6">
+            <h2 className="border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
+              <span aria-hidden="true">📥</span> Submissions
+            </h2>
+            <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
+            {myDllReminders.length > 0 && (
+              <p className="text-xs font-bold text-rose-800">
+                DLL hard copy to submit: {myDllReminders.map((r) => `${r.termId} · Week #${r.weekNumber}`).join(', ')}
+              </p>
+            )}
+            {perms.canEditAttendance && (
+              <button
+                type="button"
+                onClick={() => setTab('attendance')}
+                className={`gp-card block w-full border-l-4 p-4 text-left ${unsubmittedAttendanceCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-600'}`}
+              >
+                <div className="text-sm text-[#506581]">Attendance, deadline: {attendanceDeadlineDay}th of the month</div>
+                <div className="text-base font-extrabold text-[#0f2748]">
+                  {unsubmittedAttendanceCount > 0 ? `${unsubmittedAttendanceCount} section(s) pending` : 'Nothing pending'}
+                </div>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setTab('medical')}
+              className={`gp-card block w-full border-l-4 p-4 text-left ${pendingMedicalCount > 0 ? 'border-l-rose-600' : 'border-l-emerald-600'}`}
+            >
+              <div className="text-sm text-[#506581]">Medical requests</div>
+              <div className="text-base font-extrabold text-[#0f2748]">
+                {pendingMedicalCount > 0 ? `${pendingMedicalCount} pending` : 'Nothing pending'}
+              </div>
+            </button>
+          </section>
           </>
 
           <div className="gp-card grid grid-cols-2 divide-y divide-[#e9eef6] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">
