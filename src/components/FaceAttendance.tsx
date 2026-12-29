@@ -47,6 +47,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
   const markRef = useRef<'P' | 'L'>('P');
   const audio = useRef<AudioContext | null>(null);
   const [flash, setFlash] = useState('');
+  const [saved, setSaved] = useState('');
   const [warn, setWarn] = useState('');
   const overlay = useRef<HTMLCanvasElement>(null);
   const [mirror, setMirror] = useState(() => {
@@ -96,7 +97,18 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       g.fillText(label, lx + size / 2, ly + size * 0.8, w - size);
     }
   };
+  // Spoken greeting after a successful scan. rate: 1 = normal, lower = slower.
+  const greet = (text = 'Have a nice day!') => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.9;
+    synth.cancel();
+    synth.speak(u);
+  };
   const announce = (who: string) => {
+    greet();
     setFlash(who);
     window.setTimeout(() => setFlash(''), 1100);
     const a = audio.current;
@@ -156,7 +168,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     const api = await loadFaceApi();
     const v = video.current;
     if (!v?.videoWidth) return { api, found: [] as any[] };
-    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
+    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: window.innerWidth < 768 ? 320 : 416, scoreThreshold: 0.3 }))
       .withFaceLandmarks(true).withFaceDescriptors();
     return { api, found };
   };
@@ -172,6 +184,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       if (off) return s.getTracks().forEach((t) => t.stop());
       stream = s;
       video.current!.srcObject = s;
+      await video.current!.play().catch(() => {});
       await loadFaceApi();
       setMsg('Look at the camera, one learner at a time.');
     }).catch(() => setMsg('Camera or face model could not load. Allow camera access and check the internet.'));
@@ -188,6 +201,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     let alone = 0; // frames in a row without a second face
     let unknown = 0;
     let warned = '';
+    let fails = 0;
     const alarm = (text: string) => {
       if (warned !== text) { warned = text; setWarn(text); buzz(); }
     };
@@ -197,6 +211,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       try {
         const { api, found } = await read();
         if (stopped) return;
+        fails = 0;
         const boxes = found.map((f: any) => f.detection.box);
         if (found.length > 1) {
           last = '';
@@ -241,8 +256,9 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
             draw(boxes, 'Not recognized', '#dc2626');
           }
         }
-      } catch {
-        // Camera or model not ready yet; try again.
+      } catch (e) {
+        // Camera or model not ready yet; after many failures, show why.
+        if (++fails === 30 && !stopped) setMsg(`Face detector error: ${e instanceof Error ? e.message : String(e)}`);
       }
       if (!stopped) timer = window.setTimeout(tick, 60);
     };
@@ -268,6 +284,10 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       });
       if (error) return setMsg(error.message);
       setMsg('✓ Face registered. Next learner.');
+      const who = learners.find((l) => l.id === current);
+      setSaved(who ? name(who) : '');
+      window.setTimeout(() => setSaved(''), 1600);
+      greet('Face registered');
       setPick(learners.find((l) => l.id !== current && !faces[l.id])?.id ?? '');
       await refresh();
     } catch {
@@ -311,7 +331,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       <ul className="max-h-60 space-y-1.5 sm:max-h-96 overflow-auto text-sm font-bold">
         {rows.map((l) => (
           <li key={l.id} onClick={() => !scan && setPick(l.id)} className={`cursor-pointer rounded-lg border-l-4 px-3 py-2 ${tone} ${!scan && l.id === current ? 'ring-2 ring-amber-400' : ''}`}>
-            {name(l)}{scan && !faces[l.id] && <span className="font-normal text-slate-500"> · no face registered</span>}
+            {!scan && faces[l.id] && <span className="text-emerald-700">✅ </span>}{name(l)}{scan && !faces[l.id] && <span className="font-normal text-slate-500"> · no face registered</span>}
           </li>
         ))}
       </ul>
@@ -320,8 +340,8 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
 
   return (
     <>
-      <button type="button" onClick={() => { audio.current ??= new AudioContext(); announced.current.clear(); setMode('scan'); }} className="gp-btn-navy rounded-xl px-4 py-2 text-xs font-extrabold">Scan faces</button>
-      <button type="button" onClick={() => setMode('register')} className="gp-btn-line rounded-xl px-4 py-2 text-xs font-bold">Register face</button>
+      <button type="button" onClick={() => { audio.current ??= new AudioContext(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance(' ')); announced.current.clear(); setMode('scan'); }} className="gp-btn-navy rounded-xl px-4 py-2 text-xs font-extrabold">Scan faces</button>
+      <button type="button" onClick={() => { window.speechSynthesis?.speak(new SpeechSynthesisUtterance(' ')); setSaved(''); setMode('register'); }} className="gp-btn-line rounded-xl px-4 py-2 text-xs font-bold">Register face</button>
       {mode && (
         <div ref={box} className="fixed inset-0 z-50 overflow-auto bg-white">
           {flash && (
@@ -344,6 +364,15 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
               </div>
             </div>
           )}
+          {saved && (
+            <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-6">
+              <div className="gp-scan-pop w-full max-w-sm rounded-[2rem] bg-white p-8 text-center shadow-2xl">
+                <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-full bg-emerald-600 text-6xl font-extrabold text-white">✓</div>
+                <div className="mt-4 text-2xl font-extrabold text-[#0f2748]">{saved}</div>
+                <div className="mt-2 text-lg font-extrabold text-emerald-700">Face registered</div>
+              </div>
+            </div>
+          )}
           <h2 className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0b2450] to-[#1f4da8] px-4 py-3 text-lg font-extrabold text-white sm:px-6 sm:py-5 sm:text-2xl">
             <span>{scan ? 'Face scan attendance' : 'Register face'}</span>
             <button type="button" onClick={() => { closeFull(); setMode(''); }} className="rounded-full bg-white/20 px-4 py-2 text-sm">Close</button>
@@ -353,8 +382,11 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-[3fr_2fr]">
               <div>
                 <div className={full ? 'fixed inset-0 z-[55] h-[100dvh] w-screen bg-black' : 'relative'}>
-                  <video ref={video} autoPlay muted playsInline className={`bg-black ${full ? 'h-full w-full object-cover' : 'aspect-[3/4] max-h-[58vh] w-full rounded-2xl object-cover sm:aspect-video sm:max-h-none sm:object-contain'} ${mirror ? '-scale-x-100' : ''}`} />
-                  <canvas ref={overlay} aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${full ? '' : 'rounded-2xl sm:object-contain'}`} />
+                  <video ref={video} autoPlay muted playsInline className={`bg-black ${full ? 'h-full w-full object-cover' : 'w-full rounded-2xl object-cover portrait:aspect-[3/4] portrait:max-h-[65dvh] landscape:aspect-video landscape:max-h-[75dvh]'} ${mirror ? '-scale-x-100' : ''}`} />
+                  <canvas ref={overlay} aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${full ? '' : 'rounded-2xl'}`} />
+                  <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 aspect-[3/4] h-[65%] -translate-x-1/2 -translate-y-1/2">
+                    {['left-0 top-0 border-l-4 border-t-4 rounded-tl-2xl', 'right-0 top-0 border-r-4 border-t-4 rounded-tr-2xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl'].map((c) => <span key={c} className={`absolute h-10 w-10 border-white/90 ${c}`} />)}
+                  </div>
                   {full && (
                     <>
                       <button type="button" onClick={closeFull} className="absolute right-3 top-[calc(env(safe-area-inset-top,0px)+12px)] rounded-full bg-black/60 px-4 py-2 text-sm font-bold text-white">Exit full screen</button>
@@ -388,9 +420,10 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                   {scan ? (
                     <select value={markAs} onChange={(e) => setMarkAs(e.target.value as 'P' | 'L')} className="w-full rounded-xl border-2 border-[#9bbbe8] px-3 py-2"><option value="P">Present</option><option value="L">Late</option></select>
                   ) : (
-                    <select value={current} onChange={(e) => setPick(e.target.value)} className="w-full rounded-xl border-2 border-[#9bbbe8] px-3 py-2">{learners.map((l) => <option key={l.id} value={l.id}>{name(l)}</option>)}</select>
+                    <select value={current} onChange={(e) => setPick(e.target.value)} className="w-full rounded-xl border-2 border-[#9bbbe8] px-3 py-2">{learners.map((l) => <option key={l.id} value={l.id}>{faces[l.id] ? '✅ ' : ''}{name(l)}</option>)}</select>
                   )}
                 </label>
+                {!scan && faces[current] && <p className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-extrabold text-emerald-700">✅ Face already registered</p>}
                 <div className="grid grid-cols-3 gap-2 sm:gap-3">
                   {scan ? card(left.length, 'Present', green) : card(left.length, 'Not yet', red)}
                   {scan ? card(right.length, 'Absent', red) : card(right.length, 'Registered', green)}
