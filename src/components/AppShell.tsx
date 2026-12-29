@@ -2,7 +2,19 @@ import { ChangePasswordButton } from './FacultyLoginControls';
 import { MyProfileButton } from './MyProfileButton';
 import { resizeImageFileToDataUrl } from '../utils/image';
 import React, { useEffect, useState } from 'react';
-import { Bell, ChevronDown, ChevronLeft, Lock, LogOut, Menu, X } from 'lucide-react';
+import {
+  Bell,
+  ChevronDown,
+  ChevronLeft,
+  Lock,
+  LogOut,
+  Menu,
+  X,
+  Home,
+  ClipboardCheck,
+  Pencil,
+  CalendarDays,
+} from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { SchoolSeals } from './SchoolSeals';
 import { TermId } from '../types/school';
@@ -183,6 +195,21 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, []);
 
   const isTeacherShell = variant === 'teacher';
+
+  // Mobile bottom bar. Teachers get Home, Record, Grades, Schedule and Menu.
+  const allNav = navItems.flatMap((i) => [i, ...(i.children ?? [])]);
+  const teacherDock = isTeacherShell
+    ? ([['dashboard', 'Home'], ['record', 'Record'], ['post', 'Grades'], ['schedule', 'Schedule']] as const).flatMap(([id, label]) => {
+        const item = allNav.find((i) => i.id === id);
+        const icon = id === 'dashboard' ? Home : id === 'record' ? ClipboardCheck : id === 'post' ? Pencil : CalendarDays;
+        return item ? [{ id, label, icon, badge: item.badge }] : [];
+      })
+    : [];
+  const hasTeacherDock = teacherDock.some((i) => i.id === 'dashboard');
+  const showDock = variant === 'learner' || hasTeacherDock;
+  const dock = variant === 'learner'
+    ? navItems.slice(0, 5).map((i) => ({ id: i.id, label: i.label.split(' ')[0], icon: i.icon, badge: i.badge }))
+    : [...teacherDock, { id: 'menu', label: 'Menu', icon: Menu, badge: undefined }];
   const sidebarWidthClass = isTeacherShell
     ? mini
       ? 'lg:w-[92px]'
@@ -519,13 +546,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              hidden={variant === 'learner'}
+              hidden={showDock}
               className="rounded-xl border border-[#d5deee] bg-white p-2 text-[#0f2748] shadow-sm hover:bg-[#f4f6fa] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className={`shrink-0 ${variant === 'learner' ? 'max-sm:[&_img]:h-6 max-sm:[&_img]:w-6 max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
+            <div className={`shrink-0 ${showDock ? 'max-sm:[&_img]:h-6 max-sm:[&_img]:w-6 max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 
@@ -536,11 +563,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="font-display text-base font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
                   GRADEPOINT
                 </span>
-                <span className={`text-xs font-semibold text-[#5a6a86] md:text-sm whitespace-nowrap ${variant === 'learner' ? '' : 'hidden md:inline'}`}>
+                <span className={`text-xs font-semibold text-[#5a6a86] md:text-sm whitespace-nowrap ${showDock ? 'max-sm:block max-sm:w-full max-sm:text-[10px] sm:hidden md:inline' : 'hidden md:inline'}`}>
                   By Deesa M. Torrecampo
                 </span>
               </div>
-              <div className="truncate text-xs font-semibold text-[#5a6a86] sm:text-sm">
+              <div className={`truncate text-xs font-semibold text-[#5a6a86] sm:text-sm ${hasTeacherDock ? 'max-sm:hidden' : ''}`}>
                 {variant === 'learner'
                   ? 'Senior High School Learner Portal'
                   : roleLabel === 'School Admin'
@@ -549,6 +576,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="hidden xl:inline"> · {state.meta.name.toUpperCase()}</span>
               </div>
               {variant === 'learner' && <div className="truncate text-xs font-extrabold text-[#14308f] xl:hidden">{state.meta.name.toUpperCase()}</div>}
+              {hasTeacherDock && <div className="text-[10px] font-extrabold leading-tight text-[#14308f] sm:hidden">{state.meta.name.toUpperCase()}</div>}
             </div>
           </div>
 
@@ -799,7 +827,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <main
             className={`flex-1 px-4 py-5 sm:px-6 lg:px-8 ${
-              variant === 'learner' ? 'pb-28 lg:pb-8' : 'pb-10'
+              showDock ? 'pb-28 lg:pb-8' : 'pb-10'
             }`}
           >
             <div className="mx-auto max-w-[1280px]">{children}</div>
@@ -808,19 +836,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Learner Portal Floating Mobile Bottom Nav (#gpBN style) */}
-      {variant === 'learner' && (
+      {showDock && (
         <nav
-          aria-label="Mobile learner navigation"
+          aria-label="Mobile navigation"
           className="no-print fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[22px] border border-white/90 bg-white/95 px-2 py-2 shadow-[0_12px_30px_rgba(15,39,72,0.18)] backdrop-blur-md lg:hidden"
         >
-          {navItems.slice(0, 5).map((item) => {
+          {dock.map((item) => {
             const Icon = item.icon;
             const isActive = item.id === activeNav;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleNavClick(item.id)}
+                onClick={() => (item.id === 'menu' ? setMobileOpen(true) : handleNavClick(item.id))}
                 className={`relative flex flex-1 flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[10.5px] font-bold transition-all ${
                   isActive
                     ? 'gp-lp-active -translate-y-1'
@@ -828,7 +856,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span className="truncate max-w-[78px]">{item.label.split(' ')[0]}</span>
+                <span className="truncate max-w-[78px]">{item.label}</span>
                 {item.badge !== undefined && Number(item.badge) > 0 && !isActive && (
                   <span className="absolute top-1 right-3 h-2 w-2 rounded-full bg-[#c2570c]" />
                 )}

@@ -170,7 +170,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     const api = await loadFaceApi();
     const v = video.current;
     if (!v?.videoWidth) return { api, found: [] as any[] };
-    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: window.innerWidth < 768 ? 320 : 416, scoreThreshold: 0.3 }))
+    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: mode === 'scan' ? 224 : 416, scoreThreshold: 0.3 }))
       .withFaceLandmarks(true).withFaceDescriptors();
     return { api, found };
   };
@@ -187,7 +187,14 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       stream = s;
       video.current!.srcObject = s;
       await video.current!.play().catch(() => {});
-      await loadFaceApi();
+      const api = await loadFaceApi();
+      // Warm up the three models now, so the first real scan is not the slow one.
+      setMsg('Preparing scanner…');
+      const blank = document.createElement('canvas');
+      blank.width = blank.height = 150;
+      await api.detectAllFaces(blank, new api.TinyFaceDetectorOptions({ inputSize: 224 }));
+      await api.nets.faceLandmark68TinyNet.detectLandmarks(blank);
+      await api.nets.faceRecognitionNet.computeFaceDescriptor(blank);
       setMsg('Look at the camera, one learner at a time.');
     }).catch(() => setMsg('Camera or face model could not load. Allow camera access and check the internet.'));
     return () => { off = true; stream?.getTracks().forEach((t) => t.stop()); };
