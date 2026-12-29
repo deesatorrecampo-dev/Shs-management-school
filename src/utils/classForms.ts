@@ -3,7 +3,8 @@ import type { jsPDF as JsPDF } from 'jspdf';
 import { Learner, SchoolState, Section, TermId } from '../types/school';
 import { monthAttendance } from './monthAttendance';
 import { loadImage } from './sf5a';
-import { ageOn, buildSf9 } from './sf9';
+import { ageOn, buildSf9, isSf9Academic, isSf9Grade12 } from './sf9';
+import { g12Labels, g12Rows } from './sf9g12';
 
 const TERM_TITLE: Record<TermId, string> = { T1: 'FIRST TERM', T2: 'SECOND TERM', T3: 'THIRD TERM' };
 
@@ -46,6 +47,26 @@ export function classSummary(state: SchoolState, section: Section, term: TermId)
       };
     });
   return { male: rows('Male'), female: rows('Female'), title: TERM_TITLE[term], electiveLabel: `Academic Elective ${i + 1}` };
+}
+
+/** Grade 12: one sheet for the three terms. Pick one term to show only its columns. */
+export function g12Summary(state: SchoolState, section: Section, term?: TermId) {
+  const academic = isSf9Academic(section);
+  const picked = term ? [(['T1', 'T2', 'T3'] as TermId[]).indexOf(term)] : [0, 1, 2];
+  const all = activeLearners(state, section.id).map((learner) => ({ learner, rows: g12Rows(state, learner, academic).rows }));
+  const columns = g12Labels(academic).flatMap((labels, t) => labels.map((label) => ({ label, term: t }))).map((c, index) => {
+    // Name the subject when the whole class has the same one in this column.
+    const subjects = new Set(all.map((x) => x.rows[index].subject).filter(Boolean));
+    return { ...c, index, subject: subjects.size === 1 ? [...subjects][0] : '' };
+  }).filter((c) => picked.includes(c.term));
+  const rows = (gender: Learner['gender']) =>
+    all.filter((x) => x.learner.gender === gender).map((x) => ({
+      learner: x.learner,
+      name: fullName(x.learner),
+      age: ageOn(x.learner.birthDate),
+      grades: columns.map((c) => x.rows[c.index].grade),
+    }));
+  return { male: rows('Male'), female: rows('Female'), columns, terms: picked, title: term ? TERM_TITLE[term] : '1st to 3rd TERM' };
 }
 
 export const ATT_MONTHS = ['JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC', 'JAN', 'FEB', 'MAR', 'APR'];
@@ -111,7 +132,9 @@ const header = (pdf: JsPDF, state: SchoolState, title: string, logos: Logos, wid
 };
 
 /** A4 landscape, one term per page. Rows shrink so the whole class stays on the page. */
-export function drawClassSummary(pdf: JsPDF, state: SchoolState, section: Section, term: TermId, logos: Logos) {
+export function drawClassSummary(pdf: JsPDF, state: SchoolState, section: Section, term: TermId | undefined, logos: Logos) {
+  if (isSf9Grade12(section)) return drawG12Summary(pdf, state, section, term, logos);
+  if (!term) return;
   const data = classSummary(state, section, term);
   const W = pdf.internal.pageSize.getWidth();
   const H = pdf.internal.pageSize.getHeight();
@@ -158,6 +181,69 @@ export function drawClassSummary(pdf: JsPDF, state: SchoolState, section: Sectio
     rows.forEach((r, n) => {
       room();
       [String(n + 1), r.name, r.learner.lrn, r.learner.birthDate ?? '', r.age, sex, ...r.grades.map((g) => (g === null ? '' : String(g)))]
+        .forEach((s, i) => cell(pdf, s, x[i], y, w[i], rowH, { left: i === 1, size: Math.min(7, rowH - 2) }));
+      y += rowH;
+    });
+  };
+  group('MALE', data.male, 'M');
+  group('FEMALE', data.female, 'F');
+}
+
+function drawG12Summary(pdf: JsPDF, state: SchoolState, section: Section, term: TermId | undefined, logos: Logos) {
+  const data = g12Summary(state, section, term);
+  const W = pdf.internal.pageSize.getWidth();
+  const H = pdf.internal.pageSize.getHeight();
+  header(pdf, state, 'CLASS SUMMARY', logos, W);
+
+  const n = data.columns.length;
+  // Few columns get wider ones so the sheet still fills the page.
+  const gradeW = Math.max(36, Math.min(130, 420 / n));
+  const widths = [18, 150, 68, 52, 22, 20, ...data.columns.map(() => gradeW)];
+  const scale = (W - 48) / widths.reduce((a, b) => a + b, 0);
+  const w = widths.map((v) => v * scale);
+  const x = w.reduce<number[]>((acc, v) => [...acc, acc[acc.length - 1] + v], [24]);
+  const end = x.length - 1;
+  const span = (a: number, b: number) => x[b] - x[a];
+  let y = 70;
+
+  cell(pdf, data.title, x[0], y, span(0, 2), 24, { bold: true, size: 11 });
+  cell(pdf, 'GRADE LEVEL', x[2], y, span(2, 3), 12, { bold: true, left: true });
+  cell(pdf, section.gradeLevel, x[3], y, span(3, 6), 12);
+  cell(pdf, 'TRACK', x[2], y + 12, span(2, 3), 12, { bold: true, left: true });
+  cell(pdf, section.track, x[3], y + 12, span(3, 6), 12);
+  const mid = x[6] + 60;
+  cell(pdf, 'SECTION', x[6], y, mid - x[6], 12, { bold: true, left: true });
+  cell(pdf, section.name, mid, y, x[end] - mid, 12);
+  cell(pdf, 'ADVISER', x[6], y + 12, mid - x[6], 12, { bold: true, left: true });
+  cell(pdf, adviserName(state, section.id), mid, y + 12, x[end] - mid, 12);
+  y += 24;
+
+  cell(pdf, "LEARNERS' NAMES", x[0], y, span(0, 2), 60, { bold: true, size: 8 });
+  ['LRN', 'Date of Birth', 'Age', 'Sex'].forEach((s, i) => cell(pdf, s, x[i + 2], y, w[i + 2], 60, { bold: true }));
+  cell(pdf, 'Learning Areas', x[6], y, span(6, end), 11, { bold: true });
+  cell(pdf, 'Elective Subjects', x[6], y + 11, span(6, end), 11, { bold: true });
+  data.terms.forEach((t) => {
+    const own = data.columns.map((c, i) => ({ c, i })).filter((o) => o.c.term === t);
+    cell(pdf, `TERM ${t + 1}`, x[6 + own[0].i], y + 22, span(6 + own[0].i, 7 + own[own.length - 1].i), 11, { bold: true });
+  });
+  data.columns.forEach((c, i) => {
+    // Wrap long subject titles onto up to four lines.
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(5.6);
+    const title = (pdf.splitTextToSize(c.subject || c.label, w[6 + i] - 4) as string[]).join('\n');
+    cell(pdf, title, x[6 + i], y + 33, w[6 + i], 27, { bold: true, size: 5.6 });
+  });
+  y += 60;
+
+  const count = data.male.length + data.female.length;
+  const rowH = Math.max(8, Math.min(13, (H - 24 - y) / Math.max(1, count + 2)));
+  const room = () => { if (y + rowH > H - 18) { pdf.addPage(); y = 30; } };
+  const group = (label: string, rows: typeof data.male, sex: string) => {
+    room();
+    cell(pdf, label, x[0], y, span(0, end), rowH, { bold: true, left: true, fill: 215 });
+    y += rowH;
+    rows.forEach((r, k) => {
+      room();
+      [String(k + 1), r.name, r.learner.lrn, r.learner.birthDate ?? '', r.age, sex, ...r.grades.map((g) => (g === null ? '' : String(g)))]
         .forEach((s, i) => cell(pdf, s, x[i], y, w[i], rowH, { left: i === 1, size: Math.min(7, rowH - 2) }));
       y += rowH;
     });
@@ -227,14 +313,15 @@ const logos = async (): Promise<Logos> => {
 };
 const safe = (s: string) => s.replace(/[^\w-]+/g, '_');
 
-export async function downloadClassSummary(state: SchoolState, section: Section, terms: TermId[]) {
+/** An undefined entry is the Grade 12 sheet with all three terms. */
+export async function downloadClassSummary(state: SchoolState, section: Section, terms: (TermId | undefined)[]) {
   const [{ jsPDF }, images] = await Promise.all([import('jspdf'), logos()]);
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   terms.forEach((term, i) => {
     if (i) pdf.addPage();
     drawClassSummary(pdf, state, section, term, images);
   });
-  pdf.save(`Class_Summary_${safe(section.name)}_${terms.join('-')}.pdf`);
+  pdf.save(`Class_Summary_${safe(section.name)}_${terms.map((t) => t ?? 'T1-T3').join('-')}.pdf`);
 }
 
 export async function downloadAttendanceRecord(state: SchoolState, section: Section) {

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Printer } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { Learner, Section } from '../types/school';
-import { buildSf9, downloadSf9, hasSf9Layout, isSf9Academic, SF9_SLOTS, sf9Mapping } from '../utils/sf9';
+import { buildSf9, downloadSf9, hasSf9Layout, isSf9Academic, isSf9Grade12, SF9_SLOTS, sf9Mapping } from '../utils/sf9';
 import { formSignatories } from '../utils/signatories';
 
 const select = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm font-normal';
@@ -31,7 +31,9 @@ export const Sf9Card: React.FC<{ section?: Section; onDetails: () => void; onSig
     }
     const incomplete = list.filter((l) => buildSf9(state, l).average === null).length;
     const noBirth = list.filter((l) => !l.birthDate).length;
+    const crowded = list.filter((l) => buildSf9(state, l).g12?.leftOut).length;
     const problems = [
+      crowded ? `${crowded} learner(s) have more subjects in a term than the card has rows; the extra ones are left out.` : '',
       incomplete ? `${incomplete} learner(s) do not have all grades yet; finals and general average stay blank.` : '',
       noBirth ? `${noBirth} learner(s) have no birthdate; age stays blank.` : '',
     ].filter(Boolean);
@@ -50,12 +52,13 @@ export const Sf9Card: React.FC<{ section?: Section; onDetails: () => void; onSig
         <h2 className="font-display text-lg font-extrabold text-[#0f2748]">SF 9</h2>
         <div className="text-xs font-bold text-[#14308f]">Learner's Performance Report</div>
         <p className="mt-1.5 text-xs text-[#5a6a86]">
-          {supported ? 'Grade 11 layout, filled from posted grades and attendance.' : 'Only the Grade 11 TechPro and Academic layout is available so far. This section needs its own template.'}
+          {!supported ? 'Only the Grade 11 and 12 TechPro and Academic layouts are available. This section needs its own template.'
+            : isSf9Grade12(section) ? 'Grade 12 layout. Electives are placed by the term they have grades in.' : 'Grade 11 layout, filled from posted grades and attendance.'}
         </p>
       </div>
       {supported && map && section && (
         <>
-          <details className="text-xs font-bold text-[#0f2748]">
+          {!isSf9Grade12(section) && <details className="text-xs font-bold text-[#0f2748]">
             <summary className="cursor-pointer">Subjects on the card ({slots.filter((s) => map[s.key]).length}/{slots.length} matched)</summary>
             <div className="mt-2 grid gap-2">
               {slots.map((slot) => (
@@ -72,7 +75,7 @@ export const Sf9Card: React.FC<{ section?: Section; onDetails: () => void; onSig
                 </label>
               ))}
             </div>
-          </details>
+          </details>}
           <label className="grid gap-1 text-xs font-bold text-[#0f2748]">
             Learner
             <select className={select} value={pick} onChange={(e) => setPick(e.target.value)}>
