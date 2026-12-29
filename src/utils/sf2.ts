@@ -82,6 +82,8 @@ export function fillSf2(template: Uint8Array, state: SchoolState, sectionId: str
         const col = SLOTS[slot];
         if (data.isPresent(l, date)) present += 1; else { absent += 1; set[col] = 'x'; }
         if (l.marks.get(date) === 'L') { styles[col] = late(tpl.styles[col]); set[col] = undefined; }
+        // Check mark only where attendance was really recorded as present or late.
+        if (data.isPresent(l, date) && l.marks.has(date)) set[col] = '✓';
       });
       if (l.counted) { set.BI = absent; set.BL = present; }
       set.BP = [

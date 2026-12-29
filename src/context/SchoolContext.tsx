@@ -534,9 +534,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [cloudStatus, setCloudStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
 
-  // Adds the Term 3 SHS dates once, when the admin is signed in, so they sync to everyone.
+  // Adds the Term 3 SHS dates once, for whoever is signed in.
   useEffect(() => {
-    if (session?.role !== 'admin' || state.depEdCalendar?.some((x) => x.id.startsWith('do9-t3-'))) return;
+    if (!session || state.depEdCalendar?.some((x) => x.id.startsWith('do9-t3-'))) return;
     setState((prev) => ({
       ...prev,
       depEdCalendar: [...(prev.depEdCalendar ?? []).filter((x) => x.id !== 'deped-7'), ...SHS_TERM3],
