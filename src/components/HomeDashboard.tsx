@@ -10,9 +10,10 @@ interface Props {
   onRecords: () => void;
   onAttendance: () => void;
   onSchedule: () => void;
+  compact?: boolean; // teachers: no counters, missing requirements or learners per subject
 }
 
-export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onAttendance, onSchedule }) => {
+export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onAttendance, onSchedule, compact }) => {
   const { state, getSubjectById, getSectionName } = useSchool();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -60,7 +61,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
         <span className="relative rounded-full bg-white px-4 py-2 text-sm font-extrabold text-[#0f2748]">S.Y. {state.meta.schoolYear}</span>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!compact && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([n, label, go], i) => (
           <button key={label} type="button" onClick={go} className={`${card} border-t-4 text-left ${i === 0 || i === 3 ? 'border-t-[#c8952c]' : 'border-t-[#14305a]'}`}>
             <div className="text-4xl font-bold text-[#0f2748]">{n}</div>
@@ -68,7 +69,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
             <div className="gp-btn-gold mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-extrabold">View →</div>
           </button>
         ))}
-      </div>
+      </div>}
 
       <section className={card}>
         <h3 className={heading}>Today’s classes · {fmt({ weekday: 'long', month: 'long', day: 'numeric' })}</h3>
@@ -81,6 +82,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
         ))}
       </section>
 
+      {!compact && <>
       <details className={card}>
         <summary className="cursor-pointer text-base font-bold text-[#0f2748]">⚠ Missing requirements <span className="ml-2 rounded-full bg-[#b45309] px-3 py-0.5 text-xs text-white">{lackingLearners.length} learners</span></summary>
         <ul className="mt-3 max-h-64 divide-y divide-[#eef2f8] overflow-y-auto text-sm">
@@ -101,6 +103,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
           ))}
         </ul>
       </section>
+      </>}
     </div>
   );
 };
