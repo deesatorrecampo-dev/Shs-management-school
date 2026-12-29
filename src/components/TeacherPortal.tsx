@@ -1114,11 +1114,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               </button>
             )}
             {!dllPending && myDllReminders.length === 0 && !(perms.canEditAttendance && unsubmittedAttendanceCount > 0) && pendingMedicalCount === 0 && (
-              <div className="flex flex-col items-center rounded-xl border-2 border-dashed border-emerald-200 bg-emerald-50 px-4 py-6 text-center">
-                <CheckCircle2 aria-hidden="true" className="h-9 w-9 text-emerald-600" />
-                <p className="mt-2 text-base font-extrabold text-[#0f2748]">No submission</p>
-                <p className="text-sm text-[#506581]">You're all caught up.</p>
-              </div>
+              <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-extrabold text-emerald-800">
+                <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />
+                No pending submissions
+              </p>
             )}
           </section>
           </>
