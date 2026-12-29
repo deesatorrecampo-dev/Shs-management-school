@@ -2246,8 +2246,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         </div>
       </section>
 
-      {/* Adviser Submit Attendance to LIS Coordinator / Admin Bar + Deadline Reminder */}
-      <section className="gp-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#14308f] bg-gradient-to-r from-[#f3f7ff] to-white px-5 py-3.5">
+      {/* Teachers submit from the Dashboard; this bar is for Admin */}
+      {mode === 'admin' && <section className="gp-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#14308f] bg-gradient-to-r from-[#f3f7ff] to-white px-5 py-3.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-extrabold text-[#0f2748]">
@@ -2318,7 +2318,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             Subject attendance is kept for your class record. The class adviser submits the Whole Day attendance once per section.
           </p>
         )}
-      </section>
+      </section>}
 
       {/* Admin Verification Queue for Submitted Attendance Sheets */}
       {mode === 'admin' && allSubmissions.length > 0 && (

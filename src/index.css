@@ -427,3 +427,10 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
     radial-gradient(circle, rgba(255,255,255,.55) 2px, transparent 3px) 23px 31px / 47px 61px,
     linear-gradient(135deg, #14308f, #0f2748);
 }
+
+/* Pages that must shrink with the screen instead of being cut off (any ratio or zoom) */
+@layer components {
+  .gp-fit, .gp-fit :where(.grid > *, .flex > *, section, form) { min-width: 0; max-width: 100%; }
+  .gp-fit :where(input, select, textarea) { max-width: 100%; }
+  .gp-fit :where(.gp-card) { overflow-x: auto; }
+}

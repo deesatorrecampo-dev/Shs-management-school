@@ -1345,7 +1345,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   };
 
   return (
-    <div className="space-y-5">
+    <div className="gp-fit space-y-5">
       <div className="gp-card p-5">
         <h1 className="font-display text-xl font-extrabold text-[#0f2748]">
           Class Setup — {section.name} ({section.gradeLevel})
@@ -1355,7 +1355,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
         </p>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))]">
         {/* Tag Subject & Subject Teacher */}
         <section className="gp-card space-y-4 p-5">
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">

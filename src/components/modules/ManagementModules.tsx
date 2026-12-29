@@ -280,7 +280,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="gp-fit space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#0f2748]">Class Setup</h1>

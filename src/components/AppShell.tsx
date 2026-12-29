@@ -97,9 +97,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [bellOpen, setBellOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const seenKey = `gp_seen_${userName}`;
-  const [seen, setSeen] = useState<string[]>(() => {
+  const readSeen = (): string[] => {
     try { return JSON.parse(localStorage.getItem(seenKey) ?? '[]'); } catch { return []; }
-  });
+  };
+  const [seen, setSeen] = useState<string[]>(readSeen);
+  // The name can load after the first render, so read the saved list again when it changes.
+  useEffect(() => setSeen(readSeen()), [seenKey]);
   // Reminders for calendar activities that are on now or start within 7 days.
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA');
   const reminders: HeaderNotification[] = (state.depEdCalendar ?? [])
@@ -114,11 +117,14 @@ export const AppShell: React.FC<AppShellProps> = ({
   const allNotifications = [...reminders, ...notifications];
   const noticeKeys = allNotifications.map((n) => `${n.id}|${n.title}`);
   const unseen = noticeKeys.filter((k) => !seen.includes(k)).length;
-  const openBell = () => {
-    setBellOpen((v) => !v);
-    setSeen(noticeKeys);
-    try { localStorage.setItem(seenKey, JSON.stringify(noticeKeys)); } catch { /* storage blocked */ }
-  };
+  const openBell = () => setBellOpen((v) => !v);
+  // Everything shown while the panel is open counts as read, including items that arrive late.
+  useEffect(() => {
+    if (!bellOpen || unseen === 0) return;
+    const next = [...new Set([...seen, ...noticeKeys])].slice(-300);
+    setSeen(next);
+    try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* storage blocked */ }
+  }, [bellOpen, unseen]);
   const [mini, setMini] = useState<boolean>(() => {
     try {
       return localStorage.getItem(MINI_STORAGE_KEY) === '1';
@@ -566,9 +572,6 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="font-display text-base font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
                   GRADEPOINT
                 </span>
-                <span className={`text-xs font-semibold text-[#5a6a86] md:text-sm whitespace-nowrap ${showDock ? 'max-sm:block max-sm:w-full max-sm:text-[10px] sm:hidden md:inline' : 'hidden md:inline'}`}>
-                  By Deesa M. Torrecampo
-                </span>
               </div>
               <div className={`truncate text-xs font-semibold text-[#5a6a86] sm:text-sm ${hasTeacherDock ? 'max-sm:hidden' : ''}`}>
                 {variant === 'learner'
@@ -640,7 +643,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     onClick={() => setBellOpen(false)}
                     aria-hidden="true"
                   />
-                  <div className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-[#d5deee] bg-white shadow-2xl">
+                  <div className="fixed inset-x-2 top-16 z-50 overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 rounded-2xl border border-[#d5deee] bg-white shadow-2xl">
                     <div className="flex items-center justify-between border-b border-[#e5ecf5] bg-[#f4f7fc] px-4 py-2.5">
                       <span className="text-xs font-extrabold text-[#0f2748]">
                         Notifications ({allNotifications.length})
@@ -653,7 +656,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         Close
                       </button>
                     </div>
-                    <div className="max-h-80 divide-y divide-[#eef2f8] overflow-y-auto">
+                    <div className="max-h-[60dvh] divide-y divide-[#eef2f8] overflow-y-auto sm:max-h-80">
                       {allNotifications.length === 0 ? (
                         <div className="px-4 py-6 text-center text-xs text-[#5a6a86]">
                           You’re all caught up! No new notifications.
@@ -679,7 +682,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                               }`}
                             />
                             <div className="min-w-0">
-                              <div className="text-xs font-extrabold text-[#0f2748]">{n.title}</div>
+                              <div className="break-words text-xs font-extrabold text-[#0f2748]">{n.title}</div>
                               <div className="mt-0.5 text-[11px] text-[#5a6a86]">{n.detail}</div>
                             </div>
                           </button>
@@ -776,7 +779,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* Main Scroll Area */}
         <div
-          className={`flex min-h-[calc(100vh-85px)] w-full flex-1 flex-col transition-[padding] duration-200 ${mainPadClass}`}
+          className={`flex min-h-[calc(100vh-85px)] w-full min-w-0 flex-1 flex-col transition-[padding] duration-200 ${mainPadClass}`}
         >
           {/* Compact Page Context Bar (breadcrumbs + mobile term pills + contextual CTA) */}
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ecf5] bg-[#f8fafd]/80 px-4 py-2.5 sm:px-6 lg:px-8">

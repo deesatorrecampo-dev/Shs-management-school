@@ -105,7 +105,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
                     {entries
                       .filter((e) => minutes(e.startTime) === band.from && minutes(e.endTime) === band.to && daysOf(e).includes(day))
                       .map((e) => (
-                        <div key={e.id}>
+                        <div key={e.id} className={e.teacherId === session?.userId ? 'rounded bg-[#ffe45c] ring-2 ring-[#b7791f] print:bg-transparent print:ring-0' : ''}>
                           <div>{subjectName(e.subjectId)}</div>
                           <div className="font-normal">{surname(e.teacherId)}</div>
                         </div>

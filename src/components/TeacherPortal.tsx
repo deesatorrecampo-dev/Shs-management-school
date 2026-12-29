@@ -10,6 +10,7 @@ import { StatusGate, useDueStatusMonth } from './StatusGate';
 import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
+import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { ChatBubble } from './ChatBubble';
 import { DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
@@ -439,7 +440,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         title: `Attendance due on the ${attendanceDeadlineDay}th`,
         detail: `Pending for ${currentMonthLabel}: ${pendingClassNames}.`,
         tone: 'warning',
-        targetTab: 'attendance',
+        targetTab: 'dashboard',
       });
     }
     if (pendingGradeApprovalsCount > 0) {
@@ -724,15 +725,15 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
-    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'schedule']],
-    ['My class', ['f-class', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-program', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
-    ['Others', ['leave', 'top', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'top', 'f-sched', 'schedule']],
+    ['My class', ['f-class', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
+    ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
   const order = NAV_ORDER.flatMap(([, ids]) => ids);
   const position = (i: NavItem) => (order.indexOf(i.id) + 1) || order.length + 1;
   const navItems = groupNav(sortedNav)
     .sort((a, b) => position(a) - position(b))
-    .map((i) => ({ ...i, tabs: i.id === 'f-record', group: NAV_ORDER.find(([, ids]) => ids.includes(i.id))?.[0] ?? i.group }));
+    .map((i) => ({ ...i, tabs: i.id === 'f-record' || i.id === 'f-sched', group: NAV_ORDER.find(([, ids]) => ids.includes(i.id))?.[0] ?? i.group }));
 
   const handleAddAssessment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1090,18 +1091,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 DLL hard copy to submit: {myDllReminders.map((r) => `${r.termId} · Week #${r.weekNumber}`).join(', ')}
               </p>
             )}
-            {perms.canEditAttendance && unsubmittedAttendanceCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setTab('attendance')}
-                className="gp-card block w-full border-l-4 border-l-amber-500 p-4 text-left"
-              >
-                <div className="text-sm text-[#506581]">Attendance, deadline: {attendanceDeadlineDay}th of the month</div>
-                <div className="text-base font-extrabold text-[#0f2748]">
-                  {unsubmittedAttendanceCount} section(s) pending
-                </div>
-              </button>
-            )}
+            {perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
+              <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} />
+            ))}
             {pendingMedicalCount > 0 && (
               <button
                 type="button"
