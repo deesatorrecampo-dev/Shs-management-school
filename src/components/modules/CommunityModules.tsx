@@ -209,36 +209,23 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
 
   return (
     <section className="space-y-3.5">
+      <div className="gp-card space-y-4 p-4 sm:p-6">
+        <div>
+          <h2 className="flex items-center gap-2 border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
+            <span aria-hidden="true">📢</span> Announcements
+          </h2>
+          {canCompose && (
+            <p className="mt-2 text-sm text-[#5a6a86]">Learners see these on their dashboard instantly and get a red number on Home.</p>
+          )}
+        </div>
       {canCompose && (
-        <div className="gp-card overflow-hidden">
+        <div>
           {!composerOpen ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#eef4ff] text-[#14308f]">
-                  <Pin className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-sm font-extrabold text-[#0f2748]">
-                    Announcements
-                  </h2>
-                  <p className="text-[11px] text-[#5a6a86]">
-                    {mode === 'admin'
-                      ? 'Post notices to all learners, specific sections, or all teachers.'
-                      : 'Announce to learners in your sections or message fellow teachers.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setComposerOpen(true)}
-                className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold whitespace-nowrap"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                New Announcement
-              </button>
-            </div>
+            <button type="button" onClick={() => setComposerOpen(true)} className="gp-btn-gold rounded-full px-5 py-3 text-sm font-extrabold">
+              + Post announcement
+            </button>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3 p-5">
+            <form onSubmit={handleSubmit} className="space-y-3 rounded-2xl border border-[#dde3ee] p-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-sm font-extrabold text-[#0f2748]">
                   Post Announcement
@@ -331,12 +318,9 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
       )}
 
       {visibleAnnouncements.length === 0 ? (
-        <div className="gp-card px-6 py-8 text-center text-xs text-[#5a6a86]">
-          No announcements posted yet.
-        </div>
+        <p className="py-4 text-center text-sm text-[#5a6a86]">No announcements posted yet.</p>
       ) : (
-        <div className="gp-card space-y-4 p-4 sm:p-6">
-          <h2 className="text-xl font-extrabold text-[#13294b]">Announcements</h2>
+        <div className="space-y-4">
           {visibleAnnouncements.map((ann) => {
             const manageable = canManage(ann);
             const commentsOpen = Boolean(openComments[ann.id]);
@@ -344,14 +328,14 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
             return (
               <article
                 key={ann.id}
-                className={`rounded-r-2xl border-l-4 px-4 py-4 sm:px-5 ${ann.pinned ? 'border-l-[#e2b84b] bg-[#fbf8ee]' : 'border-l-[#4a6fd0] bg-[#f1f5fe]'}`}
+                className="rounded-2xl border border-[#dde3ee] bg-white p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <h3 className="text-[17px] font-extrabold text-[#13294b]">
                       {ann.title}
                     </h3>
-                    {ann.pinned && <span className="text-[13px] font-bold text-[#8a6410]">Pinned</span>}
+                    {ann.pinned && <span className="rounded-full bg-[#fdf3d3] px-3 py-1 text-[13px] font-bold text-[#8a6410]">📌 Pinned</span>}
                     {mode !== 'learner' && (<span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         ann.audience === 'all_teachers'
@@ -496,6 +480,7 @@ export const AnnouncementsFeed: React.FC<AnnouncementsFeedProps> = ({
           })}
         </div>
       )}
+      </div>
     </section>
   );
 };

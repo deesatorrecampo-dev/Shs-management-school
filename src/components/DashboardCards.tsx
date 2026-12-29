@@ -1,6 +1,5 @@
 import { schoolWeek, weekInfo } from '../utils/schoolWeek';
 import React from 'react';
-import { Megaphone } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { Announcement } from '../types/school';
 
@@ -26,7 +25,7 @@ export const AnnouncementSpotlight: React.FC<{ audience: 'faculty' | 'learner'; 
   return (
     <section aria-label="Announcements" className="rounded-xl border-2 border-[#d9a21b] bg-[#fff6d6] p-4">
       <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0f2748]">
-        <Megaphone className="h-5 w-5" /> Announcements
+        <span aria-hidden="true">📢</span> Announcements
       </h2>
       {list.map((a) => (
         <article key={a.id} className="mt-2 border-t border-[#ecd489] pt-2">

@@ -28,14 +28,14 @@ export const SchoolSeals: React.FC<SchoolSealsProps> = ({
     size === 'lg'
       ? 'h-20 w-20 sm:h-24 sm:w-24'
       : size === 'sm'
-      ? 'h-8 w-8'
+      ? 'h-9 w-9 sm:h-14 sm:w-14'
       : 'h-9 w-9 sm:h-10 sm:w-10';
 
   const depedDim =
     size === 'lg'
       ? 'h-16 w-auto sm:h-20 object-contain'
       : size === 'sm'
-      ? 'h-8 w-8 rounded-full object-contain'
+      ? 'h-9 w-auto object-contain sm:h-14'
       : 'h-9 w-9 sm:h-10 sm:w-10 rounded-full object-contain';
 
   const labels: Record<keyof typeof SEAL_PATHS, string> = {
@@ -70,11 +70,7 @@ export const SchoolSeals: React.FC<SchoolSealsProps> = ({
               />
             )
           ) : key === 'deped' ? (
-            <span
-              className={`inline-flex items-center justify-center rounded-full bg-white p-0.5 shadow-sm ring-1 ${
-                onDark ? 'ring-white/30' : 'ring-[#d5deee]'
-              }`}
-            >
+            <span className="inline-flex items-center justify-center">
               {failed[key] ? (
                 <SchoolCrest className={dim} />
               ) : (

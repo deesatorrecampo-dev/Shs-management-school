@@ -542,9 +542,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="min-h-screen bg-[#f4f6fa]">
       {/* Sticky Official Institutional Top Header Bar (matches .lp-top / .gpa-top) */}
       <header className="no-print sticky top-0 z-30 border-b border-[#dde3ee] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,39,72,0.04)]">
-        <div className="flex items-center justify-between gap-3 px-4 h-[72px] sm:h-[84px] sm:px-6">
+        <div className="flex items-center justify-between gap-2 px-3 h-[80px] sm:gap-3 sm:h-[92px] sm:px-6">
           {/* Left: Mobile toggle + 3 Official Seals + Brand Byline */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -555,7 +555,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className={`shrink-0 ${showDock ? 'max-sm:[&_img]:h-6 max-sm:[&_img]:w-6 max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
+            <div className={`shrink-0 ${showDock ? 'max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 

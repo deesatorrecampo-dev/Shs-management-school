@@ -103,7 +103,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
         ))}
       </div>}
 
-      <section className={card}>
+      {!compact && <section className={card}>
         <h3 className={heading}>Today’s classes · {fmt({ weekday: 'long', month: 'long', day: 'numeric' })}</h3>
         {classes.length === 0 ? (
           <p className="text-sm font-bold text-[#0f2748]">{holiday ? `No classes today (${holiday.name})` : 'No class scheduled today'}</p>
@@ -112,7 +112,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
             <strong>{s.startTime}–{s.endTime}</strong> · {s.subjectId === 'homeroom' ? 'Homeroom' : getSubjectById(s.subjectId)?.title} · {getSectionName(s.sectionId)}
           </button>
         ))}
-      </section>
+      </section>}
 
       {!compact && <>
       <details className={card}>
