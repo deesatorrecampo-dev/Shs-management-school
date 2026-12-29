@@ -11,7 +11,7 @@ import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
-import { AnnouncementSpotlight, DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
+import { DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -1077,7 +1077,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
 
           <>
           <BirthdayBanner />
-          <AnnouncementSpotlight audience="faculty" sectionIds={teacherSectionIds} />
           {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
 

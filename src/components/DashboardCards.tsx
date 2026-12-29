@@ -1,7 +1,6 @@
 import { schoolWeek, weekInfo } from '../utils/schoolWeek';
 import React from 'react';
 import { useSchool } from '../context/SchoolContext';
-import { Announcement } from '../types/school';
 
 export const DLL_LABEL = {
   submitted: 'Submitted',
@@ -9,33 +8,6 @@ export const DLL_LABEL = {
   returned: 'Not yet submitted',
   none: 'Not yet submitted',
 } as const;
-
-export const AnnouncementSpotlight: React.FC<{ audience: 'faculty' | 'learner'; sectionIds?: string[] }> = ({ audience, sectionIds = [] }) => {
-  const { state } = useSchool();
-  const today = new Date().toLocaleDateString('en-CA');
-  const list = (state.announcements ?? [])
-    .filter((a: Announcement) => !a.untilDate || a.untilDate >= today)
-    .filter((a) =>
-      a.audience === 'everyone' ||
-      (a.audience === 'section' && Boolean(a.sectionId && sectionIds.includes(a.sectionId))) ||
-      (audience === 'learner' ? a.audience === 'all_learners' : a.audience !== 'section'))
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 2);
-  if (list.length === 0) return null;
-  return (
-    <section aria-label="Announcements" className="rounded-xl border-2 border-[#d9a21b] bg-[#fff6d6] p-4">
-      <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0f2748]">
-        <span aria-hidden="true">📢</span> Announcements
-      </h2>
-      {list.map((a) => (
-        <article key={a.id} className="mt-2 border-t border-[#ecd489] pt-2">
-          <h3 className="text-sm font-bold text-[#0f2748]">{a.title}</h3>
-          <p className="whitespace-pre-line text-sm text-[#334b6b]">{a.body}</p>
-        </article>
-      ))}
-    </section>
-  );
-};
 
 /** True when this week's DLL still needs to be submitted. */
 export const useDllPending = (teacherId: string) => {

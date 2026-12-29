@@ -4,7 +4,6 @@ import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
 import { ParentProofs } from './ParentConfirmations';
 import { ChatBubble } from './ChatBubble';
-import { AnnouncementSpotlight } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
 import React, { useMemo, useState } from 'react';
 import {
@@ -401,7 +400,6 @@ export const AdminPortal: React.FC = () => {
           />
           <>
           <BirthdayBanner />
-          <AnnouncementSpotlight audience="faculty" />
           <AnnouncementsFeed mode="admin" />
           </>
 
