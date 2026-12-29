@@ -166,14 +166,23 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     else setFaces(Object.fromEntries(data.map((r) => [r.learner_id, r.descriptors])));
   };
 
-  const read = async () => {
+  const read = async (size = 416) => {
     const api = await loadFaceApi();
     const v = video.current;
     if (!v?.videoWidth) return { api, found: [] as any[] };
-    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: mode === 'scan' ? 224 : 416, scoreThreshold: 0.3 }))
+    const found = await api.detectAllFaces(v, new api.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.3 }))
       .withFaceLandmarks(true).withFaceDescriptors();
     return { api, found };
   };
+
+  // Bumping this number restarts the camera (phones can stop it after a call, lock screen or app switch).
+  const [cam, setCam] = useState(0);
+  useEffect(() => {
+    if (!mode) return;
+    const back = () => { if (document.visibilityState === 'visible') setCam((n) => n + 1); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [mode]);
 
   // Camera runs only while a panel is open
   useEffect(() => {
@@ -185,6 +194,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } }).then(async (s) => {
       if (off) return s.getTracks().forEach((t) => t.stop());
       stream = s;
+      s.getVideoTracks()[0]?.addEventListener('ended', () => { if (!off) setCam((n) => n + 1); });
       video.current!.srcObject = s;
       await video.current!.play().catch(() => {});
       const api = await loadFaceApi();
@@ -192,13 +202,13 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       setMsg('Preparing scanner…');
       const blank = document.createElement('canvas');
       blank.width = blank.height = 150;
-      await api.detectAllFaces(blank, new api.TinyFaceDetectorOptions({ inputSize: 224 }));
+      await api.detectAllFaces(blank, new api.TinyFaceDetectorOptions({ inputSize: 320 }));
       await api.nets.faceLandmark68TinyNet.detectLandmarks(blank);
       await api.nets.faceRecognitionNet.computeFaceDescriptor(blank);
       setMsg('Look at the camera, one learner at a time.');
     }).catch(() => setMsg('Camera or face model could not load. Allow camera access and check the internet.'));
     return () => { off = true; stream?.getTracks().forEach((t) => t.stop()); };
-  }, [mode]);
+  }, [mode, cam]);
 
   // Auto scan: runs back to back. A close match is marked at once; a weaker one must match twice.
   useEffect(() => {
@@ -211,6 +221,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     let unknown = 0;
     let warned = '';
     let fails = 0;
+    let empty = 0; // frames in a row with no face
     const alarm = (text: string) => {
       if (warned !== text) { warned = text; setWarn(text); buzz(); }
     };
@@ -218,9 +229,14 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     setWarn('');
     const tick = async () => {
       try {
-        const { api, found } = await read();
+        if (video.current?.paused) await video.current.play().catch(() => {});
+        // After a few empty frames, every other one is checked at a bigger size to catch small or dim faces.
+        const { api, found } = await read(empty >= 3 && empty % 2 ? 416 : 320);
         if (stopped) return;
         fails = 0;
+        empty = found.length ? 0 : empty + 1;
+        if (empty === 40) setMsg('No face seen. Move closer, face the light, or tap Restart camera.');
+        if (empty === 0) setMsg((m) => (m.startsWith('No face seen') ? 'Look at the camera, one learner at a time.' : m));
         const boxes = found.map((f: any) => f.detection.box);
         if (found.length > 1) {
           last = '';
@@ -273,7 +289,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     };
     void tick();
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [mode, faces, learners]);
+  }, [mode, faces, learners.map((l) => l.id).join()]);
 
   const step = (d: number) => {
     const i = learners.findIndex((l) => l.id === current);
@@ -418,6 +434,7 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 <div className="flex flex-wrap gap-2">
                   {!scan && <><button type="button" onClick={() => step(-1)} className={btn}>Back</button><button type="button" onClick={() => step(1)} className={btn}>Skip</button><button type="button" disabled={!faces[current]} onClick={() => void remove()} className={btn}>Delete face data</button></>}
                   <button type="button" onClick={toggleMirror} className={btn}>Flip view</button>
+                  <button type="button" onClick={() => setCam((n) => n + 1)} className={btn}>Restart camera</button>
                   <button type="button" onClick={openFull} className={btn}>⛶ Full screen</button>
                                   </div>
               </div>

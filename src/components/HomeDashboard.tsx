@@ -2,6 +2,17 @@ import { dailyId } from '../utils/monthAttendance';
 import React, { useEffect, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { formatLearnerFullName } from '../utils/grading';
+import { CalendarDays } from 'lucide-react';
+import building from '../assets/images/building.jpg';
+
+const Clock: React.FC = () => {
+  const [t, setT] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setT(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <>{t.toLocaleTimeString('en-US', { timeZone: 'Asia/Manila' })}</>;
+};
 
 interface Props {
   name: string;
@@ -53,6 +64,26 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
 
   return (
     <div className="space-y-4">
+      {compact ? (
+        <header className="relative overflow-hidden rounded-3xl bg-[#14245a] p-5 text-white shadow-lg sm:p-8">
+          <img src={building} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#14245a]/90 to-[#1f3a7a]/70" />
+          <div className="relative space-y-3">
+            <div className="flex items-center gap-4">
+              <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#e8eefb] text-4xl shadow-[0_6px_0_#0b1640]">
+                {hour < 12 ? '🌅' : hour < 18 ? '☀️' : '🌙'}
+              </span>
+              <h1 className="font-display min-w-0 break-words text-2xl font-extrabold text-white [text-shadow:0_2px_0_#1f3a8a,0_4px_0_#0b1640] sm:text-4xl">{greeting}, {name}!</h1>
+            </div>
+            <p className="text-base font-extrabold text-[#f6dc82] sm:text-lg">{classes.length ? `${classes.length} class${classes.length > 1 ? 'es' : ''} today` : 'No class scheduled today'}</p>
+            <span className="inline-block rounded-full border-2 border-white/35 bg-white/10 px-4 py-2 text-sm font-bold">Academic Year <span className="ml-1 font-extrabold text-[#f6dc82]">{state.meta.schoolYear}</span></span>
+            <div className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full bg-white/95 px-4 py-2.5 text-sm font-extrabold text-[#0f2458] shadow-[0_5px_0_rgba(11,22,64,0.55)]">
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              <span>{fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · <Clock /></span>
+            </div>
+          </div>
+        </header>
+      ) : (
       <header className="gp-faculty-banner relative flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
         <div className="relative min-w-0">
           <h1 className="font-display text-2xl font-extrabold text-white sm:text-3xl">{greeting}, {name}</h1>
@@ -60,6 +91,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
         </div>
         <span className="relative rounded-full bg-white px-4 py-2 text-sm font-extrabold text-[#0f2748]">S.Y. {state.meta.schoolYear}</span>
       </header>
+      )}
 
       {!compact && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([n, label, go], i) => (
