@@ -1,6 +1,7 @@
 import { Desc } from './Extras';
 import { ClassSummarySheet } from './ClassSummarySheet';
-import { hasSf9Layout, isSf9Academic } from '../utils/sf9';
+import { G12SummarySheet } from './G12SummarySheet';
+import { hasSf9Layout, isSf9Grade12 } from '../utils/sf9';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -334,7 +335,9 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
           </div>
         </section>
 
-        {hasSf9Layout(section) && isSf9Academic(section) ? (
+        {hasSf9Layout(section) && isSf9Grade12(section) ? (
+          <G12SummarySheet section={section} />
+        ) : hasSf9Layout(section) ? (
           <ClassSummarySheet section={section} />
         ) : (
           <section className="print-surface gp-card overflow-hidden">
