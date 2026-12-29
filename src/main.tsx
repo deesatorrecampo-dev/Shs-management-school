@@ -1,3 +1,4 @@
+import {Component, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -14,4 +15,22 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
-createRoot(document.getElementById('root')!).render(<App />);
+// Show the error and a reload button instead of a blank white page.
+class Guard extends Component<{children: ReactNode}, {error: string}> {
+  state = {error: ''};
+  static getDerivedStateFromError(error: unknown) {
+    return {error: String(error)};
+  }
+  render() {
+    if (!this.state.error) return (this as unknown as {props: {children: ReactNode}}).props.children;
+    return (
+      <div style={{padding: 24, fontFamily: 'sans-serif'}}>
+        <p><b>The page did not load.</b> Screenshot this and send it to the admin.</p>
+        <p style={{fontSize: 12}}>{this.state.error}</p>
+        <button onClick={() => window.location.reload()}>Reload</button>
+      </div>
+    );
+  }
+}
+
+createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);

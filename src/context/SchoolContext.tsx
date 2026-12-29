@@ -1,3 +1,4 @@
+import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
 import { gradeOf, tracksFor } from '../utils/tracks';
 import { ensureTracks, onePerSection } from '../utils/tracks';
 import { dailyId, sectionSubmission } from '../utils/monthAttendance';
@@ -532,6 +533,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [activeTerm, setActiveTerm] = useState<TermId>('T2');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [cloudStatus, setCloudStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
+
+  // Adds the Term 3 SHS dates once, when the admin is signed in, so they sync to everyone.
+  useEffect(() => {
+    if (session?.role !== 'admin' || state.depEdCalendar?.some((x) => x.id.startsWith('do9-t3-'))) return;
+    setState((prev) => ({
+      ...prev,
+      depEdCalendar: [...(prev.depEdCalendar ?? []).filter((x) => x.id !== 'deped-7'), ...SHS_TERM3],
+      holidays: [...prev.holidays, ...SHS_HOLIDAYS.filter(([date]) => !prev.holidays.some((h) => h.date === date))
+        .map(([date, name, type]) => ({ id: `do9-hol-${date}`, name, date, type, noClass: true }))],
+    }));
+  }, [session, state.depEdCalendar]);
   const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
   const [firebaseEmail, setFirebaseEmail] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -777,11 +789,16 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Approved grades stay locked until the adviser undoes the approval.
   const approvalsRef = useRef(state.gradeApprovals);
   approvalsRef.current = state.gradeApprovals;
+  const postedRef = useRef(state.postedGrades);
+  postedRef.current = state.postedGrades;
   const isApproved = useCallback(
-    (assignmentId: string, termId: TermId) =>
+    // With a learnerId: after approval, only learners who already have a posted grade stay locked.
+    (assignmentId: string, termId: TermId, learnerId?: string) =>
       approvalsRef.current.some(
         (g) => g.assignmentId === assignmentId && g.termId === termId && g.status === 'approved'
-      ),
+      ) && (!learnerId || postedRef.current.some(
+        (g) => g.assignmentId === assignmentId && g.termId === termId && g.learnerId === learnerId
+      )),
     []
   );
   const APPROVED_MSG = 'Already approved by the adviser. Ask the adviser to Undo approval before editing.';
@@ -2112,7 +2129,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (isTermLocked(target.termId)) {
         return { ok: false, error: `${target.termId} is closed by Admin. Scores cannot be edited.` };
       }
-      if (isApproved(target.assignmentId, target.termId)) return { ok: false, error: APPROVED_MSG };
+      if (isApproved(target.assignmentId, target.termId, learnerId)) return { ok: false, error: APPROVED_MSG };
       if (score !== null && (Number.isNaN(score) || score < 0 || score > target.maxScore)) {
         return { ok: false, error: `Score must be between 0 and ${target.maxScore}.` };
       }
@@ -2325,6 +2342,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         .map((learner) => {
           const typed = manual?.[learner.id];
           const old = existing.get(learner.id);
+          // Approved grades never change here.
+          if (old && isApproved(assignmentId, termId)) return old;
           // Posting typed grades leaves everyone else as they were.
           if (manual && typed === undefined) return old ?? null;
           // Syncing never overwrites a typed grade.
@@ -4353,7 +4372,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       if (updates.some((u) => {
         const a = asmtMap.get(u.assessmentId);
-        return a && isApproved(a.assignmentId, a.termId);
+        return a && isApproved(a.assignmentId, a.termId, u.learnerId);
       })) {
         return { ok: false, updated: 0, error: APPROVED_MSG };
       }

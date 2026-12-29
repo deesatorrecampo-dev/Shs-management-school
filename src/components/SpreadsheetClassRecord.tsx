@@ -38,6 +38,7 @@ interface SpreadsheetClassRecordProps {
   weights: GradeWeights;
   gradingMode: GradingMode;
   locked: boolean;
+  openIds?: Set<string>;
   learners: Learner[];
   assessments: Assessment[];
   scores: ScoreEntry[];
@@ -91,6 +92,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
   weights,
   gradingMode,
   locked,
+  openIds,
   learners,
   assessments,
   scores,
@@ -244,7 +246,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
 
   const applyPastedMatrix = useCallback(
     (rawText: string, anchor: { r: number; c: number }, dir: 'auto' | 'vertical' | 'horizontal') => {
-      if (locked) {
+      if (locked && !openIds?.size) {
         onNotify(`${termId} is closed by Admin.`, 'warning');
         return;
       }
@@ -287,7 +289,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
         onNotify('No valid numeric scores found to paste.', 'warning');
         return;
       }
-      onSetScoreBatch(updates);
+      onSetScoreBatch(locked ? updates.filter((u) => openIds?.has(u.learnerId)) : updates);
       setSelStart(anchor);
       setSelEnd({
         r: Math.min(orderedLearners.length - 1, anchor.r + rowsMatrix.length - 1),
@@ -295,7 +297,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
       });
       onNotify(`Pasted ${updates.length} score(s) into the grid.`);
     },
-    [locked, termId, orderedLearners, orderedColumns, onSetScoreBatch, onNotify]
+    [locked, openIds, termId, orderedLearners, orderedColumns, onSetScoreBatch, onNotify]
   );
 
   // Tap a header for one column; drag across headers or Shift+click for several.
@@ -416,6 +418,22 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
   };
 
   const handleGridKeyDown = (e: React.KeyboardEvent, r: number, c: number) => {
+    // Arrow keys move between score cells, skipping locked ones.
+    const step = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, number[]>)[e.key];
+    if (step && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const table = e.currentTarget.closest('table');
+      for (let nr = r + step[0], nc = c + step[1]; ; nr += step[0], nc += step[1]) {
+        const cell = table?.querySelector<HTMLInputElement>(`input[data-cell="${nr}-${nc}"]`);
+        if (!cell) return;
+        if (cell.disabled) continue;
+        setSelStart({ r: nr, c: nc });
+        setSelEnd({ r: nr, c: nc });
+        cell.focus();
+        cell.select();
+        return;
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selectedCellCount > 1) {
       e.preventDefault();
       handleCopySelection();
@@ -647,9 +665,10 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     <input
                       type="text"
                       inputMode="decimal"
-                      disabled={locked}
+                      disabled={locked && !openIds?.has(learner.id)}
                       value={val !== undefined ? val : ''}
                       onPaste={(e) => handleGridPaste(e, rIdx, cIdx)}
+                      data-cell={`${rIdx}-${cIdx}`}
                       onKeyDown={(e) => handleGridKeyDown(e, rIdx, cIdx)}
                       onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => {
@@ -719,9 +738,10 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     <input
                       type="text"
                       inputMode="decimal"
-                      disabled={locked}
+                      disabled={locked && !openIds?.has(learner.id)}
                       value={val !== undefined ? val : ''}
                       onPaste={(e) => handleGridPaste(e, rIdx, cIdx)}
+                      data-cell={`${rIdx}-${cIdx}`}
                       onKeyDown={(e) => handleGridKeyDown(e, rIdx, cIdx)}
                       onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => {
@@ -791,9 +811,10 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                     <input
                       type="text"
                       inputMode="decimal"
-                      disabled={locked}
+                      disabled={locked && !openIds?.has(learner.id)}
                       value={val !== undefined ? val : ''}
                       onPaste={(e) => handleGridPaste(e, rIdx, cIdx)}
+                      data-cell={`${rIdx}-${cIdx}`}
                       onKeyDown={(e) => handleGridKeyDown(e, rIdx, cIdx)}
                       onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => {

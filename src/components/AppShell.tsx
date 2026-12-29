@@ -87,7 +87,19 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [seen, setSeen] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(seenKey) ?? '[]'); } catch { return []; }
   });
-  const noticeKeys = notifications.map((n) => `${n.id}|${n.title}`);
+  // Reminders for calendar activities that are on now or start within 7 days.
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA');
+  const reminders: HeaderNotification[] = (state.depEdCalendar ?? [])
+    .filter((x) => x.kind !== 'break' && x.endDate >= day(0) && x.startDate <= day(7))
+    .sort((x, y) => x.startDate.localeCompare(y.startDate))
+    .map((x) => ({
+      id: `cal-${x.id}`,
+      title: x.title,
+      detail: x.startDate === x.endDate ? x.startDate : `${x.startDate} to ${x.endDate}`,
+      tone: 'warning',
+    }));
+  const allNotifications = [...reminders, ...notifications];
+  const noticeKeys = allNotifications.map((n) => `${n.id}|${n.title}`);
   const unseen = noticeKeys.filter((k) => !seen.includes(k)).length;
   const openBell = () => {
     setBellOpen((v) => !v);
@@ -600,7 +612,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <div className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-[#d5deee] bg-white shadow-2xl">
                     <div className="flex items-center justify-between border-b border-[#e5ecf5] bg-[#f4f7fc] px-4 py-2.5">
                       <span className="text-xs font-extrabold text-[#0f2748]">
-                        Notifications ({notifications.length})
+                        Notifications ({allNotifications.length})
                       </span>
                       <button
                         type="button"
@@ -611,12 +623,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                       </button>
                     </div>
                     <div className="max-h-80 divide-y divide-[#eef2f8] overflow-y-auto">
-                      {notifications.length === 0 ? (
+                      {allNotifications.length === 0 ? (
                         <div className="px-4 py-6 text-center text-xs text-[#5a6a86]">
                           You’re all caught up! No new notifications.
                         </div>
                       ) : (
-                        notifications.map((n) => (
+                        allNotifications.map((n) => (
                           <button
                             key={n.id}
                             type="button"

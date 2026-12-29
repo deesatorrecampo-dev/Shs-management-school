@@ -802,6 +802,13 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         (g) => g.assignmentId === activeAssignment.id && g.termId === activeTerm
       )
     : undefined;
+  // After approval, learners with no posted grade stay open for late scores.
+  const openIds = !locked && activeAssignment && activeApproval?.status === 'approved'
+    ? new Set(state.learners.filter((l) => l.sectionId === activeAssignment.sectionId && !state.postedGrades.some(
+        (g) => g.assignmentId === activeAssignment.id && g.termId === activeTerm && g.learnerId === l.id)).map((l) => l.id))
+    : undefined;
+  const hasNewScores = state.scores.some((sc) => sc.score !== null && openIds?.has(sc.learnerId)
+    && state.assessments.some((a) => a.id === sc.assessmentId && a.assignmentId === activeAssignment?.id && a.termId === activeTerm));
 
   const getPerformanceTemplate = (grade: number | null): string => {
     if (grade === null) return '';
@@ -1432,6 +1439,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               weights={activeAssignment.weights}
               gradingMode={state.gradingMode}
               locked={locked || activeApproval?.status === 'approved'}
+              openIds={openIds}
               learners={sectionLearners}
               assessments={termAssessments}
               scores={state.scores}
@@ -1756,7 +1764,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={locked}
+                    disabled={locked || activeApproval?.status === 'approved'}
                     onClick={() => {
                       const res = postFinalGrades(activeAssignment.id, activeTerm);
                       if (!res.ok) notify(res.error ?? 'Could not post grades.', 'warning');
@@ -1776,7 +1784,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                   </button>
                   <button
                     type="button"
-                    disabled={locked || activeApproval?.status === 'approved'}
+                    disabled={locked || (activeApproval?.status === 'approved' && !hasNewScores)}
                     onClick={() => {
                       const items = state.assessments.filter(
                         (x) =>
@@ -1802,6 +1810,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                         )
                       )
                         return;
+                      if (activeApproval?.status === 'approved') {
+                        const post = postFinalGrades(activeAssignment.id, activeTerm);
+                        if (!post.ok) return notify(post.error ?? 'Could not post the new grades.', 'warning');
+                      }
                       const res = submitGradesForApproval(activeAssignment.id, activeTerm);
                       if (!res.ok) notify(res.error ?? 'Could not send for approval.', 'warning');
                     }}
@@ -1810,6 +1822,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {activeApproval?.status === 'submitted'
                       ? 'Re-Send to Adviser'
+                      : activeApproval?.status === 'approved'
+                      ? 'Resubmit New Grades'
                       : 'Send to Adviser for Approval'}
                   </button>
                 </div>
