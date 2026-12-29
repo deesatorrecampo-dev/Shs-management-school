@@ -1045,6 +1045,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'dashboard' && (
         <div className="space-y-6">
           <HomeDashboard
+            compact
             name={teacher?.name ?? firstName}
             teacherId={teacherId}
             onStudents={() => setTab('record')}
