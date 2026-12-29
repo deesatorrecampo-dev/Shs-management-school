@@ -35,7 +35,9 @@ export interface SummaryRow {
 
 export function classSummary(state: SchoolState, section: Section, term: TermId) {
   const i = (['T1', 'T2', 'T3'] as TermId[]).indexOf(term);
-  const elective = (['elective', 'elective2', 'elective3'] as const)[i];
+  // Academic takes a new elective each term; TechPro has one elective all year.
+  const academic = isSf9Academic(section);
+  const elective = academic ? (['elective', 'elective2', 'elective3'] as const)[i] : 'elective';
   const rows = (gender: Learner['gender']): SummaryRow[] =>
     activeLearners(state, section.id).filter((l) => l.gender === gender).map((learner) => {
       const r = buildSf9(state, learner).rows;
@@ -46,7 +48,7 @@ export function classSummary(state: SchoolState, section: Section, term: TermId)
         grades: [r.communication, r.effcom, r.mabkom, r.genmath, r.gensci, r.lcs, r.pklp, r[elective]].map((x) => x.terms[i]),
       };
     });
-  return { male: rows('Male'), female: rows('Female'), title: TERM_TITLE[term], electiveLabel: `Academic Elective ${i + 1}` };
+  return { male: rows('Male'), female: rows('Female'), title: TERM_TITLE[term], electiveLabel: academic ? `Academic Elective ${i + 1}` : 'TechPro Elective 1' };
 }
 
 /** Grade 12: one sheet for the three terms. Pick one term to show only its columns. */
