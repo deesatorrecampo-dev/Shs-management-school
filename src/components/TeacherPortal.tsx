@@ -11,7 +11,7 @@ import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { ChatBubble } from './ChatBubble';
-import { AnnouncementSpotlight, DllStatusCard, ReceivedGradesCard } from './DashboardCards';
+import { AnnouncementSpotlight, DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
 import { BirthdayBanner } from './BirthdayBanner';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -384,6 +384,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     [state, teacherId, myCurrentMonthKey]
   );
   const unsubmittedAttendanceCount = unsubmittedSections.length;
+  const dllPending = useDllPending(teacherId);
   const pendingClassNames = unsubmittedSections.map((a) => `Section ${getSectionName(a.sectionId)}`).join(', ');
   const pendingGradeApprovalsCount = useMemo(() => {
     if (!advisorySection) return 0;
@@ -1084,34 +1085,41 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             <h2 className="border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
               <span aria-hidden="true">📥</span> Submissions
             </h2>
-            <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />
+            {dllPending && <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />}
             {myDllReminders.length > 0 && (
               <p className="text-xs font-bold text-rose-800">
                 DLL hard copy to submit: {myDllReminders.map((r) => `${r.termId} · Week #${r.weekNumber}`).join(', ')}
               </p>
             )}
-            {perms.canEditAttendance && (
+            {perms.canEditAttendance && unsubmittedAttendanceCount > 0 && (
               <button
                 type="button"
                 onClick={() => setTab('attendance')}
-                className={`gp-card block w-full border-l-4 p-4 text-left ${unsubmittedAttendanceCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-600'}`}
+                className="gp-card block w-full border-l-4 border-l-amber-500 p-4 text-left"
               >
                 <div className="text-sm text-[#506581]">Attendance, deadline: {attendanceDeadlineDay}th of the month</div>
                 <div className="text-base font-extrabold text-[#0f2748]">
-                  {unsubmittedAttendanceCount > 0 ? `${unsubmittedAttendanceCount} section(s) pending` : 'Nothing pending'}
+                  {unsubmittedAttendanceCount} section(s) pending
                 </div>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setTab('medical')}
-              className={`gp-card block w-full border-l-4 p-4 text-left ${pendingMedicalCount > 0 ? 'border-l-rose-600' : 'border-l-emerald-600'}`}
-            >
-              <div className="text-sm text-[#506581]">Medical requests</div>
-              <div className="text-base font-extrabold text-[#0f2748]">
-                {pendingMedicalCount > 0 ? `${pendingMedicalCount} pending` : 'Nothing pending'}
+            {pendingMedicalCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab('medical')}
+                className="gp-card block w-full border-l-4 border-l-rose-600 p-4 text-left"
+              >
+                <div className="text-sm text-[#506581]">Medical requests</div>
+                <div className="text-base font-extrabold text-[#0f2748]">{pendingMedicalCount} pending</div>
+              </button>
+            )}
+            {!dllPending && myDllReminders.length === 0 && !(perms.canEditAttendance && unsubmittedAttendanceCount > 0) && pendingMedicalCount === 0 && (
+              <div className="flex flex-col items-center rounded-xl border-2 border-dashed border-emerald-200 bg-emerald-50 px-4 py-6 text-center">
+                <CheckCircle2 aria-hidden="true" className="h-9 w-9 text-emerald-600" />
+                <p className="mt-2 text-base font-extrabold text-[#0f2748]">No submission</p>
+                <p className="text-sm text-[#506581]">You're all caught up.</p>
               </div>
-            </button>
+            )}
           </section>
           </>
 

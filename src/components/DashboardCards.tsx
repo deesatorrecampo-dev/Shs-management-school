@@ -37,6 +37,15 @@ export const AnnouncementSpotlight: React.FC<{ audience: 'faculty' | 'learner'; 
   );
 };
 
+/** True when this week's DLL still needs to be submitted. */
+export const useDllPending = (teacherId: string) => {
+  const { state, activeTerm } = useSchool();
+  const week = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd).week;
+  const sub = state.dllSubmissions?.find((d) => d.teacherId === teacherId && d.termId === activeTerm && d.weekNumber === week);
+  if (sub) return sub.status === 'returned';
+  return !weekInfo(week, state.meta.schoolYearStart, state.holidays, state.depEdCalendar).noClasses;
+};
+
 export const DllStatusCard: React.FC<{ teacherId: string; onOpen: () => void }> = ({ teacherId, onOpen }) => {
   const { state, activeTerm } = useSchool();
   const week = schoolWeek(state.meta.schoolYearStart, state.meta.schoolYearEnd).week;
