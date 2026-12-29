@@ -108,7 +108,9 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     synth.speak(u);
   };
   const announce = (who: string) => {
-    greet();
+    // who is "Lastname, Firstname". Capitals are softened so the voice does not spell them out.
+    const last = who.split(',')[0].toLowerCase().replace(/(^|[\s-])(\S)/g, (_, a, b) => a + b.toUpperCase());
+    greet(`Have a nice day, ${last}!`);
     setFlash(who);
     window.setTimeout(() => setFlash(''), 1100);
     const a = audio.current;
@@ -384,9 +386,6 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
                 <div className={full ? 'fixed inset-0 z-[55] h-[100dvh] w-screen bg-black' : 'relative'}>
                   <video ref={video} autoPlay muted playsInline className={`bg-black ${full ? 'h-full w-full object-cover' : 'w-full rounded-2xl object-cover portrait:aspect-[3/4] portrait:max-h-[65dvh] landscape:aspect-video landscape:max-h-[75dvh]'} ${mirror ? '-scale-x-100' : ''}`} />
                   <canvas ref={overlay} aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${full ? '' : 'rounded-2xl'}`} />
-                  <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 aspect-[3/4] h-[65%] -translate-x-1/2 -translate-y-1/2">
-                    {['left-0 top-0 border-l-4 border-t-4 rounded-tl-2xl', 'right-0 top-0 border-r-4 border-t-4 rounded-tr-2xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl'].map((c) => <span key={c} className={`absolute h-10 w-10 border-white/90 ${c}`} />)}
-                  </div>
                   {full && (
                     <>
                       <button type="button" onClick={closeFull} className="absolute right-3 top-[calc(env(safe-area-inset-top,0px)+12px)] rounded-full bg-black/60 px-4 py-2 text-sm font-bold text-white">Exit full screen</button>
