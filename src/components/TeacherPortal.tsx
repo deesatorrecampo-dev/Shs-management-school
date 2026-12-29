@@ -1,5 +1,6 @@
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
+import { Sf4Module } from './modules/Sf4Module';
 import { HomeDashboard } from './HomeDashboard';
 import { FinalGrades } from './FinalGrades';
 import { officialSubject } from '../utils/ecrWeights';
@@ -113,6 +114,7 @@ type TeacherTab =
   | 'adv-pins'
   | 'lead-itl'
   | 'lead-enrollment'
+  | 'lead-sf4'
   | 'lead-dll'
   | 'lead-jdvp';
 
@@ -648,6 +650,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           ...(isShsCoordinator
             ? [
                 {
+                  id: 'lead-sf4',
+                  label: 'SF4 Monthly Report',
+                  icon: FileSpreadsheet,
+                  group: 'SHS Coordination (All Grades)',
+                },
+                {
                   id: 'lead-dll',
                   label: 'DLL Monitoring',
                   icon: FileSpreadsheet,
@@ -713,7 +721,17 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   };
   const sortedNav = [...baseNavItems].sort((a, b) => rank(a) - rank(b));
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
-  const navItems = groupNav(sortedNav);
+  // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
+  const NAV_ORDER: [string, string[]][] = [
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'schedule']],
+    ['My class', ['f-class', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-program', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
+    ['Others', ['leave', 'top', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
+  ];
+  const order = NAV_ORDER.flatMap(([, ids]) => ids);
+  const position = (i: NavItem) => (order.indexOf(i.id) + 1) || order.length + 1;
+  const navItems = groupNav(sortedNav)
+    .sort((a, b) => position(a) - position(b))
+    .map((i) => ({ ...i, tabs: i.id === 'f-record', group: NAV_ORDER.find(([, ids]) => ids.includes(i.id))?.[0] ?? i.group }));
 
   const handleAddAssessment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -915,6 +933,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Top Performing Students'
       : tab === 'lead-scheduler'
       ? 'Scheduler'
+      : tab === 'lead-sf4'
+      ? 'School Form 4 (SF4)'
       : tab === 'lead-dll'
       ? 'DLL Submission Monitoring'
       : tab === 'lead-jdvp'
@@ -1207,6 +1227,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'lead-enrollment' && canViewEnrollment && (
         <MonthlyEnrollmentModule scopeGradeLevel={leadershipScopeGrade} />
       )}
+      {tab === 'lead-sf4' && isShsCoordinator && <Sf4Module />}
       {tab === 'lead-dll' && isShsCoordinator && (
         <DllMonitoringModule mode="coordinator" teacherId={teacherId} />
       )}

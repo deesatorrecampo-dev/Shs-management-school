@@ -34,6 +34,7 @@ export interface NavItem {
   badgeTone?: 'default' | 'alert';
   group?: string;
   children?: NavChildItem[];
+  tabs?: boolean; // one sidebar button; the children show as tabs on the page
 }
 
 export interface HeaderNotification {
@@ -196,6 +197,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const isTeacherShell = variant === 'teacher';
 
+  const tabSet = navItems.find((i) => i.tabs && i.children?.some((c) => c.id === activeNav));
+
   // Mobile bottom bar. Teachers get Home, Record, Grades, Schedule and Menu.
   const allNav = navItems.flatMap((i) => [i, ...(i.children ?? [])]);
   const teacherDock = isTeacherShell
@@ -293,11 +296,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <div className="space-y-1">
                     {section.items.map((item) => {
                       const Icon = item.icon;
-                      const hasChildren = Boolean(item.children && item.children.length > 0);
+                      const hasChildren = !item.tabs && Boolean(item.children && item.children.length > 0);
                       const childActive = hasChildren
                         ? item.children!.some((c) => c.id === activeNav)
                         : false;
-                      const isActive = item.id === activeNav;
+                      const isActive = item.tabs ? Boolean(item.children?.some((c) => c.id === activeNav)) : item.id === activeNav;
                       const isParentOpen = hasChildren && Boolean(openParents[item.id]);
 
                       return (
@@ -312,7 +315,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                                   toggleParent(item);
                                 }
                               } else {
-                                handleNavClick(item.id);
+                                handleNavClick(item.tabs && item.children?.[0] ? item.children[0].id : item.id);
                               }
                             }}
                             aria-expanded={hasChildren ? isParentOpen : undefined}
@@ -830,7 +833,28 @@ export const AppShell: React.FC<AppShellProps> = ({
               showDock ? 'pb-28 lg:pb-8' : 'pb-10'
             }`}
           >
-            <div className="mx-auto max-w-[1280px]">{children}</div>
+            <div className="mx-auto max-w-[1280px]">
+              {tabSet && (
+                <div role="tablist" aria-label={tabSet.label} className="no-print mb-4 flex flex-wrap gap-2">
+                  {tabSet.children!.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={c.id === activeNav}
+                      onClick={() => handleNavClick(c.id)}
+                      className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold ${c.id === activeNav ? 'gp-btn-navy' : 'gp-btn-line'}`}
+                    >
+                      {c.label}
+                      {c.badge !== undefined && (
+                        <span className={`rounded-full px-1.5 text-[10px] ${c.badgeTone === 'alert' ? 'bg-rose-600 text-white' : 'bg-white/80 text-[#14305f]'}`}>{c.badge}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {children}
+            </div>
           </main>
         </div>
       </div>
