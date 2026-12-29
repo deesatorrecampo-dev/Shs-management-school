@@ -4,6 +4,7 @@ import type { Assignment } from '../../types/school';
 import { dailyId, sectionSubmission } from '../../utils/monthAttendance';
 import { AncillaryInput, SubjectOptions } from '../Extras';
 import { printA4, downloadA4 } from '../../utils/a4';
+import { AttendanceRecordSheet } from '../AttendanceRecordSheet';
 import { supabase } from '../../supabase';
 import { ScanPhotos } from '../ScanPhotos';
 import { FaceAttendance } from '../FaceAttendance';
@@ -2810,6 +2811,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           </table>
         </div>
       </section>
+
+      {/* Attendance Record (SF9 workbook format) for the whole-day sheet */}
+      {isWholeDay && state.sections.some((s) => s.id === activeAsgn?.sectionId) && (
+        <AttendanceRecordSheet section={state.sections.find((s) => s.id === activeAsgn?.sectionId)!} />
+      )}
 
       {/* Confirm Drop from 4+ Monthly Absences Modal (syncs directly to Learner Status) */}
       <Modal

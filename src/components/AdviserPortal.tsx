@@ -1,4 +1,6 @@
 import { Desc } from './Extras';
+import { ClassSummarySheet } from './ClassSummarySheet';
+import { hasSf9Layout, isSf9Academic } from '../utils/sf9';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -332,128 +334,132 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
           </div>
         </section>
 
-        <section className="print-surface gp-card overflow-hidden">
-          <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-6 py-4">
-            <h1 className="font-display text-lg font-extrabold text-[#0f2748]">
-              {section.name} — {activeTerm} Consolidated Grade Summary
-            </h1>
-            <p className="mt-0.5 text-xs text-[#5a6a86]">
-              {state.meta.name} · S.Y. {state.meta.schoolYear} · Adviser: {teacher?.name} · {sectionLearners.length} learners
-            </p>
-          </div>
+        {hasSf9Layout(section) && isSf9Academic(section) ? (
+          <ClassSummarySheet section={section} />
+        ) : (
+          <section className="print-surface gp-card overflow-hidden">
+            <div className="border-b border-[#e5ecf5] bg-gradient-to-r from-[#f8fbff] to-white px-6 py-4">
+              <h1 className="font-display text-lg font-extrabold text-[#0f2748]">
+                {section.name} — {activeTerm} Consolidated Grade Summary
+              </h1>
+              <p className="mt-0.5 text-xs text-[#5a6a86]">
+                {state.meta.name} · S.Y. {state.meta.schoolYear} · Adviser: {teacher?.name} · {sectionLearners.length} learners
+              </p>
+            </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#d9e3f0] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
-                  <th className="px-5 py-3">Learner</th>
-                  {sectionAssignments.map((asgn) => {
-                    const sub = getSubjectById(asgn.subjectId);
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#d9e3f0] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
+                    <th className="px-5 py-3">Learner</th>
+                    {sectionAssignments.map((asgn) => {
+                      const sub = getSubjectById(asgn.subjectId);
+                      return (
+                        <th key={asgn.id} className="px-3 py-3 text-right">
+                          <div className="font-mono text-[#14308f]">{sub?.code}</div>
+                          <div className="text-[10px] font-semibold text-[#5a6a86]">
+                            {getTeacherName(asgn.teacherId).split(' ').slice(-1)[0]}
+                          </div>
+                        </th>
+                      );
+                    })}
+                    <th className="gp-cr-init px-4 py-3 text-right">Average</th>
+                    <th className="gp-cr-final px-5 py-3 text-right">Standing</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#eef2f8]">
+                  {sectionLearners.map((learner) => {
+                    const postedVals: number[] = [];
                     return (
-                      <th key={asgn.id} className="px-3 py-3 text-right">
-                        <div className="font-mono text-[#14308f]">{sub?.code}</div>
-                        <div className="text-[10px] font-semibold text-[#5a6a86]">
-                          {getTeacherName(asgn.teacherId).split(' ').slice(-1)[0]}
-                        </div>
-                      </th>
-                    );
-                  })}
-                  <th className="gp-cr-init px-4 py-3 text-right">Average</th>
-                  <th className="gp-cr-final px-5 py-3 text-right">Standing</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#eef2f8]">
-                {sectionLearners.map((learner) => {
-                  const postedVals: number[] = [];
-                  return (
-                    <tr key={learner.id} className="hover:bg-[#f7faff]">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2.5">
-                          {learner.avatarDataUrl ? (
-                            <img
-                              src={learner.avatarDataUrl}
-                              alt={formatLearnerFullName(learner)}
-                              className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#d5deee]"
-                            />
-                          ) : (
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-[10px] font-extrabold text-[#fae28c]">
-                              {`${learner.firstName?.[0] ?? ''}${learner.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold text-[#0f2748]">
-                              {formatLearnerFullName(learner)}
-                            </div>
-                            <div className="font-mono text-[11px] text-[#5a6a86] tabular-nums">
-                              {learner.lrn}
+                      <tr key={learner.id} className="hover:bg-[#f7faff]">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2.5">
+                            {learner.avatarDataUrl ? (
+                              <img
+                                src={learner.avatarDataUrl}
+                                alt={formatLearnerFullName(learner)}
+                                className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#d5deee]"
+                              />
+                            ) : (
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-[10px] font-extrabold text-[#fae28c]">
+                                {`${learner.firstName?.[0] ?? ''}${learner.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
+                              </div>
+                            )}
+                            <div>
+                              <div className="font-bold text-[#0f2748]">
+                                {formatLearnerFullName(learner)}
+                              </div>
+                              <div className="font-mono text-[11px] text-[#5a6a86] tabular-nums">
+                                {learner.lrn}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      {sectionAssignments.map((asgn) => {
-                        const posted = state.postedGrades.find(
-                          (pg) =>
-                            pg.assignmentId === asgn.id &&
-                            pg.termId === activeTerm &&
-                            pg.learnerId === learner.id
-                        );
-                        if (posted) postedVals.push(posted.finalGrade);
-                        return (
-                          <td
-                            key={asgn.id}
-                            className="px-3 py-3 text-right font-mono text-sm tabular-nums"
-                          >
-                            {posted ? (
-                              <span
-                                className={
-                                  posted.finalGrade < 75
-                                    ? 'font-bold text-rose-700'
-                                    : 'font-semibold text-[#0f2748]'
-                                }
-                              >
-                                {posted.finalGrade}
-                                <Desc grade={posted.finalGrade} />
-                              </span>
-                            ) : (
-                              <span className="text-xs text-slate-400">Draft</span>
-                            )}
-                          </td>
-                        );
-                      })}
-                      {(() => {
-                        const avg =
-                          postedVals.length > 0
-                            ? Math.round(
-                                (postedVals.reduce((a, b) => a + b, 0) / postedVals.length) * 100
-                              ) / 100
-                            : null;
-                        const honors = getHonorsLabel(avg);
-                        return (
-                          <>
-                            <td className="bg-[#fff8e6] px-4 py-3 text-right font-mono text-sm font-extrabold text-[#7a4a05] tabular-nums">
-                              {avg !== null ? avg.toFixed(2) : '—'}
-                            </td>
-                            <td className="bg-[#f0faf2] px-5 py-3 text-right text-xs font-extrabold">
-                              {honors ? (
-                                <span className="text-[#14308f]">{honors}</span>
-                              ) : avg !== null && avg < 75 ? (
-                                <span className="text-rose-700">Needs Support</span>
-                              ) : avg !== null ? (
-                                <span className="text-emerald-800">Satisfactory</span>
+                        </td>
+                        {sectionAssignments.map((asgn) => {
+                          const posted = state.postedGrades.find(
+                            (pg) =>
+                              pg.assignmentId === asgn.id &&
+                              pg.termId === activeTerm &&
+                              pg.learnerId === learner.id
+                          );
+                          if (posted) postedVals.push(posted.finalGrade);
+                          return (
+                            <td
+                              key={asgn.id}
+                              className="px-3 py-3 text-right font-mono text-sm tabular-nums"
+                            >
+                              {posted ? (
+                                <span
+                                  className={
+                                    posted.finalGrade < 75
+                                      ? 'font-bold text-rose-700'
+                                      : 'font-semibold text-[#0f2748]'
+                                  }
+                                >
+                                  {posted.finalGrade}
+                                  <Desc grade={posted.finalGrade} />
+                                </span>
                               ) : (
-                                <span className="text-slate-400">Pending</span>
+                                <span className="text-xs text-slate-400">Draft</span>
                               )}
                             </td>
-                          </>
-                        );
-                      })()}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                          );
+                        })}
+                        {(() => {
+                          const avg =
+                            postedVals.length > 0
+                              ? Math.round(
+                                  (postedVals.reduce((a, b) => a + b, 0) / postedVals.length) * 100
+                                ) / 100
+                              : null;
+                          const honors = getHonorsLabel(avg);
+                          return (
+                            <>
+                              <td className="bg-[#fff8e6] px-4 py-3 text-right font-mono text-sm font-extrabold text-[#7a4a05] tabular-nums">
+                                {avg !== null ? avg.toFixed(2) : '—'}
+                              </td>
+                              <td className="bg-[#f0faf2] px-5 py-3 text-right text-xs font-extrabold">
+                                {honors ? (
+                                  <span className="text-[#14308f]">{honors}</span>
+                                ) : avg !== null && avg < 75 ? (
+                                  <span className="text-rose-700">Needs Support</span>
+                                ) : avg !== null ? (
+                                  <span className="text-emerald-800">Satisfactory</span>
+                                ) : (
+                                  <span className="text-slate-400">Pending</span>
+                                )}
+                              </td>
+                            </>
+                          );
+                        })()}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </div>
     );
   }

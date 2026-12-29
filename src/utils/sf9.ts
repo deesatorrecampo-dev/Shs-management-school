@@ -141,6 +141,8 @@ export function drawSf9(
   sig: FormSignatories,
   logos: { seal: string | null; school: string | null },
 ) {
+  // The two halves span 33.6 to 743 pt. Centre them so the fold is the middle of the A4 sheet.
+  const dx = (pdf.internal.pageSize.getWidth() - (743 - 33.6)) / 2 - 33.6;
   const data = buildSf9(state, learner);
   const section = state.sections.find((s) => s.id === learner.sectionId)!;
   const adviserId = state.advisers.find((a) => a.sectionId === section.id)?.teacherId;
@@ -155,11 +157,11 @@ export function drawSf9(
     let z = size;
     pdf.setFontSize(z);
     while (max && pdf.getTextWidth(s) > max && z > 4) pdf.setFontSize((z -= 0.2));
-    pdf.text(s, x, y + 3.6, { align, baseline: 'middle' });
+    pdf.text(s, x + dx, y + 3.6, { align, baseline: 'middle' });
   };
   const rule = (x1: number, y1: number, x2: number, y2: number, w = 0.4) => {
     pdf.setLineWidth(w);
-    pdf.line(x1, y1, x2, y2);
+    pdf.line(x1 + dx, y1, x2 + dx, y2);
   };
   const h = (y: number, x1: number, x2: number) => rule(x1, y, x2, y);
   const v = (x: number, y1: number, y2: number) => rule(x, y1, x, y2);
@@ -167,12 +169,12 @@ export function drawSf9(
   /* Page frames */
   for (const [a, b] of [[33.6, 369.8], [405.6, 743]]) {
     pdf.setLineWidth(1);
-    pdf.rect(a, 27, b - a, 548.8);
+    pdf.rect(a + dx, 27, b - a, 548.8);
   }
 
   /* ---------- Left: header ---------- */
-  if (logos.seal) pdf.addImage(logos.seal, 'PNG', 45, 45, 59, 59, 'seal', 'FAST');
-  if (logos.school) pdf.addImage(logos.school, 'PNG', 296, 45, 59, 59, 'school', 'FAST');
+  if (logos.seal) pdf.addImage(logos.seal, 'PNG', 45 + dx, 45, 59, 59, 'seal', 'FAST');
+  if (logos.school) pdf.addImage(logos.school, 'PNG', 296 + dx, 45, 59, 59, 'school', 'FAST');
   const centre = 201.8;
   const district = state.sf4Settings?.district ?? '';
   const head1: [string, number, Style][] = [
@@ -260,7 +262,7 @@ export function drawSf9(
       const y = 442.1 + i * 14.6;
       // Shade the terms in which this elective is not offered.
       pdf.setFillColor(185, 185, 185);
-      [[164.1, 29], [193.1, 26.9], [220, 29]].forEach(([x, w], n) => { if (n !== i) pdf.rect(x + 0.5, y - 5.1, w - 1, 13.6, 'F'); });
+      [[164.1, 29], [193.1, 26.9], [220, 29]].forEach(([x, w], n) => { if (n !== i) pdf.rect(x + dx + 0.5, y - 5.1, w - 1, 13.6, 'F'); });
       text(electiveTitle(slot, `Academic Elective ${i + 1}`), 46.6, y, 'normal', 'left', 114);
       grade(rows[slot], y, 3);
     });
