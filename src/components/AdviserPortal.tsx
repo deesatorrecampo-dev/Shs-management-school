@@ -1,4 +1,5 @@
 import { Desc } from './Extras';
+import { LearnerProfileModal, missingDetails } from './LearnerProfileModal';
 import { ClassSummarySheet } from './ClassSummarySheet';
 import { G12SummarySheet } from './G12SummarySheet';
 import { hasSf9Layout, isSf9Grade12 } from '../utils/sf9';
@@ -6,6 +7,7 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
+  Pencil,
   Eye,
   EyeOff,
   KeyRound,
@@ -49,6 +51,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
   } = useSchool();
 
   const [showAllPasswords, setShowAllPasswords] = useState(false);
+  const [editingId, setEditingId] = useState('');
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -513,6 +516,12 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
         </div>
       </div>
 
+      {sectionLearners.some((l) => missingDetails(l).length) && (
+        <div className="no-print rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">
+          {sectionLearners.filter((l) => missingDetails(l).length).length} learner(s) have missing details. Use Edit profile to complete them.
+        </div>
+      )}
+
       <section className="no-print gp-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -551,6 +560,9 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
                           <div className="font-mono text-[10.5px] text-[#5a6a86] tabular-nums">
                             LRN (ID only): {learner.lrn}
                           </div>
+                          {missingDetails(learner).length > 0 && (
+                            <div className="text-[10.5px] font-bold text-amber-700">Missing: {missingDetails(learner).join(', ')}</div>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -583,6 +595,14 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
                     <td className="px-5 py-3 text-right whitespace-nowrap">
                       <button
                         type="button"
+                        onClick={() => setEditingId(learner.id)}
+                        className="mr-2 inline-flex items-center gap-1 rounded-full bg-[#fff4cc] px-3 py-1 text-xs font-bold text-[#7a4a05] hover:bg-[#ffe89a]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit profile
+                      </button>
+                      <button
+                        type="button"
                         onClick={() =>
                           handleCopyCredentials(
                             learner.portalUsername,
@@ -611,6 +631,10 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
           </table>
         </div>
       </section>
+
+      {sectionLearners.filter((l) => l.id === editingId).map((l) => (
+        <LearnerProfileModal key={l.id} learner={l} onClose={() => setEditingId('')} />
+      ))}
 
       {/* Printable Distribution Slips */}
       <div className="print-only">

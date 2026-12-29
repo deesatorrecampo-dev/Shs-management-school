@@ -165,6 +165,7 @@ interface SchoolContextValue {
     isShsCoordinator?: boolean;
   }) => { ok: boolean; error?: string };
   updateLearnerDetails: (patches: Record<string, LearnerDetails>) => void;
+  updateLearnerProfile: (learnerId: string, profile: LearnerProfile) => { ok: boolean; error?: string };
   addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female'; birthDate?: string; specialization?: string }[], sectionId: string) => { added: number; skipped: number[] };
   getLearnerLogin: () => { username: string; pin: string } | null;
   addLearner: (payload: {
@@ -440,6 +441,12 @@ interface SchoolContextValue {
 }
 
 type LearnerDetails = Partial<Pick<Learner, 'middleName' | 'birthDate' | 'sf9Comments'>>;
+type LearnerProfile = Pick<Learner, 'lrn' | 'lastName' | 'firstName' | 'gender' | 'guardianName' | 'guardianRelation' | 'guardianContact'> & {
+  middleName: string;
+  birthDate: string;
+  specialization: string;
+  sf9Comments: NonNullable<Learner['sf9Comments']>;
+};
 
 /** Splits what was typed into the full middle name (if more than an initial) and the initial. */
 const middleParts = (value: string) => {
@@ -1809,6 +1816,45 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
     notify('Learner details saved.');
   }, [getActorInfo, notify]);
+
+  // The one learner record that every school form reads. Login username and password stay as they are.
+  const updateLearnerProfile = useCallback(
+    (learnerId: string, p: LearnerProfile) => {
+      const lrn = p.lrn.replace(/\s+/g, '');
+      const current = state.learners.find((l) => l.id === learnerId);
+      if (!current) return { ok: false, error: 'Learner not found.' };
+      // An older LRN in another format may stay; only a changed one is checked.
+      if (lrn && lrn !== current.lrn && !/^\d{6,14}$/.test(lrn)) return { ok: false, error: 'LRN must contain 6 to 14 digits.' };
+      if (lrn && state.learners.some((l) => l.id !== learnerId && l.lrn === lrn)) return { ok: false, error: 'Another learner already has this LRN.' };
+      if (!p.firstName.trim() || !p.lastName.trim()) return { ok: false, error: 'First name and last name are required.' };
+      const actor = getActorInfo();
+      setState((prev) => ({
+        ...prev,
+        learners: prev.learners.map((l) =>
+          l.id === learnerId
+            ? {
+                ...l,
+                lrn,
+                firstName: p.firstName.trim(),
+                lastName: p.lastName.trim(),
+                ...middleParts(p.middleName),
+                gender: p.gender,
+                birthDate: p.birthDate || undefined,
+                specialization: p.specialization || undefined,
+                guardianName: p.guardianName.trim() || 'Parent / Guardian',
+                guardianRelation: p.guardianRelation.trim() || 'Guardian',
+                guardianContact: p.guardianContact.trim() || 'Not provided',
+                sf9Comments: p.sf9Comments,
+              }
+            : l
+        ),
+        activityLogs: appendLog(prev, { ...actor, action: 'Updated Learner Profile', category: 'learner', sectionId: current.sectionId, details: `Updated the profile of ${p.lastName.trim()}, ${p.firstName.trim()}.` }),
+      }));
+      notify('Learner profile saved.');
+      return { ok: true };
+    },
+    [state.learners, getActorInfo, notify]
+  );
 
   const addLearnersBulk = useCallback<SchoolContextValue['addLearnersBulk']>(
     (rows, sectionId) => {
@@ -4984,6 +5030,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addLearner,
         addLearnersBulk,
         updateLearnerDetails,
+        updateLearnerProfile,
         getLearnerLogin,
         regenerateLearnerPin,
         regenerateLearnerCredentials,
