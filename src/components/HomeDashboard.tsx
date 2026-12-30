@@ -24,6 +24,40 @@ interface Props {
   compact?: boolean; // teachers: no counters, missing requirements or learners per subject
 }
 
+/** The greeting banner, shared by the teacher, admin and learner dashboards. */
+export const GreetingBanner: React.FC<{ name: string; line?: string }> = ({ name, line }) => {
+  const { state } = useSchool();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(id);
+  }, []);
+  const tz = 'Asia/Manila';
+  const fmt = (o: Intl.DateTimeFormatOptions) => now.toLocaleDateString('en-US', { timeZone: tz, ...o });
+  const hour = Number(now.toLocaleString('en-US', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }));
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  return (
+        <header className="relative overflow-hidden rounded-3xl bg-[#14245a] p-4 text-white shadow-lg sm:p-5">
+          <img src={building} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#14245a]/90 to-[#1f3a7a]/70" />
+          <div className="relative space-y-2">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e8eefb] text-2xl shadow-[0_4px_0_#0b1640] sm:h-14 sm:w-14 sm:text-3xl">
+                {hour < 12 ? '🌅' : hour < 18 ? '☀️' : '🌙'}
+              </span>
+              <h1 className="font-display min-w-0 break-words text-[clamp(1.05rem,5vw,1.875rem)] font-extrabold leading-tight text-white [text-shadow:0_2px_0_#0b1640]">{greeting}, {name}!</h1>
+            </div>
+            {line && <p className="text-xs font-extrabold text-[#f6dc82] sm:text-sm">{line}</p>}
+            <span className="inline-block rounded-full border border-white/35 bg-white/10 px-3 py-1 text-xs font-bold">Academic Year <span className="ml-1 font-extrabold text-[#f6dc82]">{state.meta.schoolYear}</span></span>
+            <div className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[clamp(0.68rem,3.1vw,0.875rem)] font-extrabold text-[#0f2458] shadow-[0_3px_0_rgba(11,22,64,0.55)]">
+              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+              <span>{fmt({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · <Clock /></span>
+            </div>
+          </div>
+        </header>
+  );
+};
+
 export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, onRecords, onAttendance, onSchedule, compact }) => {
   const { state, getSubjectById, getSectionName } = useSchool();
   const [now, setNow] = useState(() => new Date());
@@ -65,24 +99,7 @@ export const HomeDashboard: React.FC<Props> = ({ name, teacherId, onStudents, on
   return (
     <div className="space-y-4">
       {compact ? (
-        <header className="relative overflow-hidden rounded-3xl bg-[#14245a] p-4 text-white shadow-lg sm:p-5">
-          <img src={building} alt="" className="absolute inset-0 h-full w-full object-cover" />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#14245a]/90 to-[#1f3a7a]/70" />
-          <div className="relative space-y-2">
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e8eefb] text-2xl shadow-[0_4px_0_#0b1640] sm:h-14 sm:w-14 sm:text-3xl">
-                {hour < 12 ? '🌅' : hour < 18 ? '☀️' : '🌙'}
-              </span>
-              <h1 className="font-display min-w-0 break-words text-[clamp(1.05rem,5vw,1.875rem)] font-extrabold leading-tight text-white [text-shadow:0_2px_0_#0b1640]">{greeting}, {name}!</h1>
-            </div>
-            <p className="text-xs font-extrabold text-[#f6dc82] sm:text-sm">{classes.length ? `${classes.length} class${classes.length > 1 ? 'es' : ''} today` : 'No class scheduled today'}</p>
-            <span className="inline-block rounded-full border border-white/35 bg-white/10 px-3 py-1 text-xs font-bold">Academic Year <span className="ml-1 font-extrabold text-[#f6dc82]">{state.meta.schoolYear}</span></span>
-            <div className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[clamp(0.68rem,3.1vw,0.875rem)] font-extrabold text-[#0f2458] shadow-[0_3px_0_rgba(11,22,64,0.55)]">
-              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-              <span>{fmt({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · <Clock /></span>
-            </div>
-          </div>
-        </header>
+        <GreetingBanner name={name} line={classes.length ? `${classes.length} class${classes.length > 1 ? 'es' : ''} today` : 'No class scheduled today'} />
       ) : (
       <header className="gp-faculty-banner relative flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
         <div className="relative min-w-0">

@@ -24,6 +24,7 @@ import {
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
 import { WelcomeBanner } from './WelcomeBanner';
+import { GreetingBanner } from './HomeDashboard';
 import { SchoolSeals } from './SchoolSeals';
 import { AnnouncementsFeed, LearnerMessagesModule } from './modules/CommunityModules';
 import { SchoolCalendarModule } from './modules/MonitoringAndTools';
@@ -333,7 +334,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {/* HOME DASHBOARD TAB (matches .lp Home with royal navy greeting + lacking accent card) */}
       {tab === 'home' && (
         <div className="space-y-5">
-          <WelcomeBanner name={learner.firstName} decorative={false} eyebrow={`Academic Year ${state.meta.schoolYear}`} />
+          <GreetingBanner name={learner.firstName} />
           <AnnouncementsFeed mode="learner" learnerId={learner.id} allowCompose={false} />
           <ClassToday sectionId={learner.sectionId} onOpen={() => setTab('calendar')} />
           <LackingCard items={releasedLacking} />
