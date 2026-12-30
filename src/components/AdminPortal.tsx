@@ -1,4 +1,5 @@
 import { HomeDashboard } from './HomeDashboard';
+import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { LeaveModule } from './modules/LeaveModule';
 import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
@@ -391,6 +392,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'overview' && (
         <div className="space-y-6">
           <HomeDashboard
+            compact
             name="Deesa M. Torrecampo"
             teacherId={state.teachers.find((t) => t.name.includes('Torrecampo'))?.id}
             onStudents={() => setTab('users')}
@@ -401,8 +403,32 @@ export const AdminPortal: React.FC = () => {
           <>
           <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
-          </>
 
+          <section aria-label="Submissions" className="gp-card space-y-3 p-4 sm:p-6">
+            <h2 className="border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
+              <span aria-hidden="true">📥</span> Submissions
+            </h2>
+            {state.advisers
+              .filter((a) => state.teachers.some((t) => t.id === a.teacherId && t.name.includes('Torrecampo')))
+              .map((a) => <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} />)}
+            {([
+              [pendingAttendanceCount, 'Attendance sheets to verify', 'attendance'],
+              [missingDllCount, `Teachers missing DLL · Week #${activeWeek}`, 'lead-dll'],
+              [pendingMedicalCount, 'Pending medical requests', 'medical'],
+            ] as [number, string, AdminTab][]).filter(([n]) => n > 0).map(([n, label, go]) => (
+              <button key={go} type="button" onClick={() => setTab(go)} className="gp-card block w-full border-l-4 border-l-amber-500 p-4 text-left">
+                <div className="text-sm text-[#506581]">{label}</div>
+                <div className="text-base font-extrabold text-[#0f2748]">{n} pending</div>
+              </button>
+            ))}
+            {pendingAttendanceCount + missingDllCount + pendingMedicalCount === 0 && (
+              <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-extrabold text-emerald-800">
+                <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />
+                No pending submissions
+              </p>
+            )}
+          </section>
+          </>
 
           {/* Summary KPI strip */}
           <div className="gp-card grid grid-cols-2 divide-y divide-[#e9eef6] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">
@@ -451,169 +477,6 @@ export const AdminPortal: React.FC = () => {
               </div>
             </div>
           </div>
-
-          {/* Term 1–3 Status & Quick Close/Reopen */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-                Academic Terms (Term 1 – Term 3)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setTab('settings')}
-                className="text-xs font-bold text-[#14308f] hover:underline"
-              >
-                Configure all term dates &amp; details →
-              </button>
-            </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              {state.terms.map((term) => (
-                <div
-                  key={term.id}
-                  className={`gp-card flex flex-col justify-between p-5 border-l-4 ${
-                    term.locked ? 'border-l-amber-500' : 'border-l-emerald-500'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-base font-extrabold text-[#0f2748]">
-                        {term.label}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                          term.locked
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-emerald-50 text-emerald-700'
-                        }`}
-                      >
-                        {term.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                        {term.locked ? 'Closed' : 'Open'}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#5a6a86]">
-                      {term.startDate} to {term.endDate}
-                    </p>
-                    {term.description && (
-                      <p className="mt-1 text-xs text-[#334b6b]">{term.description}</p>
-                    )}
-                  </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-[#eef2f8] pt-3">
-                    <span className="font-mono text-[11px] font-bold text-[#5a6a86]">
-                      {state.postedGrades.filter((pg) => pg.termId === term.id).length} posted
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleTermLock(term.id, !term.locked)}
-                      className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${
-                        term.locked
-                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                          : 'bg-amber-600 text-white hover:bg-amber-700'
-                      }`}
-                    >
-                      {term.locked ? 'Reopen Term' : 'Close Term'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Clean Quick Shortcuts (NO Recent Activity clutter — points directly to Activity Logs Calendar) */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <button
-              type="button"
-              onClick={() => setTab('activity-logs')}
-              className="gp-card p-5 text-left transition-all hover:border-[#14308f] hover:shadow-md"
-            >
-              <Activity className="h-6 w-6 text-[#14308f]" />
-              <div className="mt-3 font-display text-sm font-extrabold text-[#0f2748]">
-                Activity Logs Calendar
-              </div>
-              <p className="mt-1 text-xs text-[#5a6a86]">
-                {uniqueActiveUsers} active users logged. Click any date to view actions grouped by user name.
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('cs-tagging')}
-              className="gp-card p-5 text-left transition-all hover:border-[#14308f] hover:shadow-md"
-            >
-              <Layers className="h-6 w-6 text-emerald-700" />
-              <div className="mt-3 font-display text-sm font-extrabold text-[#0f2748]">
-                Class Setup Hub
-              </div>
-              <p className="mt-1 text-xs text-[#5a6a86]">
-                Tag teachers, create subjects, manage sections, advisers &amp; grade leaders.
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('users')}
-              className="gp-card p-5 text-left transition-all hover:border-[#14308f] hover:shadow-md"
-            >
-              <UserCog className="h-6 w-6 text-amber-700" />
-              <div className="mt-3 font-display text-sm font-extrabold text-[#0f2748]">
-                Learner Auto Accounts
-              </div>
-              <p className="mt-1 text-xs text-[#5a6a86]">
-                View, copy, and regenerate auto-generated usernames &amp; passwords.
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('reports')}
-              className="gp-card p-5 text-left transition-all hover:border-[#14308f] hover:shadow-md"
-            >
-              <FileBarChart2 className="h-6 w-6 text-indigo-700" />
-              <div className="mt-3 font-display text-sm font-extrabold text-[#0f2748]">
-                Reports &amp; Generated Forms
-              </div>
-              <p className="mt-1 text-xs text-[#5a6a86]">
-                Export CSV summaries, backup/restore JSON, and review form history.
-              </p>
-            </button>
-          </div>
-
-          {/* 4-Step School Workflow */}
-          <section className="gp-card p-5">
-            <h2 className="font-display text-sm font-extrabold text-[#0f2748]">
-              School Workflow Status
-            </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: '1. Configure Terms & Setup', done: true, tab: 'settings' as AdminTab },
-                {
-                  label: '2. Grade Leaders Upload Schedules',
-                  done: state.schedules.length > 0,
-                  tab: 'schedule' as AdminTab,
-                },
-                {
-                  label: '3. Encode & Post Grades',
-                  done: termPostedCount > 0,
-                  tab: 'class-record' as AdminTab,
-                },
-                {
-                  label: '4. Release SF9 & Export Reports',
-                  done: state.generatedForms.length > 0,
-                  tab: 'reports' as AdminTab,
-                },
-              ].map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => setTab(s.tab)}
-                  className="flex items-center gap-2.5 rounded-xl border border-[#e3eaf4] bg-[#f8fbff] px-3.5 py-3 text-left text-xs font-bold text-[#0f2748] hover:border-[#14308f]"
-                >
-                  <CheckCircle2
-                    className={`h-4 w-4 shrink-0 ${
-                      s.done ? 'text-emerald-600' : 'text-slate-300'
-                    }`}
-                  />
-                  <span>{s.label}</span>
-                </button>
-              ))}
-            </div>
-          </section>
         </div>
       )}
 
