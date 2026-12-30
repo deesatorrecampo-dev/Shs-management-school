@@ -27,7 +27,7 @@ export const SignatoryModal: React.FC<{ form: SchoolFormKey; onClose: () => void
           onClose();
         }}
       >
-        {field('School Head', draft.headName, (headName) => setDraft({ ...draft, headName }))}
+        <p className="text-xs text-[#5a6a86]">School Head: <strong>{draft.headName}</strong> (change in Admin &gt; Signatories)</p>
         {form === 'SF9' && field('District (form header)', district, setDistrict)}
         {form === 'SF5' && (
           <>

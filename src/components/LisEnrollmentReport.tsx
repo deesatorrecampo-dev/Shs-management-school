@@ -1,3 +1,4 @@
+import { lisPreparedBy } from '../utils/signatories';
 import React, { useRef, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -20,8 +21,8 @@ export const LisEnrollmentReport: React.FC<{ rows: LisRow[]; grades: string[]; m
     const { state, updateSchoolMeta } = useSchool();
     const paper = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
-    const [name, setName] = useState(state.meta.lisPreparedBy?.[0] ?? 'DEESA M. TORRECAMPO');
-    const [title, setTitle] = useState(state.meta.lisPreparedBy?.[1] ?? 'LIS COORDINATOR, SHS');
+    const [name, setName] = useState(lisPreparedBy(state)[0]);
+    const [title, setTitle] = useState(lisPreparedBy(state)[1]);
 
     // Every strand set up for the track is listed, even with zero learners.
     const tables = grades.map((grade) => {

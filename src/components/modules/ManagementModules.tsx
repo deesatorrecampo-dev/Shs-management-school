@@ -1,3 +1,4 @@
+import { principalName } from '../../utils/signatories';
 import { useSelection } from '../Selection';
 import { TrackManager } from '../TrackManager';
 import { SpecPicker, SpecSelect } from '../SpecControls';
@@ -1632,7 +1633,7 @@ export const IdGeneratorModule: React.FC = () => {
                     Emergency: {l.guardianName} ({l.guardianContact})
                   </div>
                   <div className="mt-2 text-[10px] font-bold text-[#0f2748]">
-                    {state.meta.principalName} · Principal
+                    {principalName(state)} · Principal
                   </div>
                 </div>
               </div>
@@ -1667,7 +1668,7 @@ export const IdGeneratorModule: React.FC = () => {
                     <div>{t.email}</div>
                   </div>
                   <div className="mt-2.5 text-[10px] font-bold text-[#0f2748]">
-                    {state.meta.principalName} · Principal
+                    {principalName(state)} · Principal
                   </div>
                 </div>
               </div>
@@ -2302,138 +2303,6 @@ export const ReportsExportModule: React.FC = () => {
 };
 
 /* ============================================================
-   6. SIGNATORIES MODULE
-   ============================================================ */
-export const SignatoriesModule: React.FC = () => {
-  const { state, updateSignatory, addSignatory } = useSchool();
-  const [showAdd, setShowAdd] = useState(false);
-  const [newRole, setNewRole] = useState('');
-  const [newName, setNewName] = useState('');
-  const [newTitle, setNewTitle] = useState('');
-  const [newScope, setNewScope] = useState('All Printed Forms');
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-[#0f2748]">Signatories</h1>
-          <p className="mt-0.5 text-sm text-[#5a6a86]">
-            Names edited here sync directly onto printed Class Schedules, SF9 Report Cards, and School IDs.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowAdd(true)}
-          className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Add Signatory
-        </button>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        {state.signatories.map((sig) => (
-          <div key={sig.id} className="gp-card p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#14308f]">
-                <PenLine className="h-3.5 w-3.5" />
-                {sig.role}
-              </span>
-              <span className="rounded-full bg-[#eef4ff] px-2.5 py-0.5 text-[10.5px] font-bold text-[#334b6b]">
-                {sig.scope}
-              </span>
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-bold text-[#5a6a86]">Full Name</label>
-              <input
-                value={sig.name}
-                onChange={(e) => updateSignatory(sig.id, { name: e.target.value })}
-                className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-bold text-[#0f2748]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-bold text-[#5a6a86]">Designation / Title</label>
-              <input
-                value={sig.title}
-                onChange={(e) => updateSignatory(sig.id, { title: e.target.value })}
-                className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-xs text-[#334b6b]"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <Modal open={showAdd} title="Add Official Signatory" onClose={() => setShowAdd(false)}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            addSignatory({ role: newRole, name: newName, title: newTitle, scope: newScope });
-            setNewRole('');
-            setNewName('');
-            setNewTitle('');
-            setShowAdd(false);
-          }}
-          className="space-y-4"
-        >
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Role</label>
-            <input
-              required
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
-              placeholder="e.g. Grade 12 Leader"
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Full Name</label>
-            <input
-              required
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Title</label>
-            <input
-              required
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Master Teacher I"
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#334b6b]">Document Scope</label>
-            <input
-              value={newScope}
-              onChange={(e) => setNewScope(e.target.value)}
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAdd(false)}
-              className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="gp-btn-navy rounded-full px-5 py-2 text-xs font-extrabold"
-            >
-              Save Signatory
-            </button>
-          </div>
-        </form>
-      </Modal>
-    </div>
-  );
-};
-
-/* ============================================================
    7. SETTINGS MODULE (Term 1–3 Config + Close/Reopen + School Profile)
    ============================================================ */
 export const SettingsModule: React.FC = () => {
@@ -2732,14 +2601,6 @@ export const SettingsModule: React.FC = () => {
               value={metaDraft.schoolYear}
               onChange={(e) => setMetaDraft({ ...metaDraft, schoolYear: e.target.value })}
               className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#5a6a86]">Principal Name</label>
-            <input
-              value={metaDraft.principalName}
-              onChange={(e) => setMetaDraft({ ...metaDraft, principalName: e.target.value })}
-              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
             />
           </div>
         </div>

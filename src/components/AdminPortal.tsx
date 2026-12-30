@@ -72,9 +72,9 @@ import {
   IdGeneratorModule,
   ReportsExportModule,
   SettingsModule,
-  SignatoriesModule,
   UserManagementModule,
 } from './modules/ManagementModules';
+import { SignatoriesModule } from './SignatoriesModule';
 import {
   AnnouncementsFeed,
   LearnerMessagesModule,

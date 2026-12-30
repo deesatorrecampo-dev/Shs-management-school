@@ -1,3 +1,4 @@
+import { classProgramSignatories } from '../utils/signatories';
 import { sectionSpecLabel } from '../utils/tracks';
 // Class Program laid out like the school's Excel "General Class Program".
 import React, { useRef, useState } from 'react';
@@ -31,14 +32,6 @@ const BREAKS = [
   { from: 720, to: 780, label: 'LUNCH BREAK', pink: true },
 ];
 
-const SIGNERS = [
-  ['Prepared by', 'MAURITA M. DONASCO', 'Secondary School Principal'],
-  ['Reviewed by', 'CYNTHIA V. YAÑEZ', 'East I District, PSDS'],
-  ['Verified by', 'ROSALIO R. VITORILLO', 'SGOD Chief'],
-  ['Verified by', 'JEAN S. MACASERO', 'CTD Chief'],
-  ['Recommending Approval', 'AUDIE S. BORRES', 'Asst. Schools Division Superintendent'],
-];
-
 const cell = 'border border-black px-1 py-0.5 text-center align-middle';
 
 export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
@@ -48,7 +41,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
   const [signers, setSigners] = useState<string[][]>([]);
   const sheet = useRef<HTMLDivElement>(null);
   const sections = wholeLevel ? state.sections.filter((s) => s.gradeLevel === section.gradeLevel) : [section];
-  const signatories = state.meta.classProgramSignatories ?? SIGNERS;
+  const signatories = classProgramSignatories(state);
 
   const subjectName = (id: string) => {
     if (id === 'homeroom') return 'HGP';

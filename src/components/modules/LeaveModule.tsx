@@ -1,3 +1,4 @@
+import { leaveSigners, principalName } from '../../utils/signatories';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Printer, Send, Trash2, X } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
@@ -465,6 +466,8 @@ const LeaveFormModal: React.FC<{ request: LeaveRequest; onClose: () => void }> =
     days: request.dates.length,
     dates: request.dates.map(nice).join('; '),
     logoUrl: `${window.location.origin}/assets/logos/division.png`,
+    principal: principalName(state),
+    ...leaveSigners(state),
   });
 
   const input = (key: 'last' | 'first' | 'middle' | 'position' | 'salary', label: string) => (

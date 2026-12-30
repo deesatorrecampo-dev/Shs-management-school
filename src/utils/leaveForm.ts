@@ -42,6 +42,9 @@ export interface LeaveFormData {
   days: number; dates: string;
   commutation: boolean;
   logoUrl: string;
+  principal: string;
+  hrmo: string;
+  asds: string;
 }
 
 const esc = (s: unknown) =>
@@ -110,12 +113,12 @@ td{border:1px solid #000;text-align:center;height:5.6mm;font-size:7.5pt}
 <div class="title">7. DETAILS OF ACTION ON APPLICATION</div>
 <div class="sec two"><div>7A. CERTIFICATION OF LEAVE CREDITS<div class="center">As of ______________________</div>
 <table><tr><td></td><td>Vacation Leave</td><td>Sick Leave</td></tr><tr><td><i>Total Earned</i></td><td></td><td></td></tr><tr><td><i>Less this application</i></td><td></td><td></td></tr><tr><td><i>Balance</i></td><td></td><td></td></tr></table>
-<div class="name" style="margin-top:5mm">ANGELA VINCENT T. CORRALES</div><div class="center">Administrative Officer IV- HRMO II</div><div class="sign">(Authorized Officer)</div></div>
+<div class="name" style="margin-top:5mm">${esc(d.hrmo)}</div><div class="center">Administrative Officer IV- HRMO II</div><div class="sign">(Authorized Officer)</div></div>
 <div>7B. RECOMMENDATION<div class="row">${box(false)}<span>For approval</span></div><div class="row">${box(false)}<span>For disapproval due to ______________________</span></div>
 <div class="center" style="line-height:5mm">_________________________________________<br>_________________________________________<br>_________________________________________</div>
-<div class="name" style="margin-top:6mm">FERDINAND L. VINCO JR.</div><div class="sign">School Principal I</div></div></div>
+<div class="name" style="margin-top:6mm">${esc(d.principal.toUpperCase())}</div><div class="sign">School Principal I</div></div></div>
 <div class="sec two"><div>7C. APPROVED FOR:<br>_______ days with pay<br>_______ days without pay</div><div style="border-left:0">7D. DISAPPROVED DUE TO:<br>______________________________________<br>others (Specify) ___________________________</div></div>
-<div class="center" style="padding:2.5mm 0 1.5mm"><div class="name">AUDIE S. BORRES</div><b>ASSISTANT SCHOOLS DIVISION SUPERINTENDENT</b><div class="sign" style="margin-top:4mm">(Authorized Official)</div></div>
+<div class="center" style="padding:2.5mm 0 1.5mm"><div class="name">${esc(d.asds)}</div><b>ASSISTANT SCHOOLS DIVISION SUPERINTENDENT</b><div class="sign" style="margin-top:4mm">(Authorized Official)</div></div>
 </div>
 </div></body></html>`;
 }

@@ -594,6 +594,7 @@ export interface SchoolMeta {
   contactEmail?: string;
   adminAvatarDataUrl?: string;
   classProgramSignatories?: string[][]; // [label, name, position]
+  signers?: { principal?: string; hrmo?: string; asds?: string };
   formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
   lisPreparedBy?: string[]; // [name, position] on the LIS enrollment report
   topCutoff?: number; // lowest grade listed in Top Performing Students

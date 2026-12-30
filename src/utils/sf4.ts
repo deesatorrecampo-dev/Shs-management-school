@@ -2,6 +2,7 @@ import { onePerSection } from './tracks';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { SchoolState, Learner } from '../types/school';
 import { monthAttendance } from './monthAttendance';
+import { principalName } from './signatories';
 
 /* Modified SF4: computes the figures from adviser attendance, then writes them
    into the official template (public/templates/sf4_shs.xlsx) without restyling it. */
@@ -102,9 +103,9 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     return { grade, teacherId: t.id, section: '', ...person(t.id, false), ...blank() };
   });
 
-  // Within a grade: advisory sections first, then subject teachers.
+  // All advisory sections first (by grade, then section), then teachers without an advisory class.
   return [...sectionRows, ...others].sort((a, b) =>
-    gradeNo(a.grade) - gradeNo(b.grade) || Number(!a.sectionId) - Number(!b.sectionId) || a.section.localeCompare(b.section) || a.name.localeCompare(b.name));
+    Number(!a.sectionId) - Number(!b.sectionId) || gradeNo(a.grade) - gradeNo(b.grade) || a.section.localeCompare(b.section) || a.name.localeCompare(b.name));
 }
 
 /* ---------- writing into the template ---------- */
@@ -252,7 +253,7 @@ export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Hea
   };
   const summaries = grades.map((g, i) => {
     const n = gradeStart + i;
-    const idx = rows.map((r, k) => (r.grade === g ? k : -1)).filter((k) => k >= 0);
+    const idx = rows.map((r, k) => (r.grade === g && r.sectionId ? k : -1)).filter((k) => k >= 0);
     const range = (c: string) => (idx.length ? `${c}${first + idx[0]}:${c}${first + idx[idx.length - 1]}` : '');
     return summaryRow(i === 0 ? 29 : 30, n, g.toUpperCase(), (c) => {
       if (!sumCols.includes(c)) return undefined;
@@ -284,7 +285,7 @@ export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Hea
   const monthName = new Date(`${header.month}-15`).toLocaleDateString('en-US', { month: 'long' }).toUpperCase();
   const fixed: Record<string, Val> = {
     D34: header.deathsPrev, F34: monthName, G34: header.deathsMonth, L34: header.deathsPrev + header.deathsMonth,
-    AF34: state.meta.principalName.toUpperCase(),
+    AF34: principalName(state).toUpperCase(),
     D3: Number(state.meta.schoolId) || state.meta.schoolId, H3: state.meta.region, U3: state.meta.division.toUpperCase(), AO3: header.district,
     D4: state.meta.name.toUpperCase(), U4: state.meta.schoolYear,
     AO4: Date.parse(`${header.month}-01T00:00:00Z`) / 86400000 + 25569,

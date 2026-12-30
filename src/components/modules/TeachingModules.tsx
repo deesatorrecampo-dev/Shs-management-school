@@ -1,3 +1,4 @@
+import { principalName } from '../../utils/signatories';
 import { onePerSection } from '../../utils/tracks';
 import { todayIso as currentDate } from '../../utils/today';
 import type { Assignment } from '../../types/school';
@@ -749,7 +750,6 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   );
   const ownItlMins = useMemo(() => computeTeacherItlMinutes(ownSchedules), [ownSchedules]);
   const ownItlPost = teacherId ? state.itlPosts.find((p) => p.teacherId === teacherId) : undefined;
-  const principalSig = state.signatories.find((s) => s.role.includes('Principal'));
 
   return (
     <div className="space-y-5">
@@ -1773,7 +1773,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
               <div className="font-bold">Attested by</div>
               <div className="mt-7 w-72 mx-auto text-center">
                 <div className="border-b border-black pb-0.5 font-bold uppercase">
-                  {principalSig?.name ?? state.meta.principalName}
+                  {principalName(state)}
                 </div>
                 <div className="pt-0.5 italic">Secondary School Principal</div>
               </div>

@@ -1,3 +1,4 @@
+import { principalName } from '../utils/signatories';
 import { ClassToday, LackingCard, TermPills, WeekSchedule } from './LearnerViews';
 import { useSeen } from './ChatExtras';
 import { ParentConfirm } from './ParentConfirm';
@@ -852,7 +853,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
               </div>
               <div>
                 <div className="border-b border-[#0f2748] pb-1 font-bold text-[#0f2748]">
-                  {state.meta.principalName}
+                  {principalName(state)}
                 </div>
                 <div className="mt-1 text-[#5a6a86]">School Principal</div>
               </div>

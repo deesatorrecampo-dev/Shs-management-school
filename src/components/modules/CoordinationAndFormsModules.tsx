@@ -30,6 +30,12 @@ import { useSchool } from '../../context/SchoolContext';
 import { MedicalRequestStatus, MedicalUrgency, SchoolFormKey, TermId } from '../../types/school';
 import { formatDateTime, formatLearnerFullName } from '../../utils/grading';
 
+/** "Holiday: Rizal Day; Break: Year-End Break (…)" reads as "Rizal Day and Year-End Break". */
+const dllReason = (remarks: string) => {
+  const names = remarks.split('; ').filter(Boolean).map((r) => r.replace(/^[^:]+:\s*/, '').replace(/\s*\(.*\)$/, ''));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
+};
+
 /* ============================================================================
    1. DAILY LESSON LOG (DLL) MONITORING & TEACHER SUBMISSION
    ============================================================================ */
@@ -54,7 +60,8 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
   const [dllFilter, setDllFilter] = useState<'all' | 'missing' | 'done'>('all');
   const infoFor = (w: number) => weekInfo(w, state.meta.schoolYearStart, state.holidays, state.depEdCalendar);
   const selected = infoFor(weekNumber);
-  const remarkText = [selected.noClasses ? 'No classes this week' : '', selected.remarks].filter(Boolean).join('. ');
+  const reason = dllReason(selected.remarks);
+  const remarkText = selected.noClasses ? `No DLL this week due to ${reason || 'no classes'}.` : reason ? `Note: ${reason}.` : '';
 
   const dllSubmissions = useMemo(() => state.dllSubmissions ?? [], [state.dllSubmissions]);
   const dllReminders = useMemo(() => state.dllReminders ?? [], [state.dllReminders]);
@@ -97,8 +104,8 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       `${state.meta.name.toUpperCase()} — DAILY LESSON LOG (DLL) REPORT`,
       `Term: ${term} | Week #${weekNumber} (${selected.range}) | S.Y. ${state.meta.schoolYear}`,
       `Date: ${new Date().toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}`,
-      ...(remarkText ? [`Remarks: ${remarkText}`] : []),
-      `Status: ${submittedRows.length}/${trackerRows.length} Submitted`,
+      ...(remarkText ? [remarkText] : []),
+      ...(selected.noClasses ? [] : [`Status: ${submittedRows.length}/${trackerRows.length} Submitted`,
       '',
       `SUBMITTED (${submittedRows.length}):`,
       ...(submittedRows.length > 0
@@ -111,7 +118,8 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       `NOT YET SUBMITTED (${missingRows.length}):`,
       ...(missingRows.length > 0
         ? missingRows.map((r, i) => `${i + 1}. ${r.teacher.name}`)
-        : [selected.noClasses ? '(No DLL required this week)' : '(All teachers have submitted!)']),
+        : ['(All teachers have submitted!)']),
+      ]),
     ];
     return lines.join('\n');
   }, [state.meta.name, state.meta.schoolYear, term, weekNumber, submittedRows, missingRows, trackerRows.length, remarkText, selected.range, selected.noClasses]);
@@ -170,13 +178,9 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
         </div>
       </div>
 
-      <p className="text-sm font-bold text-[#0f2748]">
-        Today: {new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · School week {defaultWeek} of {totalWeeks}
-      </p>
-
-      <div className={`rounded-xl border px-4 py-3 text-sm ${remarkText ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-[#dde3ee] bg-white text-[#334b6b]'}`}>
-        <strong>Week #{weekNumber} ({selected.range}).</strong> Remarks: {remarkText || 'Regular class week'}
-      </div>
+      {remarkText && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">{remarkText}</p>
+      )}
 
       {/* Lacking DLL Reminders Alert for Teachers */}
       {!isMonitorView && myReminders.length > 0 && (
@@ -221,7 +225,7 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
                 <li key={w} className="flex justify-between gap-2 py-2 text-sm">
                   <span>
                     {activeTerm} Week {w} ({infoFor(w).range})
-                    {infoFor(w).remarks && <em className="block text-xs text-amber-800">{infoFor(w).remarks}</em>}
+                    {infoFor(w).remarks && <em className="block text-xs text-amber-800">{dllReason(infoFor(w).remarks)}</em>}
                   </span>
                   {infoFor(w).noClasses && st === 'none' ? (
                     <strong className="text-amber-800">No DLL needed</strong>
@@ -237,57 +241,61 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
 
       {/* SHS Coordinator / Admin Synced Tracker */}
       {isMonitorView && (
-        <>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
           <section className="gp-card overflow-hidden">
             <div className="space-y-3 border-b border-[#e5ecf5] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-[#0f2748]">{term} · Week {weekNumber}: {selected.noClasses ? 'No DLL needed (no classes)' : `${submittedRows.length} of ${trackerRows.length} submitted`}</h2>
-                <button type="button" disabled={!missingRows.length} onClick={() => { if (window.confirm(`Mark ${missingRows.length} teacher(s) as submitted?`)) missingRows.forEach((r) => setDllStatus(r.teacher.id, term, weekNumber, 'submitted')); }} className="rounded-lg border border-[#0f2748] px-3 py-2 text-xs font-bold text-[#0f2748] disabled:opacity-40">
-                  ✓ Check all
-                </button>
-                <button type="button" disabled={!missingRows.length} onClick={() => notifyMissingDllTeachers(term, weekNumber, missingRows.map((r) => r.teacher.id))} className="inline-flex items-center gap-1 rounded-lg bg-[#0f2748] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
-                  <BellRing className="h-3.5 w-3.5" /> Notify missing
-                </button>
-              </div>
-              <div className="h-2 rounded-full bg-[#e5ecf5]"><div className="h-2 rounded-full bg-emerald-600" style={{ width: `${trackerRows.length ? (submittedRows.length / trackerRows.length) * 100 : 0}%` }} /></div>
-              <div className="flex gap-2">
-                {([['all', 'All', trackerRows.length], ['missing', 'Missing', missingRows.length], ['done', 'Submitted', submittedRows.length]] as const).map(([k, label, n]) => (
-                  <button key={k} type="button" aria-pressed={dllFilter === k} onClick={() => setDllFilter(k)} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${dllFilter === k ? 'border-[#0f2748] bg-[#0f2748] text-white' : 'border-[#d5deee] text-[#0f2748]'}`}>{label} ({n})</button>
-                ))}
-              </div>
-            </div>
-            <ul className="divide-y divide-[#eef2f8]">
-              {trackerRows.filter((r) => dllFilter === 'all' || (dllFilter === 'done' ? submittedRows : missingRows).some((x) => x.teacher.id === r.teacher.id)).map(({ teacher: t, submission, reminded }) => (
-                <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <div className="min-w-[180px] flex-1">
-                    <div className="text-sm font-bold text-[#0f2748]">{t.name}</div>
-                    <div className="text-xs text-[#5a6a86]">{submission && isIn(submission) ? `${submission.topic} · ${formatDateTime(submission.submittedAt)}` : selected.noClasses ? 'No classes this week' : reminded ? 'Notified, awaiting submission' : 'No submission yet'}</div>
+                <h2 className="text-base font-extrabold text-[#0f2748]">
+                  {selected.noClasses ? `Faculty (${trackerRows.length})` : `${submittedRows.length} of ${trackerRows.length} submitted`}
+                </h2>
+                {!selected.noClasses && (
+                  <div className="flex gap-2">
+                    <button type="button" disabled={!missingRows.length} onClick={() => { if (window.confirm(`Mark ${missingRows.length} teacher(s) as submitted?`)) missingRows.forEach((r) => setDllStatus(r.teacher.id, term, weekNumber, 'submitted')); }} className="rounded-lg border border-[#0f2748] px-3 py-2 text-xs font-bold text-[#0f2748] disabled:opacity-40">
+                      ✓ Check all
+                    </button>
+                    <button type="button" disabled={!missingRows.length} onClick={() => notifyMissingDllTeachers(term, weekNumber, missingRows.map((r) => r.teacher.id))} className="inline-flex items-center gap-1 rounded-lg bg-[#0f2748] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                      <BellRing className="h-3.5 w-3.5" /> Notify missing
+                    </button>
                   </div>
-                  {selected.noClasses && !isIn(submission) ? (
-                    <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">{selected.remarks || 'No classes'}</span>
-                  ) : (
-                    <div className="flex items-center gap-3 text-xs font-bold text-[#0f2748]">
-                      <label className="flex cursor-pointer items-center gap-1.5">
-                        <input type="checkbox" className="h-6 w-6 accent-emerald-600" checked={isIn(submission)} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.checked ? 'submitted' : 'none')} />
-                        <span className={isIn(submission) ? 'text-emerald-700' : 'text-rose-700'}>{isIn(submission) ? 'Submitted' : 'Not yet submitted'}</span>
+                )}
+              </div>
+              {!selected.noClasses && (
+                <>
+                  <div className="h-2 rounded-full bg-[#e5ecf5]"><div className="h-2 rounded-full bg-emerald-600" style={{ width: `${trackerRows.length ? (submittedRows.length / trackerRows.length) * 100 : 0}%` }} /></div>
+                  <div className="flex gap-2">
+                    {([['all', 'All', trackerRows.length], ['missing', 'Missing', missingRows.length], ['done', 'Submitted', submittedRows.length]] as const).map(([k, label, n]) => (
+                      <button key={k} type="button" aria-pressed={dllFilter === k} onClick={() => setDllFilter(k)} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${dllFilter === k ? 'border-[#0f2748] bg-[#0f2748] text-white' : 'border-[#d5deee] text-[#0f2748]'}`}>{label} ({n})</button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <ol className="divide-y divide-[#eef2f8]">
+              {trackerRows
+                .map((r, i) => ({ ...r, no: i + 1 }))
+                .filter((r) => selected.noClasses || dllFilter === 'all' || (dllFilter === 'done') === isIn(r.submission))
+                .map(({ teacher: t, submission, reminded, no }) => (
+                  <li key={t.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="w-6 shrink-0 text-right text-xs font-bold tabular-nums text-[#5a6a86]">{no}.</span>
+                    <span className="min-w-0 flex-1 text-sm font-bold text-[#0f2748]">{t.name}</span>
+                    {!selected.noClasses && (
+                      <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-bold" title={submission && isIn(submission) ? formatDateTime(submission.submittedAt) : reminded ? 'Notified' : undefined}>
+                        <span className={isIn(submission) ? 'text-emerald-700' : 'text-rose-700'}>{isIn(submission) ? 'Submitted' : reminded ? 'Notified' : 'Missing'}</span>
+                        <input type="checkbox" aria-label={`DLL submitted by ${t.name}`} className="h-5 w-5 accent-emerald-600" checked={isIn(submission)} onChange={(e) => setDllStatus(t.id, term, weekNumber, e.target.checked ? 'submitted' : 'none')} />
                       </label>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    )}
+                  </li>
+                ))}
+            </ol>
           </section>
 
           {/* Copy & Paste Report Card */}
-          <section className="gp-card p-5">
+          <section className="gp-card p-4 lg:sticky lg:top-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base font-extrabold text-[#0f2748]">
                   Copy &amp; Paste DLL Report ({term} · Week #{weekNumber})
                 </h2>
-                <p className="text-xs text-[#5a6a86]">
-                  Formatted summary of Submitted and Not Yet Submitted teachers ready for GC / email.
-                </p>
               </div>
               <button
                 type="button"
@@ -300,13 +308,13 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
             </div>
             <textarea
               readOnly
-              rows={8}
+              rows={18}
               value={reportText}
               aria-label="DLL copyable report"
               className="mt-3 w-full rounded-xl border border-[#cfdceb] bg-[#f8fbff] p-3.5 font-mono text-xs text-[#0f2748]"
             />
           </section>
-        </>
+        </div>
       )}
       <div className="pt-6 text-sm text-[#0f2748]">
         Checked by:
