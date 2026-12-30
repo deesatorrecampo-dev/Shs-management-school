@@ -539,7 +539,7 @@ export const AdminPortal: React.FC = () => {
       {/* SHS COORDINATION */}
       {tab === 'lead-itl' && <ItlPostingModule />}
       {tab === 'lead-enrollment' && <MonthlyEnrollmentModule />}
-      {tab === 'lead-sf4' && <Sf4Module />}
+      {tab === 'lead-sf4' && <Sf4Module canEditStaff />}
       {tab === 'lead-dll' && <DllMonitoringModule mode="admin" />}
       {tab === 'lead-jdvp' && <JdvpMonitoringModule />}
     </AppShell>

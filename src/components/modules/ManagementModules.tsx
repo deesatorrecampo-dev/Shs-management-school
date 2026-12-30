@@ -555,7 +555,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                     <div className="col-span-2 truncate">
                       <span className="text-[#5a6a86]">Adviser:</span>{' '}
                       <strong className="text-[#0f2748]">
-                        {state.advisers.filter((a) => a.sectionId === sec.id).map((a) => getTeacherName(a.teacherId)).join(', ') || 'Unassigned'}
+                        {state.advisers.filter((a) => a.sectionId === sec.id).map((a) => getTeacherName(a.teacherId).toUpperCase()).join(', ') || 'Unassigned'}
                       </strong>
                     </div>
                   </div>
@@ -593,7 +593,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                   <div className="w-full max-w-[280px] space-y-1.5">
                     {state.advisers.filter((a) => a.sectionId === sec.id).map((a) => (
                       <div key={a.teacherId} className="flex items-center justify-between gap-2 rounded-xl bg-[#eef4ff] px-3 py-1.5 text-xs font-bold text-[#0f2748]">
-                        {getTeacherName(a.teacherId)}
+                        {getTeacherName(a.teacherId).toUpperCase()}
                         <button type="button" onClick={() => removeSectionAdviser(sec.id, a.teacherId)} aria-label={`Remove adviser ${getTeacherName(a.teacherId)}`} className="text-rose-700">✕</button>
                       </div>
                     ))}
@@ -608,7 +608,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       <option value="">+ Add adviser...</option>
                       {state.teachers.filter((t) => !state.advisers.some((a) => a.sectionId === sec.id && a.teacherId === t.id)).map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.name} ({t.employeeId})
+                          {t.name.toUpperCase()} ({t.employeeId})
                         </option>
                       ))}
                     </select>

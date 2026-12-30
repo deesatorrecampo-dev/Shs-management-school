@@ -746,6 +746,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
     ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
+  // Coordinator and grade leaders get Leave Scheduler right below My Schedule.
+  if (isShsCoordinator || isGradeLeader) {
+    NAV_ORDER[2][1] = NAV_ORDER[2][1].filter((id) => id !== 'leave');
+    NAV_ORDER[0][1].push('leave');
+  }
   const order = NAV_ORDER.flatMap(([, ids]) => ids);
   const position = (i: NavItem) => (order.indexOf(i.id) + 1) || order.length + 1;
   const navItems = groupNav(sortedNav)

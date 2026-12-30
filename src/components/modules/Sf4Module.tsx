@@ -6,7 +6,7 @@ import { buildSf4Rows, fillSf4 } from '../../utils/sf4';
 const FIELDS = [['position', 'Position title'], ['major', 'Major / specialization'], ['ancillary', 'Ancillary services'], ['residence', 'Residence']] as const;
 const input = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
 
-export const Sf4Module: React.FC = () => {
+export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff = false }) => {
   const { state, setSf4Staff, setSf4Settings, notify } = useSchool();
   const [month, setMonth] = useState(new Date().toLocaleDateString('en-CA').slice(0, 7));
   const [busy, setBusy] = useState(false);
@@ -68,7 +68,7 @@ export const Sf4Module: React.FC = () => {
         </ul>
       </section>
 
-      <details className="gp-card p-5">
+      {canEditStaff && <details className="gp-card p-5">
         <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">Personnel details (type once, used every month)</summary>
         {rows.filter((r) => r.teacherId).map((r) => (
           <fieldset key={`${r.teacherId}-${r.sectionId ?? ''}`} className="mt-3 grid gap-2 border-t border-[#eef2f8] pt-3 sm:grid-cols-2">
@@ -78,7 +78,7 @@ export const Sf4Module: React.FC = () => {
             ))}
           </fieldset>
         ))}
-      </details>
+      </details>}
     </div>
   );
 };

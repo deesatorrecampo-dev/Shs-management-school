@@ -46,7 +46,7 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
       ...(state.adminLoads ?? []).filter((a) => a.teacherId === id).map((a) => a.designation),
     ].filter(Boolean).join(' / ');
     return {
-      name: t?.name ?? '',
+      name: (t?.name ?? '').toUpperCase(),
       position: saved?.position ?? '',
       major: saved?.major || t?.department || '',
       ancillary: saved?.ancillary || auto,

@@ -280,7 +280,7 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
             </button>
             {open === r.id && (
               <div className="mt-3 grid gap-2">
-                <p>{r.adviserName} · {r.gradeLevel} · S.Y. {r.schoolYear} · {when(r.createdAt)}</p>
+                <p>{r.adviserName.toUpperCase()} · {r.gradeLevel} · S.Y. {r.schoolYear} · {when(r.createdAt)}</p>
                 <ul className="grid gap-1">{r.learners.map((l, i) => (
                   <li key={i}>{fullName(l)} · LRN {l.lrn || 'none'} · {l.term}
                     {l.file && <button type="button" className="block font-bold text-[#14308f] underline" onClick={() => void openFile(l.file!.path, l.file!.name, notify)}>{l.file.name}</button>}
