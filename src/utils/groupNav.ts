@@ -25,12 +25,5 @@ export function groupNav(items: NavItem[]): NavItem[] {
     });
     found.forEach((i) => out.splice(out.indexOf(i), 1));
   }
-  // LIS Requests sits directly below Grading.
-  const lis = out.findIndex((i) => i.id === 'adv-lis');
-  if (lis >= 0 && out.some((i) => i.id === 'f-record')) {
-    const [item] = out.splice(lis, 1);
-    const grading = out.findIndex((i) => i.id === 'f-record');
-    out.splice(grading + 1, 0, { ...item, group: out[grading].group });
-  }
   return out;
 }

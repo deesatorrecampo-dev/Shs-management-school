@@ -742,7 +742,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
-    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'top', 'f-sched', 'schedule']],
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule']],
     ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
     ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
