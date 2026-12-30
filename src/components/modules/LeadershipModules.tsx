@@ -632,9 +632,31 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
 
   const openBulk = () => {
     setEditingLearnerId('bulk');
+    // Start from what was last saved. Where the selected learners differ, the field stays empty
+    // so that saving does not copy one learner's details over another's.
+    const own = chosen.flatMap((r) => (r.record ? [r.record] : []));
+    const ids = new Set(g12Learners.map((l) => l.id));
+    const latest = state.jdvpRecords
+      .filter((r) => ids.has(r.learnerId))
+      .reduce<JdvpRecord | undefined>((top, r) => (!top || r.updatedAt > top.updatedAt ? r : top), undefined);
+    const source = own.length ? own : latest ? [latest] : [];
+    const shared = <K extends keyof JdvpRecord>(key: K) =>
+      source.length && source.every((r) => r[key] === source[0][key]) ? source[0][key] : undefined;
+    const str = (key: keyof JdvpRecord) => String(shared(key) ?? '');
     setForm({
-      programType: '', partnerName: '', supervisorName: '', supervisorContact: '', requiredHours: '',
-      renderedHours: '', rating: '', status: '', remarks: '', ncStatus: '', ncTitle: '', ncDate: '',
+      programType: shared('programType') ?? '',
+      partnerName: str('partnerName'),
+      supervisorName: str('supervisorName'),
+      supervisorContact: str('supervisorContact'),
+      requiredHours: str('requiredHours'),
+      // Hours and rating are personal: never borrowed from a learner who is not selected.
+      renderedHours: own.length ? str('renderedHours') : '',
+      rating: own.length ? str('rating') : '',
+      status: shared('status') ?? '',
+      remarks: str('remarks'),
+      ncStatus: shared('ncStatus') ?? '',
+      ncTitle: str('ncTitle'),
+      ncDate: str('ncDate'),
     });
   };
 
@@ -1097,7 +1119,7 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
         open={Boolean(editingLearnerId)}
         onClose={() => setEditingLearnerId(null)}
         title={bulk ? `Update ${chosen.length} learners` : 'Update JDVP / OJT Status'}
-        subtitle={bulk ? 'Fill in only what you want to change.' : editingLearner ? formatLearnerFullName(editingLearner) : ''}
+        subtitle={bulk ? 'Shows the last saved details. Empty fields are not changed.' : editingLearner ? formatLearnerFullName(editingLearner) : ''}
       >
         <form onSubmit={handleSave} className="space-y-3.5 text-xs">
           <div className="grid gap-3 sm:grid-cols-2">
