@@ -53,6 +53,7 @@ export const CmssReport: React.FC = () => {
     URL.revokeObjectURL(link.href);
   };
 
+  const first = 'sticky left-0 w-32 min-w-32 break-words sm:w-auto sm:min-w-56';
   const cell = 'border border-[#d9e1ec] px-2 py-1.5 text-center';
   const control = 'rounded-lg border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]';
   return (
@@ -76,10 +77,10 @@ export const CmssReport: React.FC = () => {
         <p className="rounded-xl border border-[#d9e1ec] bg-white p-6 text-center text-sm text-[#5a6a86]">No posted grades for this term yet.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[#d9e1ec] bg-white">
-          <table className="w-full min-w-[900px] border-collapse text-xs text-[#0f2748]">
+          <table className="w-full min-w-[560px] sm:min-w-[900px] border-collapse text-xs text-[#0f2748]">
             <thead className="bg-[#14305a] text-white">
               <tr>
-                <th rowSpan={2} className={`${cell} text-left`}>Section / Subject</th>
+                <th rowSpan={2} className={`${cell} ${first} bg-[#14305a] text-left`}>Section / Subject</th>
                 {BANDS.map((b) => <th key={b.label} colSpan={2} className={cell}>{b.label}</th>)}
                 <th rowSpan={2} className={cell}>With grade</th>
                 <th rowSpan={2} className={cell}>Enrolled</th>
@@ -90,7 +91,7 @@ export const CmssReport: React.FC = () => {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key} className="even:bg-[#f7f9fc]">
-                  <td className={`${cell} text-left`}><b>{r.grade} · {r.section}</b><br />{r.subject} · {r.teacher}</td>
+                  <td className={`${cell} ${first} bg-white text-left`}><b>{r.grade} · {r.section}</b><br />{r.subject} · {r.teacher}</td>
                   {r.counts.flat().map((n, i) => <td key={i} className={cell}>{n}</td>)}
                   <td className={cell}>{r.total}</td>
                   <td className={cell}>{r.enrolled}</td>
@@ -98,7 +99,7 @@ export const CmssReport: React.FC = () => {
                 </tr>
               ))}
               <tr className="bg-[#eef2f8] font-extrabold">
-                <td className={`${cell} text-left`}>Total entries</td>
+                <td className={`${cell} ${first} bg-[#eef2f8] text-left`}>Total entries</td>
                 {totals.flat().map((n, i) => <td key={i} className={cell}>{n}</td>)}
                 <td className={cell}>{total}</td>
                 <td className={cell} />

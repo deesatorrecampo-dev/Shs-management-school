@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useSchool } from '../../context/SchoolContext';
 import type { TermId } from '../../types/school';
 import { CMSS_BANDS } from './CmssAdviser';
+import { exportCmssPdf } from '../../utils/cmssPdf';
 
 /** Admin view of what the advisers submitted. */
 export const CmssSubmissions: React.FC = () => {
-  const { state, activeTerm, getTeacherName } = useSchool();
+  const { state, activeTerm, getTeacherName, notify } = useSchool();
   const [term, setTerm] = useState<TermId>(activeTerm);
   const done = (state.cmssEntries ?? []).filter((e) => e.termId === term && e.schoolYear === state.meta.schoolYear && e.status === 'Submitted');
   const waiting = state.sections.filter((s) => !done.some((e) => e.sectionId === s.id));
@@ -26,6 +27,7 @@ export const CmssSubmissions: React.FC = () => {
     URL.revokeObjectURL(link.href);
   };
 
+  const first = 'sticky left-0 w-32 min-w-32 break-words sm:w-auto sm:min-w-56';
   const cell = 'border border-[#d9e1ec] px-2 py-1.5 text-center';
   const control = 'rounded-lg border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]';
   return (
@@ -36,6 +38,10 @@ export const CmssSubmissions: React.FC = () => {
           <select aria-label="Term" value={term} onChange={(e) => setTerm(e.target.value as TermId)} className={control}>
             {(['T1', 'T2', 'T3'] as TermId[]).map((t) => <option key={t}>{t}</option>)}
           </select>
+          <button type="button" className={control}
+            onClick={() => void exportCmssPdf(state, getTeacherName).then((ok) => { if (!ok) notify('No CMSS results to export yet.', 'warning'); }, () => notify('Could not create the PDF.', 'warning'))}>
+            Export all results (PDF)
+          </button>
           <button type="button" onClick={download} disabled={!rows.length} className={`${control} disabled:opacity-50`}>Download CSV</button>
           <button type="button" onClick={() => window.print()} disabled={!rows.length} className={`${control} disabled:opacity-50`}>Print</button>
         </div>
@@ -43,10 +49,10 @@ export const CmssSubmissions: React.FC = () => {
       </div>
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-[#d9e1ec] bg-white">
-          <table className="w-full min-w-[860px] border-collapse text-xs text-[#0f2748]">
+          <table className="w-full min-w-[560px] sm:min-w-[860px] border-collapse text-xs text-[#0f2748]">
             <thead className="bg-[#14305a] text-white">
               <tr>
-                <th rowSpan={2} className={`${cell} text-left`}>Section / Subject</th>
+                <th rowSpan={2} className={`${cell} ${first} bg-[#14305a] text-left`}>Section / Subject</th>
                 {CMSS_BANDS.map((b) => <th key={b} colSpan={2} className={cell}>{b}</th>)}
                 <th rowSpan={2} className={cell}>Total</th>
               </tr>
@@ -55,13 +61,13 @@ export const CmssSubmissions: React.FC = () => {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i} className="even:bg-[#f7f9fc]">
-                  <td className={`${cell} text-left`}><b>{r.grade} · {r.section}</b><br />{r.subject} · {r.adviser}</td>
+                  <td className={`${cell} ${first} bg-white text-left`}><b>{r.grade} · {r.section}</b><br />{r.subject} · {r.adviser}</td>
                   {r.counts.map((n, k) => <td key={k} className={cell}>{n}</td>)}
                   <td className={cell}>{sum(r.counts)}</td>
                 </tr>
               ))}
               <tr className="bg-[#eef2f8] font-extrabold">
-                <td className={`${cell} text-left`}>Total entries</td>
+                <td className={`${cell} ${first} bg-[#eef2f8] text-left`}>Total entries</td>
                 {totals.map((n, k) => <td key={k} className={cell}>{n}</td>)}
                 <td className={cell}>{sum(totals)}</td>
               </tr>

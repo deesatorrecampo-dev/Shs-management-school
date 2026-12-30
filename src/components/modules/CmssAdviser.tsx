@@ -113,11 +113,13 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
               </div>
               {!r.skipped && (
                 <>
-                  <div className="mt-3 grid grid-cols-5 gap-1.5">
+                  <div className="mt-3 grid gap-2 sm:grid-cols-5 sm:gap-1.5">
                     {CMSS_BANDS.map((band, b) => (
-                      <div key={band} className="flex flex-col gap-1 text-center">
+                      <div key={band} className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] items-end gap-2 border-b border-[#e5ecf5] pb-2 sm:flex sm:min-w-0 sm:flex-col sm:items-stretch sm:gap-1 sm:border-0 sm:pb-0 sm:text-center">
+                        <div className="min-w-0 self-center">
                         <div className="text-[11px] font-extrabold text-[#14305a] sm:text-xs">{band}</div>
-                        <div className="min-h-[26px] text-[9px] font-semibold leading-tight text-[#5a6a86] sm:text-[11px]">{DESCRIPTORS[b]}</div>
+                        <div className="break-words text-[11px] font-semibold leading-tight text-[#5a6a86] sm:min-h-[26px]">{DESCRIPTORS[b]}</div>
+                        </div>
                         {[0, 1].map((g) => (
                           <label key={g} className="block text-[10px] font-bold text-[#5a6a86]">
                             {g ? 'F' : 'M'}
