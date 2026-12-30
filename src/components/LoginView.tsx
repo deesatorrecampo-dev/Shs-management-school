@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ForgotPassword } from './ForgotPassword';
 import {
   ArrowLeft,
   ArrowRight,
@@ -400,6 +401,8 @@ export const LoginView: React.FC = () => {
                   Remember my username on this device
                 </label>
 
+                <ForgotPassword kind="learner" />
+
                 <button
                   type="submit"
                   disabled={learnerBusy}
@@ -536,6 +539,8 @@ export const LoginView: React.FC = () => {
                       Remember my email on this device
                     </label>
                   )}
+
+                  {staffMode === 'signin' && <ForgotPassword kind="staff" typed={teacherCode} />}
 
                   <button
                     type="submit"

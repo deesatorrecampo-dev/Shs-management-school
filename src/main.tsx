@@ -1,6 +1,7 @@
 import {Component, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {ResetPasswordPrompt} from './components/ForgotPassword';
 import './index.css';
 
 // After a new deployment, an open tab may ask for files that no longer exist: reload once
@@ -33,4 +34,4 @@ class Guard extends Component<{children: ReactNode}, {error: string}> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);
+createRoot(document.getElementById('root')!).render(<Guard><App /><ResetPasswordPrompt /></Guard>);
