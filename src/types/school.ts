@@ -638,7 +638,7 @@ export interface CmssEntry {
   termId: TermId;
   schoolYear: string;
   adviserId: string;
-  rows: { subject: string; counts: number[] }[]; // M,F for each of the five rating ranges
+  rows: { subject: string; counts: number[]; skipped?: boolean }[]; // M,F for each of the five rating ranges
   status: 'Draft' | 'Submitted';
   updatedAt: string;
 }

@@ -10,7 +10,7 @@ export const CmssSubmissions: React.FC = () => {
   const done = (state.cmssEntries ?? []).filter((e) => e.termId === term && e.schoolYear === state.meta.schoolYear && e.status === 'Submitted');
   const waiting = state.sections.filter((s) => !done.some((e) => e.sectionId === s.id));
   const rows = done
-    .flatMap((e) => e.rows.map((r) => ({ ...r, grade: e.gradeLevel, section: e.sectionName, adviser: getTeacherName(e.adviserId) })))
+    .flatMap((e) => e.rows.filter((r) => !r.skipped).map((r) => ({ ...r, grade: e.gradeLevel, section: e.sectionName, adviser: getTeacherName(e.adviserId) })))
     .sort((a, b) => a.grade.localeCompare(b.grade) || a.section.localeCompare(b.section));
   const totals = Array.from({ length: 10 }, (_, i) => rows.reduce((s, r) => s + (r.counts[i] ?? 0), 0));
   const sum = (list: number[]) => list.reduce((s, n) => s + n, 0);

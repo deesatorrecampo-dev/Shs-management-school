@@ -705,7 +705,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           },
           {
             id: 'adv-cmss',
-            label: 'CMSS Submission',
+            label: 'CMSS',
             icon: FileSpreadsheet,
             group: `My advisory: ${advisorySection.name}`,
           },
