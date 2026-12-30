@@ -23,6 +23,7 @@ import { useSchool } from '../context/SchoolContext';
 import { AppShell, NavItem } from './AppShell';
 import { LeaveModule } from './modules/LeaveModule';
 import { LisRequestsModule } from './modules/LisRequestsModule';
+import { LisNotices, useLisNotes } from './LisNotices';
 import {
   formatDateTime,
   formatLearnerFullName,
@@ -679,6 +680,7 @@ interface AdviserPortalProps {
 export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
   const { state } = useSchool();
   const [tab, setTab] = useState<AdviserTab>('summary');
+  const lisNotes = useLisNotes(teacherId, 'lis');
   const teacher = state.teachers.find((t) => t.id === teacherId);
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
   const section = adviserTag
@@ -703,6 +705,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
 
   return (
     <AppShell
+      notifications={lisNotes}
       variant="teacher"
       roleLabel="Section Adviser"
       userName={teacher?.name ?? 'Adviser'}
@@ -713,6 +716,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
       breadcrumbSection={section?.name ?? 'Adviser'}
       breadcrumbPage={tab === 'lis' ? 'LIS Requests' : tab === 'summary' ? 'Grade Summary' : tab === 'leave' ? 'Leave Scheduler' : 'Learner Accounts'}
     >
+      {tab === 'summary' && <div className="mb-4 grid gap-2"><LisNotices notes={lisNotes} onOpen={() => setTab('lis')} /></div>}
       {tab === 'leave' ? <LeaveModule teacherId={teacherId} /> : tab === 'lis' ? <LisRequestsModule teacherId={teacherId} /> : <AdviserSectionView teacherId={teacherId} mode={tab} />}
     </AppShell>
   );

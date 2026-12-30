@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send } from 'lucide-react';
+import { CheckCircle2, Send } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { dailyId, sectionSubmission } from '../utils/monthAttendance';
 
@@ -40,24 +40,31 @@ export const AttendanceSubmitCard: React.FC<{ sectionId: string }> = ({ sectionI
           onChange={(e) => e.target.value && setMonth(e.target.value)}
           className="rounded-lg border border-[#cfdceb] bg-white px-2 py-1 text-xs" />
       </div>
-      <p className="mt-1 text-xs text-[#5a6a86]">
-        Deadline: day {day} of the month{state.meta.attendanceAutoSubmit !== false ? ' · Auto-submit ON' : ''}
-      </p>
-      <p className="mt-1 text-xs font-bold text-[#0f2748]">
-        {!sub ? 'Not yet submitted'
-          : sub.status === 'verified' ? `Verified by ${sub.verifiedBy ?? 'Admin'}`
-          : sub.autoSubmitted ? 'Auto-submitted (deadline)' : 'Submitted to LIS / Admin'}
-      </p>
-      {sub && (
-        <p className="text-xs text-[#5a6a86]">
-          Last sent by {sub.submittedByName} · {sub.summary.present} Present, {sub.summary.absent} Absent, {sub.summary.droppedOrTransferred} Drop/Trans
-        </p>
+      {sub ? (
+        <div className="mt-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900">
+          <p className="flex items-center gap-1.5 font-extrabold">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {sub.status === 'verified' ? `Submitted and verified by ${sub.verifiedBy ?? 'Admin'}` : `Attendance submitted to the LIS Coordinator${sub.autoSubmitted ? ' (auto-submitted at the deadline)' : ''}`}
+          </p>
+          <p className="mt-1">
+            {new Date(sub.submittedAt).toLocaleString()} · {sub.submittedByName} · {sub.summary.present} Present, {sub.summary.absent} Absent, {sub.summary.droppedOrTransferred} Drop/Trans
+          </p>
+          {sub.remarks && <p className="mt-1">Remarks: {sub.remarks}</p>}
+          <p className="mt-1">For corrections, contact the LIS Coordinator.</p>
+        </div>
+      ) : (
+        <>
+          <p className="mt-1 text-xs text-[#5a6a86]">
+            Deadline: day {day} of the month{state.meta.attendanceAutoSubmit !== false ? ' · Auto-submit ON' : ''}
+          </p>
+          <p className="mt-1 text-xs font-bold text-[#0f2748]">Not yet submitted</p>
+          <button type="button" onClick={submit} disabled={!lastDay}
+            className="gp-btn-gold mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-45">
+            <Send className="h-3.5 w-3.5" /> Submit to LIS / Admin
+          </button>
+          {!lastDay && <p className="mt-1 text-xs text-rose-700">No attendance marked for this month yet.</p>}
+        </>
       )}
-      <button type="button" onClick={submit} disabled={!lastDay}
-        className="gp-btn-gold mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-45">
-        <Send className="h-3.5 w-3.5" /> {sub ? 'Re-Submit to LIS / Admin' : 'Submit to LIS / Admin'}
-      </button>
-      {!lastDay && <p className="mt-1 text-xs text-rose-700">No attendance marked for this month yet.</p>}
     </div>
   );
 };

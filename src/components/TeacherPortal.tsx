@@ -10,6 +10,7 @@ import { StatusGate, useDueStatusMonth } from './StatusGate';
 import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
+import { LisNotices, useLisNotes } from './LisNotices';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { ChatBubble } from './ChatBubble';
 import { DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
@@ -507,6 +508,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const leaveForAction = (state.leaveRequests ?? []).filter(
     (r) => nextLeaveActions(r, { isAdmin: false, teacherId, gradeLeaderLevel: teacher?.gradeLeaderLevel, isShsCoordinator }).length
   ).length;
+  const lisNotes = useLisNotes(teacherId, 'adv-lis');
   const leaveNotes: HeaderNotification[] = [];
   if (leaveForAction > 0) {
     leaveNotes.push({
@@ -1067,7 +1069,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       navItems={navItems}
       activeNav={tab}
       onSelectNav={(id) => setTab(id as TeacherTab)}
-      notifications={[...leaveNotes, ...teacherNotifications]}
+      notifications={[...lisNotes, ...leaveNotes, ...teacherNotifications]}
       breadcrumbSection={
         tab.startsWith('adv-')
           ? advisorySection?.name ?? 'Advisory'
@@ -1131,6 +1133,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 DLL hard copy to submit: {myDllReminders.map((r) => `${r.termId} · Week #${r.weekNumber}`).join(', ')}
               </p>
             )}
+            <LisNotices notes={lisNotes} onOpen={() => setTab('adv-lis')} />
             {perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
               <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} />
             ))}
