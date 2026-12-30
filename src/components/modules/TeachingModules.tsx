@@ -369,6 +369,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   const isGradeLeader = Boolean(actorTeacher?.gradeLeaderLevel);
   const isShsCoordinator = Boolean(actorTeacher?.isShsCoordinator);
   const isPersonalOnly = mode === 'teacher-own';
+  // Only the School Admin and grade leaders may add or change designations.
+  const canEditLoads = mode === 'admin' || isGradeLeader;
   const canUpload =
     !isPersonalOnly &&
     (mode === 'admin' ||
@@ -1208,7 +1210,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                     {i === 0 ? 'ANCILLARY:' : ''}
                   </td>
                   <td colSpan={5} className="border border-slate-700 px-2 py-1 text-black">
-                    {canUpload && i <= teacherAdminLoads.length ? (
+                    {canUpload && canEditLoads && i <= teacherAdminLoads.length ? (
                       <AncillaryInput teacherId={currentTeacherId} load={teacherAdminLoads[i]} />
                     ) : teacherAdminLoads[i] ? (
                       `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
@@ -1420,7 +1422,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         <div className="overflow-hidden rounded-2xl border border-[#ebd7a4]">
           <div className="flex items-center justify-between bg-[#faecc5] px-4 py-2 text-xs font-extrabold text-[#6c4807]">
             <span>B. Admin load (designations)</span>
-            <button
+            {canEditLoads && <button
               type="button"
               onClick={() => {
                 setAlDesignation('');
@@ -1431,7 +1433,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             >
               <Plus className="h-3 w-3" />
               Add Designation
-            </button>
+            </button>}
           </div>
           <table className="w-full text-left text-xs">
             <thead>
@@ -1447,6 +1449,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                   <td className="px-4 py-2.5">
                     <input
                       value={al.designation}
+                      readOnly={!canEditLoads}
                       onChange={(e) => updateAdminLoad(al.id, { designation: e.target.value })}
                       className="w-full rounded-lg border border-transparent px-2 py-1 font-semibold text-[#0f2748] hover:border-[#cfdceb] focus:border-[#14308f] focus:outline-none"
                     />
@@ -1456,18 +1459,19 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                       type="number"
                       min={0}
                       value={al.syHours}
+                      readOnly={!canEditLoads}
                       onChange={(e) => updateAdminLoad(al.id, { syHours: Number(e.target.value) })}
                       className="w-24 rounded-lg border border-[#cfdceb] px-2 py-1 text-right font-mono font-bold text-[#0f2748]"
                     />
                   </td>
                   <td className="no-print px-4 py-2.5 text-right">
-                    <button
+                    {canEditLoads && <button
                       type="button"
                       onClick={() => deleteAdminLoad(al.id)}
                       className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               ))}

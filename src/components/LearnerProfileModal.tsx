@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
 import { useSchool } from '../context/SchoolContext';
-import { Learner, TermId } from '../types/school';
+import { Learner } from '../types/school';
 import { specChoices } from '../utils/tracks';
 
 const input = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm font-normal';
@@ -31,7 +31,6 @@ export const LearnerProfileModal: React.FC<{ learner: Learner; onClose: () => vo
     guardianName: placeholder(learner.guardianName),
     guardianRelation: placeholder(learner.guardianRelation),
     guardianContact: placeholder(learner.guardianContact),
-    sf9Comments: learner.sf9Comments ?? {},
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const choices = specChoices(state.trackConfigs, state.sections.find((s) => s.id === learner.sectionId));
@@ -76,11 +75,6 @@ export const LearnerProfileModal: React.FC<{ learner: Learner; onClose: () => vo
         {field('Parent / Guardian', 'guardianName')}
         {field('Relationship', 'guardianRelation')}
         {field('Contact number', 'guardianContact', { inputMode: 'tel' })}
-        {(['T1', 'T2', 'T3'] as TermId[]).map((t, i) => (
-          <label key={t} className={`${label} sm:col-span-2`}>SF 9 comment, Term {i + 1}
-            <textarea rows={2} maxLength={240} className={input} value={form.sf9Comments[t] ?? ''} onChange={(e) => set({ sf9Comments: { ...form.sf9Comments, [t]: e.target.value } })} />
-          </label>
-        ))}
         {error && <p className="text-xs font-bold text-rose-700 sm:col-span-2">{error}</p>}
         <button type="submit" className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold sm:col-span-2">Save profile</button>
       </form>

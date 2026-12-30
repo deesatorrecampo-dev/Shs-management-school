@@ -448,7 +448,6 @@ type LearnerProfile = Pick<Learner, 'lrn' | 'lastName' | 'firstName' | 'gender' 
   middleName: string;
   birthDate: string;
   specialization: string;
-  sf9Comments: NonNullable<Learner['sf9Comments']>;
 };
 
 /** Splits what was typed into the full middle name (if more than an initial) and the initial. */
@@ -1859,7 +1858,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 guardianName: p.guardianName.trim() || 'Parent / Guardian',
                 guardianRelation: p.guardianRelation.trim() || 'Guardian',
                 guardianContact: p.guardianContact.trim() || 'Not provided',
-                sf9Comments: p.sf9Comments,
               }
             : l
         ),
