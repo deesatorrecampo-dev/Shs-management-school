@@ -14,3 +14,6 @@ export function officialSubject(title: string): { weights: GradeWeights; terms: 
   }
   return null;
 }
+
+/** Every subject title on the official ECR list, for pick lists. */
+export const officialTitles = (): string[] => Object.values(TABLE).flatMap((t) => t.split('|'));

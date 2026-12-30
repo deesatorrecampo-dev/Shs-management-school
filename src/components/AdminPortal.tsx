@@ -1,3 +1,4 @@
+import { CmssSubjects } from './modules/CmssSubjects';
 import { CmssSubmissions } from './modules/CmssSubmissions';
 import { CmssReport } from './modules/CmssReport';
 import { HomeDashboard } from './HomeDashboard';
@@ -494,7 +495,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'coordination' && <ItlPostingModule />}
       {tab === 'communication' && <LearnerMessagesModule mode="admin" />}
       {tab === 'system' && <ReportsExportModule />}
-      {tab === 'cmss' && <div className="space-y-6"><CmssSubmissions /><CmssReport /></div>}
+      {tab === 'cmss' && <div className="space-y-6"><CmssSubjects /><CmssSubmissions /><CmssReport /></div>}
       {tab === 'attendance' && <AttendanceModule mode="admin" />}
       {tab === 'leave' && <LeaveModule teacherId={null} />}
       {tab === 'class-record' && <AdminClassRecordModule />}

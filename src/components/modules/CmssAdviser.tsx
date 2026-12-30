@@ -21,7 +21,10 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   const id = `${section.id}|${term}|${state.meta.schoolYear}`;
   const saved = (state.cmssEntries ?? []).find((e) => e.id === id);
   // Only the Admin and Grade Leaders manage this list, through class setup.
-  const subjects = [...new Set(state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => getSubjectById(a.subjectId)?.title ?? '').filter(Boolean))].sort();
+  const tagged = state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => getSubjectById(a.subjectId)?.title ?? '');
+  const typed = (state.cmssSubjects ?? []).find((x) => x.id === section.id)?.subjects ?? [];
+  // Same name typed and tagged counts once; the tagged spelling wins.
+  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()].sort();
   const source = drafts[id] ?? saved?.rows ?? [];
   const rows: Line[] = subjects.map((subject) => source.find((r) => r.subject === subject) ?? { subject, counts: Array(10).fill(0) });
   const done = rows.filter(encoded).length;
@@ -95,7 +98,7 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
           </div>
         </div>
 
-        {!rows.length && <p className="rounded-xl border border-[#d9e1ec] bg-white p-6 text-center text-sm text-[#5a6a86]">No subjects assigned to this section yet. Please ask the Admin or your Grade Leader.</p>}
+        {!rows.length && <p className="rounded-xl border border-[#d9e1ec] bg-white p-6 text-center text-sm text-[#5a6a86]">No subjects for this section yet. Please ask the Admin or your Grade Leader.</p>}
 
         {rows.map((r, i) => {
           const total = r.counts.reduce((s, n) => s + n, 0);

@@ -151,6 +151,7 @@ interface SchoolContextValue {
   deleteLeaveRequest: (id: string) => void;
   saveLisRequest: (request: LisRequest) => void;
   saveCmss: (entry: CmssEntry) => void;
+  saveCmssSubjects: (lists: { id: string; subjects: string[] }[]) => void;
   deleteLisRequest: (id: string) => void;
   updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
@@ -499,6 +500,7 @@ function loadInitialState(): SchoolState {
           leaveRequests: Array.isArray(parsed.leaveRequests) ? parsed.leaveRequests : [],
           lisRequests: Array.isArray(parsed.lisRequests) ? parsed.lisRequests : [],
           cmssEntries: Array.isArray(parsed.cmssEntries) ? parsed.cmssEntries : [],
+          cmssSubjects: Array.isArray(parsed.cmssSubjects) ? parsed.cmssSubjects : [],
           plusPoints:
             parsed.plusPoints && typeof parsed.plusPoints === 'object' ? parsed.plusPoints : {},
           plusReasons:
@@ -1592,6 +1594,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const saveCmss = useCallback((entry: CmssEntry) => {
     setState((prev) => ({ ...prev, cmssEntries: [...(prev.cmssEntries ?? []).filter((e) => e.id !== entry.id), entry] }));
+  }, []);
+
+  const saveCmssSubjects = useCallback((lists: { id: string; subjects: string[] }[]) => {
+    setState((prev) => ({ ...prev, cmssSubjects: [...(prev.cmssSubjects ?? []).filter((x) => !lists.some((l) => l.id === x.id)), ...lists] }));
   }, []);
 
   const deleteLisRequest = useCallback((id: string) => {
@@ -5097,6 +5103,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         deleteLeaveRequest,
         saveLisRequest,
         saveCmss,
+        saveCmssSubjects,
         deleteLisRequest,
         updateMyProfile,
         saveMyInformation,

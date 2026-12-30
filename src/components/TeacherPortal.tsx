@@ -1,3 +1,4 @@
+import { CmssSubjects } from './modules/CmssSubjects';
 import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
@@ -1279,7 +1280,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
 
       {tab === 'top' && <TopPerformers sectionIds={teacherSectionIds} />}
       {tab === 'adv-setup' && advisorySection && <BulkLearners sectionIds={[advisorySection.id]} />}
-      {tab === 'lead-scheduler' && isGradeLeader && <ClassScheduleModule mode="leader" teacherId={teacherId} />}
+      {tab === 'lead-scheduler' && isGradeLeader && (
+        <div className="space-y-4">
+          <CmssSubjects gradeLevel={teacher?.gradeLeaderLevel} />
+          <ClassScheduleModule mode="leader" teacherId={teacherId} />
+        </div>
+      )}
       {tab !== 'messages' && tab !== 'faculty-chat' && (
         <ChatBubble mode="teacher" teacherId={teacherId} unread={learnerMessagesCount + facultyChatCount} facultyUnread={facultyChatCount} />
       )}
