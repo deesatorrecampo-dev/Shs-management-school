@@ -104,11 +104,15 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-US';
     u.rate = 0.9;
-    synth.cancel();
+    // Some phones drop speech if cancel() runs while idle, or stay paused after an app switch.
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.resume();
     synth.speak(u);
   };
   const announce = (who: string) => {
-    greet();
+    // who is "Lastname, Firstname". Capitals are softened so the voice does not spell them out.
+    const last = who.split(',')[0].toLowerCase().replace(/(^|[\s-])(\S)/g, (_, a, b) => a + b.toUpperCase());
+    greet(`Have a nice day, ${last}!`);
     setFlash(who);
     window.setTimeout(() => setFlash(''), 1100);
     const a = audio.current;
