@@ -850,7 +850,7 @@ export const JdvpMonitoringModule: React.FC = () => {
                   <th className="px-3 py-3 text-center">Rating</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="px-3 py-3">Remarks</th>
-                  <th className="no-print px-4 py-3 text-right">Edit</th>
+                  <th className="no-print sticky right-0 bg-[#f1f5fb] px-4 py-3 text-right">Edit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
@@ -930,7 +930,7 @@ export const JdvpMonitoringModule: React.FC = () => {
                       <td className="px-3 py-3 max-w-[200px] text-[#334b6b]">
                         {record?.remarks || <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="no-print px-4 py-3 text-right">
+                      <td className="no-print sticky right-0 bg-white px-4 py-3 text-right shadow-[-8px_0_8px_-8px_rgba(15,39,72,.25)]">
                         <button
                           type="button"
                           onClick={() => openEdit(learner.id, record)}
