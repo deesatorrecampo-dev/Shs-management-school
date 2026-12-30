@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { SchoolSeals } from './SchoolSeals';
+import { FitText } from './FitText';
 import { TermId } from '../types/school';
 
 export interface NavChildItem {
@@ -547,10 +548,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="min-h-screen bg-[#f4f6fa]">
       {/* Sticky Official Institutional Top Header Bar (matches .lp-top / .gpa-top) */}
-      <header className="no-print sticky top-0 z-30 border-b border-[#dde3ee] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,39,72,0.04)]">
-        <div className="flex items-center justify-between gap-2 px-3 h-[80px] sm:gap-3 sm:h-[92px] sm:px-6">
+      <header className="no-print sticky top-0 [@media(max-height:500px)]:relative z-30 border-b border-[#dde3ee] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,39,72,0.04)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 px-2 py-2 min-h-[80px] sm:gap-x-3 sm:min-h-[92px] sm:px-6">
           {/* Left: Mobile toggle + 3 Official Seals + Brand Byline */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -565,29 +566,19 @@ export const AppShell: React.FC<AppShellProps> = ({
               <SchoolSeals order="header" size="sm" />
             </div>
 
-            <span className="block h-9 w-px bg-[#d5deee] shrink-0 sm:h-14" aria-hidden="true" />
+          </div>
 
-            <div className="min-w-0 leading-tight">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-display text-base font-extrabold sm:text-2xl tracking-tight text-[#14308f] whitespace-nowrap">
-                  GRADEPOINT
-                </span>
-              </div>
-              <div className={`max-sm:hidden truncate text-xs font-semibold text-[#5a6a86] sm:text-sm`}>
-                {variant === 'learner'
-                  ? 'Senior High School Learner Portal'
-                  : roleLabel === 'School Admin'
-                  ? 'Senior High School Admin & Teacher Portal'
-                  : 'Senior High School Teacher Portal'}
-                <span className="hidden xl:inline"> · {state.meta.name.toUpperCase()}</span>
-              </div>
-              {variant !== 'learner' && <div className="text-[10px] font-extrabold leading-tight text-[#14308f] sm:hidden">{state.meta.name.toUpperCase()}</div>}
-              {variant === 'learner' && <div className="truncate text-xs font-extrabold text-[#14308f] xl:hidden">{state.meta.name.toUpperCase()}</div>}
-            </div>
+          {/* Brand: its own full-width row below the seals, beside them on wide screens */}
+          <div className="order-last w-full min-w-0 leading-tight text-[#14308f] xl:order-none xl:w-auto xl:flex-1 xl:border-l xl:border-[#d5deee] xl:pl-3">
+            <FitText max={22} className="font-display font-extrabold tracking-tight">
+              GRADEPOINT
+              <span className="text-[0.62em] font-semibold tracking-normal text-[#5a6a86]"> / Senior High School Department</span>
+            </FitText>
+            <FitText max={15} className="font-extrabold">{state.meta.name.toUpperCase()}</FitText>
           </div>
 
           {/* Right: Term Selector + User Avatar Chip + Sign Out */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             {showTermSelector && (
               <div
                 className="hidden items-center gap-0.5 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1 lg:flex"

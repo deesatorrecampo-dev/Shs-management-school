@@ -73,6 +73,7 @@ import {
 import { ClassRecordExcelModal } from './ClassRecordExcelModal';
 import { SpreadsheetClassRecord } from './SpreadsheetClassRecord';
 import { LeaveModule, nextLeaveActions } from './modules/LeaveModule';
+import { LisRequestsModule } from './modules/LisRequestsModule';
 import {
   AdviserClassProgramModule,
   AdviserClassSetupModule,
@@ -92,6 +93,7 @@ import {
 } from '../utils/grading';
 
 type TeacherTab =
+  | 'adv-lis'
   | 'leave'
   | 'dashboard'
   | 'record'
@@ -691,6 +693,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             group: `My advisory: ${advisorySection.name}`,
           },
           {
+            id: 'adv-lis',
+            label: 'LIS Requests',
+            icon: Send,
+            group: `My advisory: ${advisorySection.name}`,
+          },
+          {
             id: 'adv-setup',
             label: 'My Class Setup',
             icon: Layers,
@@ -960,6 +968,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Medical Requests'
       : tab === 'adv-program'
       ? 'Class Program'
+      : tab === 'adv-lis'
+      ? 'LIS Requests'
       : tab === 'adv-forms'
       ? 'Generate School Forms'
       : tab === 'adv-setup'
@@ -1175,6 +1185,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'adv-program' && advisorySection && (
         <AdviserClassProgramModule teacherId={teacherId} />
       )}
+      {tab === 'adv-lis' && advisorySection && <LisRequestsModule teacherId={teacherId} />}
       {tab === 'adv-forms' && advisorySection && (
         <AdviserSchoolFormsModule teacherId={teacherId} />
       )}

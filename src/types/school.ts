@@ -104,6 +104,25 @@ export interface AdviserAssignment {
   assignedAt: string;
 }
 
+export interface LisRequest {
+  id: string;
+  code: string;
+  teacherId: string;
+  adviserName: string;
+  sectionName: string;
+  gradeLevel: string;
+  schoolYear: string;
+  type: string;
+  details: string;
+  learners: { name: string; lrn: string; term: string }[];
+  files: { name: string; path: string }[];
+  status: string;
+  remarks?: string;
+  divisionReference?: string;
+  createdAt: string;
+  history: { status: string; note: string; at: string }[];
+}
+
 export interface Learner {
   id: string;
   lrn: string; // 12-digit official DepEd Learner Reference Number (NOT used as login username)
@@ -589,6 +608,7 @@ export interface LeaveRequest {
 }
 
 export interface SchoolState {
+  lisRequests?: LisRequest[];
   leaveRequests?: LeaveRequest[];
   meta: SchoolMeta;
   gradingMode: GradingMode;

@@ -55,6 +55,7 @@ import {
   TermInfo,
   TrackConfig,
   LeaveRequest,
+  LisRequest,
 } from '../types/school';
 import { createSeedState, STORAGE_KEY } from '../data/seedData';
 import {
@@ -144,6 +145,8 @@ interface SchoolContextValue {
   setTeacherShsCoordinator: (teacherId: string, isCoordinator: boolean) => void;
   saveLeaveRequest: (request: LeaveRequest) => void;
   deleteLeaveRequest: (id: string) => void;
+  saveLisRequest: (request: LisRequest) => void;
+  deleteLisRequest: (id: string) => void;
   updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
   getEffectivePermissions: (teacherId: string) => TeacherPermissions;
@@ -488,6 +491,7 @@ function loadInitialState(): SchoolState {
               ? ensureTracks(parsed.trackConfigs)
               : seed.trackConfigs,
           leaveRequests: Array.isArray(parsed.leaveRequests) ? parsed.leaveRequests : [],
+          lisRequests: Array.isArray(parsed.lisRequests) ? parsed.lisRequests : [],
           plusPoints:
             parsed.plusPoints && typeof parsed.plusPoints === 'object' ? parsed.plusPoints : {},
           plusReasons:
@@ -1564,6 +1568,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteLeaveRequest = useCallback((id: string) => {
     setState((prev) => ({ ...prev, leaveRequests: (prev.leaveRequests ?? []).filter((r) => r.id !== id) }));
+  }, []);
+
+  const saveLisRequest = useCallback((request: LisRequest) => {
+    setState((prev) => {
+      const list = prev.lisRequests ?? [];
+      return { ...prev, lisRequests: list.some((r) => r.id === request.id) ? list.map((r) => (r.id === request.id ? request : r)) : [...list, request] };
+    });
+  }, []);
+
+  const deleteLisRequest = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, lisRequests: (prev.lisRequests ?? []).filter((r) => r.id !== id) }));
   }, []);
 
   const updateMyProfile = useCallback(
@@ -5019,6 +5034,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setTeacherShsCoordinator,
         saveLeaveRequest,
         deleteLeaveRequest,
+        saveLisRequest,
+        deleteLisRequest,
         updateMyProfile,
         updateTeacherPermissions,
         getEffectivePermissions,

@@ -1,6 +1,7 @@
 import { HomeDashboard } from './HomeDashboard';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { LeaveModule } from './modules/LeaveModule';
+import { LisRequestsModule } from './modules/LisRequestsModule';
 import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
 import { ParentProofs } from './ParentConfirmations';
@@ -87,6 +88,7 @@ import {
 } from './modules/CoordinationAndFormsModules';
 
 type AdminTab =
+  | 'lis-requests'
   | 'leave'
   | 'overview'
   // TEACHING
@@ -228,6 +230,7 @@ export const AdminPortal: React.FC = () => {
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },
     { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' },
     { id: 'proofs', label: 'Parent Confirmations', icon: Home, group: 'Home' },
+    { id: 'lis-requests', label: 'LIS Requests', icon: Home, group: 'Home', badge: (state.lisRequests ?? []).filter((r) => r.status === 'Submitted').length || undefined, badgeTone: 'alert' },
     {
       id: 'accounts',
       label: 'Accounts',
@@ -365,6 +368,7 @@ export const AdminPortal: React.FC = () => {
     'faculty-accounts': { section: 'CLASS MANAGEMENT', page: 'Faculty' },
     top: { section: 'HOME', page: 'Top Performing Students' },
     proofs: { section: 'HOME', page: 'Parent Confirmations' },
+    'lis-requests': { section: 'HOME', page: 'LIS Requests' },
     'learner-status': { section: 'CLASS MANAGEMENT', page: 'Learner Status' },
     archives: { section: 'MANAGEMENT', page: 'School Archives' },
     'lead-itl': { section: 'SHS COORDINATION', page: 'Teaching Loads & ITLs' },
@@ -481,6 +485,7 @@ export const AdminPortal: React.FC = () => {
       )}
 
       {/* TEACHING */}
+      {tab === 'lis-requests' && <LisRequestsModule teacherId={null} />}
       {tab === 'accounts' && <UserManagementModule />}
       {tab === 'records' && <AdminClassRecordModule />}
       {tab === 'monitoring' && <AnecdotalRecordsModule />}
