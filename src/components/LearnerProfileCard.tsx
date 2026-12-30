@@ -14,7 +14,7 @@ const FIELDS: [keyof MyInformation, string, number][] = [
 
 /** Learners fill in their own details so the adviser does not need to type them. */
 export const LearnerProfileCard: React.FC<{ learner: Learner }> = ({ learner }) => {
-  const { saveMyInformation } = useSchool();
+  const { saveMyInformation, getSectionName } = useSchool();
   const [form, setForm] = useState<MyInformation | null>(null);
   const [saving, setSaving] = useState(false);
   const current = (k: keyof MyInformation) => (['Parent / Guardian', 'Guardian', 'Not provided'].includes(learner[k] ?? '') ? '' : learner[k] ?? '');
@@ -31,6 +31,21 @@ export const LearnerProfileCard: React.FC<{ learner: Learner }> = ({ learner }) 
       <button type="button" onClick={() => setForm(values())} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-extrabold">
         {missing ? 'Fill in' : 'Edit'}
       </button>
+      <dl className="order-last w-full divide-y divide-[#eef2f8] text-sm">
+        {[
+          ['Name', `${learner.lastName}, ${learner.firstName}`],
+          ['Section', getSectionName(learner.sectionId)],
+          ['Gender', learner.gender],
+          ...FIELDS.map(([key, label]) => [label.replace(' (12 digits)', ''), current(key)]),
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-wrap justify-between gap-x-3 py-1.5">
+            <dt className="text-[#5a6a86]">{label}</dt>
+            <dd className={`min-w-0 break-words text-right font-bold ${value ? 'text-[#0f2748]' : label.startsWith('Middle') ? 'text-[#5a6a86]' : 'text-rose-700'}`}>
+              {value || (label.startsWith('Middle') ? 'None entered' : 'Missing')}
+            </dd>
+          </div>
+        ))}
+      </dl>
       <Modal open={!!form} title="My Information" subtitle="Your adviser sees what you save here." onClose={() => setForm(null)}>
         {form && (
           <form

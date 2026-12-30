@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { Modal } from './Modal';
+import { LearnerProfileCard } from './LearnerProfileCard';
 
 // Teachers complete their own details after the Admin creates the account.
 export const MyProfileButton: React.FC = () => {
@@ -8,6 +9,19 @@ export const MyProfileButton: React.FC = () => {
   const teacher = state.teachers.find((t) => t.id === session?.userId);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', birthDate: '', department: '' });
+  const learner = session?.role === 'learner' ? state.learners.find((l) => l.id === session.userId) : undefined;
+  if (learner) {
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)} className="gp-btn-line rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap">
+          My profile
+        </button>
+        <Modal open={open} title="My profile" subtitle="Check that your information is complete." onClose={() => setOpen(false)}>
+          <LearnerProfileCard learner={learner} />
+        </Modal>
+      </>
+    );
+  }
   if (!teacher || (session?.role !== 'teacher' && session?.role !== 'adviser')) return null;
   const input = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]';
   return (
