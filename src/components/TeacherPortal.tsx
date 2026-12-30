@@ -124,7 +124,8 @@ type TeacherTab =
   | 'lead-enrollment'
   | 'lead-sf4'
   | 'lead-dll'
-  | 'lead-jdvp';
+  | 'lead-jdvp'
+  | 'adv-jdvp';
 
 interface TeacherPortalProps {
   teacherId: string;
@@ -367,6 +368,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const canViewEnrollment = perms.canViewEnrollment;
   const canViewJdvp = perms.canViewJdvp;
   const hasLeadershipAccess = canPostItl || canViewEnrollment || canViewJdvp;
+  const isG12Adviser = Boolean(advisorySection?.gradeLevel.includes('12'));
+  const canApproveJdvp = teacher?.gradeLeaderLevel === 'Grade 12';
+  const jdvpPending = canApproveJdvp ? state.jdvpRecords.filter((r) => r.approval === 'Pending').length : 0;
   const leadershipScopeGrade = isShsCoordinator ? undefined : teacher?.gradeLeaderLevel;
 
   const teacherSectionIds = useMemo(() => {
@@ -648,6 +652,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                   id: 'lead-jdvp',
                   label: 'JDVP / OJT Monitor',
                   icon: Briefcase,
+                  badge: jdvpPending || undefined,
+                  badgeTone: jdvpPending ? ('alert' as const) : ('default' as const),
                   group: isShsCoordinator
                     ? 'SHS Coordination (All Grades)'
                     : isGradeLeader
@@ -680,6 +686,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           { id: 'adv-behavior', label: 'Behavior', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           { id: 'adv-guidance', label: 'Guidance Reports', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           { id: 'adv-medical', label: 'Medical Requests', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
+          ...(isG12Adviser && !canViewJdvp ? [{ id: 'adv-jdvp', label: 'JDVP / NC II', icon: Briefcase, group: `My advisory: ${advisorySection.name}` }] : []),
           {
             id: 'adv-program',
             label: 'Class Program',
@@ -961,7 +968,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'School Form 4 (SF4)'
       : tab === 'lead-dll'
       ? 'DLL Submission Monitoring'
-      : tab === 'lead-jdvp'
+      : tab === 'lead-jdvp' || tab === 'adv-jdvp'
       ? 'Grade 12 JDVP / OJT Monitoring'
       : tab === 'adv-anecdotal'
       ? 'Anecdotal Records'
@@ -1252,7 +1259,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'lead-dll' && isShsCoordinator && (
         <DllMonitoringModule mode="coordinator" teacherId={teacherId} />
       )}
-      {tab === 'lead-jdvp' && canViewJdvp && <JdvpMonitoringModule />}
+      {tab === 'lead-jdvp' && canViewJdvp && <JdvpMonitoringModule canApprove={canApproveJdvp} />}
+      {tab === 'adv-jdvp' && advisorySection && isG12Adviser && <JdvpMonitoringModule sectionIds={[advisorySection.id]} />}
 
       {tab === 'top' && <TopPerformers sectionIds={teacherSectionIds} />}
       {tab === 'adv-setup' && advisorySection && <BulkLearners sectionIds={[advisorySection.id]} />}

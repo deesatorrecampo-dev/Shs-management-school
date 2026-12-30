@@ -29,6 +29,7 @@ import {
   JdvpProgramType,
   JdvpRecord,
   JdvpStatus,
+  NcStatus,
 } from '../../types/school';
 import { downloadCsv, formatDateTime, formatLearnerFullName } from '../../utils/grading';
 
@@ -522,6 +523,8 @@ const JDVP_STATUSES: JdvpStatus[] = [
   'Not Yet Deployed',
 ];
 
+const NC_STATUSES: NcStatus[] = ['Not Taking', 'For Assessment', 'Competent', 'Not Yet Competent'];
+
 function jdvpBadgeClass(status: JdvpStatus): string {
   switch (status) {
     case 'Passed':
@@ -537,12 +540,13 @@ function jdvpBadgeClass(status: JdvpStatus): string {
   }
 }
 
-export const JdvpMonitoringModule: React.FC = () => {
+/** Advisers pass their own section ids; grade leader and admin see all of Grade 12 and can approve. */
+export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?: boolean }> = ({ sectionIds, canApprove = false }) => {
   const { state, upsertJdvpRecord, recordGeneratedForm, notify } = useSchool();
 
   const g12Sections = useMemo(
-    () => state.sections.filter((s) => s.gradeLevel.toLowerCase().includes('12')),
-    [state.sections]
+    () => state.sections.filter((s) => s.gradeLevel.toLowerCase().includes('12') && (!sectionIds || sectionIds.includes(s.id))),
+    [state.sections, sectionIds]
   );
 
   const g12Learners = useMemo(() => {
@@ -569,6 +573,9 @@ export const JdvpMonitoringModule: React.FC = () => {
     rating: string;
     status: JdvpStatus;
     remarks: string;
+    ncStatus: NcStatus;
+    ncTitle: string;
+    ncDate: string;
   }>({
     programType: 'JDVP',
     partnerName: '',
@@ -579,6 +586,9 @@ export const JdvpMonitoringModule: React.FC = () => {
     rating: '',
     status: 'Not Yet Deployed',
     remarks: '',
+    ncStatus: 'Not Taking',
+    ncTitle: '',
+    ncDate: '',
   });
 
   const rows = useMemo(() => {
@@ -637,6 +647,9 @@ export const JdvpMonitoringModule: React.FC = () => {
       rating: existing?.rating !== null && existing?.rating !== undefined ? String(existing.rating) : '',
       status: existing?.status ?? 'Not Yet Deployed',
       remarks: existing?.remarks ?? '',
+      ncStatus: existing?.ncStatus ?? 'Not Taking',
+      ncTitle: existing?.ncTitle ?? '',
+      ncDate: existing?.ncDate ?? '',
     });
   };
 
@@ -657,8 +670,21 @@ export const JdvpMonitoringModule: React.FC = () => {
       rating: form.rating.trim() === '' ? null : Number(form.rating),
       status: form.status,
       remarks: form.remarks.trim(),
+      ncStatus: form.ncStatus,
+      ncTitle: form.ncTitle.trim(),
+      ncDate: form.ncDate,
+      approval: canApprove ? 'Approved' : 'Pending',
+      returnNote: '',
     });
     setEditingLearnerId(null);
+  };
+
+  const pending = rows.filter((r) => r.record?.approval === 'Pending');
+  const approve = (record: JdvpRecord) =>
+    upsertJdvpRecord({ ...record, approval: 'Approved', returnNote: '' });
+  const sendBack = (record: JdvpRecord) => {
+    const note = window.prompt('What should the adviser correct?');
+    if (note?.trim()) upsertJdvpRecord({ ...record, approval: 'Returned', returnNote: note.trim() });
   };
 
   const handleExportCsv = () => {
@@ -679,6 +705,11 @@ export const JdvpMonitoringModule: React.FC = () => {
         'Rating',
         'Status',
         'Remarks',
+        'NC II Qualification',
+        'NC II Result',
+        'Assessment Date',
+        'Approval',
+        'Approved By',
       ],
       rows.map((r) => [
         r.learner.lrn,
@@ -695,6 +726,11 @@ export const JdvpMonitoringModule: React.FC = () => {
         r.record?.rating ?? '',
         r.record?.status ?? 'Not Yet Deployed',
         r.record?.remarks ?? '',
+        r.record?.ncTitle ?? '',
+        r.record?.ncStatus ?? 'Not Taking',
+        r.record?.ncDate ?? '',
+        r.record?.approval ?? '',
+        r.record?.approval === 'Approved' ? r.record.updatedBy : '',
       ])
     );
     recordGeneratedForm({
@@ -714,10 +750,19 @@ export const JdvpMonitoringModule: React.FC = () => {
             Grade 12 JDVP / OJT Monitoring
           </h1>
           <p className="mt-0.5 text-sm text-[#5a6a86]">
-            Track partner placements, rendered hours, ratings, and who passed Work Immersion / JDVP.
+            Adviser updates → Grade Leader approves.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canApprove && pending.length > 0 && (
+            <button
+              type="button"
+              onClick={() => { if (window.confirm(`Approve ${pending.length} pending record(s) shown?`)) pending.forEach((r) => approve(r.record!)); }}
+              className="gp-btn-gold rounded-full px-4 py-2 text-xs font-extrabold"
+            >
+              Approve all pending ({pending.length})
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportCsv}
@@ -840,7 +885,7 @@ export const JdvpMonitoringModule: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-left text-xs">
+            <table className="w-full min-w-[1150px] text-left text-xs">
               <thead className="border-b border-[#d5deee] bg-[#f1f5fb] text-[10.5px] font-extrabold uppercase text-[#1b2f52]">
                 <tr>
                   <th className="px-4 py-3">Learner &amp; Track</th>
@@ -849,6 +894,8 @@ export const JdvpMonitoringModule: React.FC = () => {
                   <th className="px-3 py-3">Hours Progress</th>
                   <th className="px-3 py-3 text-center">Rating</th>
                   <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">NC II</th>
+                  <th className="px-3 py-3">Approval</th>
                   <th className="px-3 py-3">Remarks</th>
                   <th className="no-print sticky right-0 bg-[#f1f5fb] px-4 py-3 text-right">Edit</th>
                 </tr>
@@ -926,6 +973,22 @@ export const JdvpMonitoringModule: React.FC = () => {
                         >
                           {status}
                         </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="font-bold text-[#0f2748]">{record?.ncStatus ?? 'Not Taking'}</div>
+                        {record?.ncTitle && <div className="text-[10.5px] text-[#5a6a86]">{record.ncTitle}</div>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className={`font-extrabold ${record?.approval === 'Approved' ? 'text-emerald-700' : record?.approval === 'Returned' ? 'text-rose-700' : 'text-amber-700'}`}>
+                          {record?.approval ?? '—'}
+                        </div>
+                        {record?.approval === 'Returned' && <div className="max-w-[160px] text-[10.5px] text-rose-700">{record.returnNote}</div>}
+                        {canApprove && record && record.approval !== 'Approved' && (
+                          <div className="no-print mt-1 flex gap-1">
+                            <button type="button" onClick={() => approve(record)} className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">Approve</button>
+                            <button type="button" onClick={() => sendBack(record)} className="rounded-full border border-rose-300 px-2.5 py-1 text-[11px] font-bold text-rose-700">Return</button>
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-3 max-w-[200px] text-[#334b6b]">
                         {record?.remarks || <span className="text-slate-300">—</span>}
@@ -1050,6 +1113,34 @@ export const JdvpMonitoringModule: React.FC = () => {
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm"
               />
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="font-bold text-[#334b6b]">NC II Result
+              <select
+                value={form.ncStatus}
+                onChange={(e) => setForm((f) => ({ ...f, ncStatus: e.target.value as NcStatus }))}
+                className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-normal"
+              >
+                {NC_STATUSES.map((st) => <option key={st}>{st}</option>)}
+              </select>
+            </label>
+            <label className="font-bold text-[#334b6b]">NC II Qualification
+              <input
+                value={form.ncTitle}
+                onChange={(e) => setForm((f) => ({ ...f, ncTitle: e.target.value }))}
+                placeholder="e.g. Cookery NC II"
+                className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <label className="font-bold text-[#334b6b]">Assessment Date
+              <input
+                type="date"
+                value={form.ncDate}
+                onChange={(e) => setForm((f) => ({ ...f, ncDate: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-normal"
+              />
+            </label>
           </div>
 
           <div>

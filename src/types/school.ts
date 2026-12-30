@@ -300,6 +300,8 @@ export type JdvpStatus =
   | 'At Risk'
   | 'Not Yet Deployed';
 
+export type NcStatus = 'Not Taking' | 'For Assessment' | 'Competent' | 'Not Yet Competent';
+
 export interface JdvpRecord {
   id: string;
   learnerId: string;
@@ -313,6 +315,12 @@ export interface JdvpRecord {
   rating: number | null;
   status: JdvpStatus;
   remarks: string;
+  ncStatus?: NcStatus;
+  ncTitle?: string;
+  ncDate?: string;
+  /** Grade leader's decision. An adviser's edit sets it back to Pending. */
+  approval?: 'Pending' | 'Approved' | 'Returned';
+  returnNote?: string;
   updatedAt: string;
   updatedBy: string;
 }
