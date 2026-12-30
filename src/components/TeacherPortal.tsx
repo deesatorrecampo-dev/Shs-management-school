@@ -1,3 +1,4 @@
+import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
 import { Sf4Module } from './modules/Sf4Module';
@@ -115,6 +116,7 @@ type TeacherTab =
   | 'adv-guidance'
   | 'adv-medical'
   | 'adv-forms'
+  | 'adv-cmss'
   | 'lead-scheduler'
   | 'top'
   | 'adv-summary'
@@ -702,6 +704,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             group: `My advisory: ${advisorySection.name}`,
           },
           {
+            id: 'adv-cmss',
+            label: 'CMSS Submission',
+            icon: FileSpreadsheet,
+            group: `My advisory: ${advisorySection.name}`,
+          },
+          {
             id: 'adv-lis',
             label: 'LIS Requests',
             icon: Send,
@@ -753,7 +761,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
     ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule']],
-    ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
+    ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'adv-cmss', 'f-chat', 'messages', 'faculty-chat']],
     ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
   // Coordinator and grade leaders get Leave Scheduler right below My Schedule.
@@ -985,6 +993,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Class Program'
       : tab === 'adv-lis'
       ? 'LIS Requests'
+      : tab === 'adv-cmss'
+      ? 'CMSS Submission'
       : tab === 'adv-forms'
       ? 'Generate School Forms'
       : tab === 'adv-setup'
@@ -1202,6 +1212,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         <AdviserClassProgramModule teacherId={teacherId} />
       )}
       {tab === 'adv-lis' && advisorySection && <LisRequestsModule teacherId={teacherId} />}
+      {tab === 'adv-cmss' && advisorySection && <CmssAdviser teacherId={teacherId} section={advisorySection} />}
       {tab === 'adv-forms' && advisorySection && (
         <AdviserSchoolFormsModule teacherId={teacherId} />
       )}

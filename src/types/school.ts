@@ -630,7 +630,21 @@ export interface LeaveRequest {
   forwarded?: { by: string; at: string }; // sent to the ADAS for Form 6
 }
 
+export interface CmssEntry {
+  id: string; // section|term|schoolYear
+  sectionId: string;
+  sectionName: string;
+  gradeLevel: string;
+  termId: TermId;
+  schoolYear: string;
+  adviserId: string;
+  rows: { subject: string; counts: number[] }[]; // M,F for each of the five rating ranges
+  status: 'Draft' | 'Submitted';
+  updatedAt: string;
+}
+
 export interface SchoolState {
+  cmssEntries?: CmssEntry[];
   lisRequests?: LisRequest[];
   leaveRequests?: LeaveRequest[];
   meta: SchoolMeta;

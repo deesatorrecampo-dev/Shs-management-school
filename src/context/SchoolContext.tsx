@@ -56,6 +56,7 @@ import {
   TrackConfig,
   LeaveRequest,
   LisRequest,
+  CmssEntry,
 } from '../types/school';
 import { createSeedState, STORAGE_KEY } from '../data/seedData';
 import {
@@ -148,6 +149,7 @@ interface SchoolContextValue {
   saveLeaveRequest: (request: LeaveRequest) => void;
   deleteLeaveRequest: (id: string) => void;
   saveLisRequest: (request: LisRequest) => void;
+  saveCmss: (entry: CmssEntry) => void;
   deleteLisRequest: (id: string) => void;
   updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
@@ -495,6 +497,7 @@ function loadInitialState(): SchoolState {
               : seed.trackConfigs,
           leaveRequests: Array.isArray(parsed.leaveRequests) ? parsed.leaveRequests : [],
           lisRequests: Array.isArray(parsed.lisRequests) ? parsed.lisRequests : [],
+          cmssEntries: Array.isArray(parsed.cmssEntries) ? parsed.cmssEntries : [],
           plusPoints:
             parsed.plusPoints && typeof parsed.plusPoints === 'object' ? parsed.plusPoints : {},
           plusReasons:
@@ -1578,6 +1581,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const list = prev.lisRequests ?? [];
       return { ...prev, lisRequests: list.some((r) => r.id === request.id) ? list.map((r) => (r.id === request.id ? request : r)) : [...list, request] };
     });
+  }, []);
+
+  const saveCmss = useCallback((entry: CmssEntry) => {
+    setState((prev) => ({ ...prev, cmssEntries: [...(prev.cmssEntries ?? []).filter((e) => e.id !== entry.id), entry] }));
   }, []);
 
   const deleteLisRequest = useCallback((id: string) => {
@@ -5082,6 +5089,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         saveLeaveRequest,
         deleteLeaveRequest,
         saveLisRequest,
+        saveCmss,
         deleteLisRequest,
         updateMyProfile,
         saveMyInformation,
