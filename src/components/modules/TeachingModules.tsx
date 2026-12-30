@@ -1,3 +1,4 @@
+import { scheduleConflicts } from '../../utils/scheduleTags';
 import { principalName } from '../../utils/signatories';
 import { onePerSection } from '../../utils/tracks';
 import { todayIso as currentDate } from '../../utils/today';
@@ -777,6 +778,16 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   return (
     <div className="gp-sched space-y-4">
+      {!isPersonalOnly && scheduleConflicts(state).length > 0 && (
+        <div role="alert" className="no-print rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <div className="font-extrabold">Schedule and Teacher Tagging do not match. The class record stays with the tagged teacher until the Admin changes the tagging.</div>
+          <ul className="mt-2 space-y-1">
+            {scheduleConflicts(state).map((e) => (
+              <li key={e.id}>{getSectionName(e.sectionId)} · {getSubjectById(e.subjectId)?.title}: plotted for {getTeacherName(e.teacherId)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* Highlighted Today's Classes card (prominent at the top of My Class Schedule) */}
       {isPersonalOnly && (
         <section className="no-print overflow-hidden rounded-2xl border-2 border-[#e8b93a] bg-gradient-to-r from-[#0f2748] via-[#163664] to-[#1e4680] p-5 text-white shadow-[0_12px_28px_rgba(15,39,72,0.18)]">

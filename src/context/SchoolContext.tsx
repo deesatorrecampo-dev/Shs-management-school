@@ -1,3 +1,4 @@
+import { tagFromSchedules } from '../utils/scheduleTags';
 import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
 import { gradeOf, tracksFor } from '../utils/tracks';
 import { ensureTracks, onePerSection } from '../utils/tracks';
@@ -703,6 +704,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       void sb.removeChannel(channel);
     };
   }, [authReady, authUser]);
+
+  // Plotted schedules become teacher tags, only after the cloud copy has loaded
+  useEffect(() => {
+    if (cloudStatus !== 'synced') return;
+    setState(tagFromSchedules);
+  }, [cloudStatus, state.schedules]);
 
   // Persist to localStorage & debounced Supabase upsert (never writes on keystrokes)
   useEffect(() => {
@@ -2592,7 +2599,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setState((prev) => ({
         ...prev,
         schedules: prev.schedules.map((s) =>
-          s.id === id ? { ...s, ...patch, updatedAt: new Date().toISOString() } : s
+          s.id === id ? { ...s, ...patch, tagged: false, updatedAt: new Date().toISOString() } : s
         ),
       }));
       notify('Schedule entry updated.');

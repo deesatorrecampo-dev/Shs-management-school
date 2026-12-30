@@ -272,6 +272,7 @@ export interface ScheduleEntry {
   updatedAt: string;
   isOverride?: boolean;
   overrideReason?: string;
+  tagged?: boolean; // already copied to Teacher Tagging
 }
 
 export interface AdminLoadEntry {
