@@ -50,7 +50,6 @@ import {
   AdminClassRecordModule,
   AssessmentRecordModule,
   AttendanceModule,
-  ClassScheduleModule,
 } from './modules/TeachingModules';
 import {
   AnecdotalRecordsModule,
@@ -253,7 +252,6 @@ export const AdminPortal: React.FC = () => {
         { id: 'cs-sections', label: 'Sections' },
         { id: 'cs-advisers', label: 'Section Advisers' },
         { id: 'cs-leaders', label: 'Grade Leaders' },
-        { id: 'cs-schedule', label: 'Scheduler & ITL' },
       ],
     },
     {
@@ -265,7 +263,6 @@ export const AdminPortal: React.FC = () => {
         { id: 'class-record', label: 'Class Record' },
         { id: 'assessment-record', label: 'Assessment Record' },
         { id: 'attendance', label: 'Attendance' },
-        { id: 'schedule', label: 'Scheduler' },
       ],
     },
     {
@@ -492,7 +489,6 @@ export const AdminPortal: React.FC = () => {
       {tab === 'coordination' && <ItlPostingModule />}
       {tab === 'communication' && <LearnerMessagesModule mode="admin" />}
       {tab === 'system' && <ReportsExportModule />}
-      {tab === 'schedule' && <ClassScheduleModule mode="admin" />}
       {tab === 'attendance' && <AttendanceModule mode="admin" />}
       {tab === 'leave' && <LeaveModule teacherId={null} />}
       {tab === 'class-record' && <AdminClassRecordModule />}
@@ -517,7 +513,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'cs-sections' && <ClassSetupModule initialSubTab="sections" />}
       {tab === 'cs-advisers' && <ClassSetupModule initialSubTab="advisers" />}
       {tab === 'cs-leaders' && <ClassSetupModule initialSubTab="leaders" />}
-      {tab === 'cs-schedule' && <ClassScheduleModule mode="admin" />}
+      {(tab === 'schedule' || tab === 'cs-schedule') && <ItlPostingModule initialView="builder" />}
       {tab === 'cs-learners' && <UserManagementModule initialSubTab="learners" />}
       {tab === 'id-generator' && <IdGeneratorModule />}
       {tab === 'com-lab' && <ComLabInventoryModule />}

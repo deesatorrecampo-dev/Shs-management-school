@@ -738,7 +738,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     badge: leaveForAction || undefined,
     badgeTone: leaveForAction ? 'alert' : 'default',
   });
-  if (isGradeLeader) {
+  // The scheduler lives inside Teaching Loads & ITLs; show it alone only if ITL posting is switched off.
+  if (isGradeLeader && !canPostItl) {
     baseNavItems.push({ id: 'lead-scheduler', label: 'Scheduler', icon: CalendarDays, group: `${teacher?.gradeLeaderLevel} Coordination` });
   }
   const rank = (i: NavItem) => {

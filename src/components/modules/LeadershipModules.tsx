@@ -71,11 +71,13 @@ interface ItlPostingModuleProps {
   scopeGradeLevel?: string; // undefined = all grades (Admin / SHS Coordinator)
   actorTeacherId?: string;
   onOpenScheduleForTeacher?: (teacherId: string) => void;
+  initialView?: 'post' | 'builder';
 }
 
 export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
   scopeGradeLevel,
   actorTeacherId,
+  initialView = 'post',
 }) => {
   const {
     state,
@@ -88,7 +90,7 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
     deleteAdminLoad,
   } = useSchool();
 
-  const [subView, setSubView] = useState<'post' | 'builder'>('post');
+  const [subView, setSubView] = useState<'post' | 'builder'>(initialView);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(state.teachers[0]?.id ?? '');
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [gradeFilter, setGradeFilter] = useState<string>(scopeGradeLevel ?? 'all');
@@ -193,7 +195,7 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
       </div>
 
       {subView === 'builder' ? (
-        <ClassScheduleModule mode="leader" teacherId={actorTeacherId} />
+        <ClassScheduleModule mode={actorTeacherId ? 'leader' : 'admin'} teacherId={actorTeacherId} />
       ) : (
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Teacher List */}
