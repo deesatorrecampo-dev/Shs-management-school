@@ -414,6 +414,12 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     setNewSubject({ code: '', title: '', category: newSubject.category });
   };
 
+  // Schedule and designation share one builder card, so nobody has to scroll down to add either.
+  const designHere = canUpload && canEditLoads;
+  const [builderTab, setBuilderTab] = useState<'class' | 'admin'>('class');
+  const builderRef = useRef<HTMLElement | null>(null);
+  const onDesignTab = designHere && builderTab === 'admin';
+
   // Admin load modal
   const [showAddAdminLoad, setShowAddAdminLoad] = useState(false);
   const [alDesignation, setAlDesignation] = useState('');
@@ -600,6 +606,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   };
 
   const handleEditSlot = (slot: ScheduleEntry) => {
+    setBuilderTab('class');
+    builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setEditingId(slot.id);
     setSecId(slot.sectionId);
     setSubId(slot.subjectId);
@@ -619,6 +627,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const handleQuickPlotCell = (slot: LnhsSlotDef, day: string) => {
     if (!canUpload || slot.fixedBanner) return;
+    setBuilderTab('class');
     setEditingId(null);
     setStartH(slot.startParts.h);
     setStartM(slot.startParts.m);
@@ -912,7 +921,70 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
       {/* Add / Edit Class Schedule Form (exclusively in Leader / Admin Schedule Builder) */}
       {canUpload && (
-      <section className="no-print gp-card p-5">
+      <section ref={builderRef} className="no-print gp-card scroll-mt-24 p-5">
+        {designHere && (
+          <div role="tablist" aria-label="What to add" className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1">
+            {([['class', 'Class schedule'], ['admin', `Designation${teacherAdminLoads.length ? ` (${teacherAdminLoads.length})` : ''}`]] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={builderTab === id} onClick={() => setBuilderTab(id)}
+                className={`rounded-full px-3 py-2.5 text-xs font-extrabold ${builderTab === id ? 'bg-[#0f2748] text-white shadow-sm' : 'text-[#5a6a86] hover:text-[#0f2748]'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {onDesignTab && (
+          <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!alDesignation.trim()) return;
+                addAdminLoad({ teacherId: currentTeacherId, designation: alDesignation.trim(), syHours: Number(alHours) || 0 });
+                setAlDesignation('');
+              }}
+              className="flex flex-wrap items-end gap-3"
+            >
+              <label className="w-full text-[11px] font-bold text-[#334b6b] sm:w-56">
+                Teacher
+                <select value={currentTeacherId} onChange={(e) => setSelectedTeacherId(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-xs font-bold text-[#0f2748]">
+                  {state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              <label className="min-w-[180px] flex-1 text-[11px] font-bold text-[#334b6b]">
+                Designation / Admin work
+                <input required value={alDesignation} onChange={(e) => setAlDesignation(e.target.value)} placeholder="e.g. ICT Coordinator / Club Adviser" className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm" />
+              </label>
+              <label className="w-32 text-[11px] font-bold text-[#334b6b]">
+                Hours (school year)
+                <input required type="number" min={0} value={alHours} onChange={(e) => setAlHours(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 font-mono text-sm" />
+              </label>
+              <button type="submit" disabled={!currentTeacherId} className="gp-btn-navy rounded-xl px-5 py-2.5 text-xs font-extrabold disabled:opacity-45">
+                + Add Designation
+              </button>
+            </form>
+
+            <div className="overflow-hidden rounded-2xl border border-[#ebd7a4]">
+              {teacherAdminLoads.map((al) => (
+                <div key={al.id} className="flex items-center gap-2 border-b border-[#f2ead3] px-3 py-2">
+                  <input aria-label="Designation" value={al.designation} onChange={(e) => updateAdminLoad(al.id, { designation: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1.5 text-xs font-semibold text-[#0f2748] hover:border-[#cfdceb] focus:border-[#14308f] focus:outline-none" />
+                  <input aria-label={`Hours for ${al.designation}`} type="number" min={0} value={al.syHours} onChange={(e) => updateAdminLoad(al.id, { syHours: Number(e.target.value) })} className="w-20 rounded-lg border border-[#cfdceb] px-2 py-1.5 text-right font-mono text-xs font-bold text-[#0f2748]" />
+                  <button type="button" aria-label={`Remove ${al.designation}`} onClick={() => window.confirm(`Remove "${al.designation}" from ${teacher?.name}?`) && deleteAdminLoad(al.id)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              {teacherAdminLoads.length === 0 && (
+                <p className="px-4 py-5 text-center text-xs text-[#5a6a86]">No admin designations added yet.</p>
+              )}
+              <div className="flex justify-between bg-[#fff9e8] px-4 py-2.5 text-xs font-extrabold text-[#6c4807]">
+                <span className="uppercase tracking-wide">Total Admin Load</span>
+                <span className="font-mono">{formatHrs(totals.adminHrs)} hrs</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className={onDesignTab ? 'hidden' : ''}>
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-4 w-1 rounded-full bg-[#e8b93a]" />
@@ -1108,6 +1180,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </div>
           )}
         </form>
+        </div>
       </section>
       )}
 
@@ -1446,7 +1519,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         </div>
 
         {/* B. Admin load (designations) */}
-        <div className="overflow-hidden rounded-2xl border border-[#ebd7a4]">
+        <div className={`overflow-hidden rounded-2xl border border-[#ebd7a4] ${designHere ? 'hidden print:block' : ''}`}>
           <div className="flex items-center justify-between bg-[#faecc5] px-4 py-2 text-xs font-extrabold text-[#6c4807]">
             <span>B. Admin load (designations)</span>
             {canEditLoads && <button
