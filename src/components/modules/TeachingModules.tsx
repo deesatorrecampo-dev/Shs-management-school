@@ -776,7 +776,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   const ownItlPost = teacherId ? state.itlPosts.find((p) => p.teacherId === teacherId) : undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="gp-sched space-y-4">
       {/* Highlighted Today's Classes card (prominent at the top of My Class Schedule) */}
       {isPersonalOnly && (
         <section className="no-print overflow-hidden rounded-2xl border-2 border-[#e8b93a] bg-gradient-to-r from-[#0f2748] via-[#163664] to-[#1e4680] p-5 text-white shadow-[0_12px_28px_rgba(15,39,72,0.18)]">

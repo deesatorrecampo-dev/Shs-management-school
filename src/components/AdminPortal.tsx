@@ -1,3 +1,4 @@
+import { CmssReport } from './modules/CmssReport';
 import { HomeDashboard } from './HomeDashboard';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { LeaveModule } from './modules/LeaveModule';
@@ -87,6 +88,7 @@ import {
 } from './modules/CoordinationAndFormsModules';
 
 type AdminTab =
+  | 'cmss'
   | 'lis-requests'
   | 'leave'
   | 'overview'
@@ -263,6 +265,7 @@ export const AdminPortal: React.FC = () => {
         { id: 'class-record', label: 'Class Record' },
         { id: 'assessment-record', label: 'Assessment Record' },
         { id: 'attendance', label: 'Attendance' },
+        { id: 'cmss', label: 'CMSS Report' },
       ],
     },
     {
@@ -330,6 +333,7 @@ export const AdminPortal: React.FC = () => {
     leave: { section: 'ADMIN SETTINGS', page: 'Leave Scheduler' },
     schedule: { section: 'TEACHING', page: 'Class Schedule & ITL' },
     attendance: { section: 'TEACHING', page: 'Attendance' },
+    cmss: { section: 'Class Records', page: 'CMSS Report' },
     'class-record': { section: 'TEACHING', page: 'Class Record' },
     'assessment-record': { section: 'TEACHING', page: 'Assessment Record' },
     anecdotal: { section: 'LEARNER MONITORING', page: 'Anecdotal Records' },
@@ -489,6 +493,7 @@ export const AdminPortal: React.FC = () => {
       {tab === 'coordination' && <ItlPostingModule />}
       {tab === 'communication' && <LearnerMessagesModule mode="admin" />}
       {tab === 'system' && <ReportsExportModule />}
+      {tab === 'cmss' && <CmssReport />}
       {tab === 'attendance' && <AttendanceModule mode="admin" />}
       {tab === 'leave' && <LeaveModule teacherId={null} />}
       {tab === 'class-record' && <AdminClassRecordModule />}

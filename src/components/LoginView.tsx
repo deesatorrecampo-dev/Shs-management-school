@@ -347,9 +347,6 @@ export const LoginView: React.FC = () => {
                     autoComplete="username"
                     className="w-full rounded-xl border border-[#cfdceb] bg-[#f9fbff] px-3.5 py-2.5 font-mono text-base font-semibold text-[#0f2748] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#14308f] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14308f]/10"
                   />
-                  <p className="mt-1 text-xs text-[#5a6a86]">
-                    Enter the username issued by your adviser, or your LRN.
-                  </p>
                 </div>
 
                 <div>
