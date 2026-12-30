@@ -359,6 +359,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     postTeacherItl,
     recordGeneratedForm,
     notify,
+    addSubject,
   } = useSchool();
 
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(
@@ -400,6 +401,18 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   const [selectedDays, setSelectedDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu']);
   const [overrideConflict, setOverrideConflict] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
+
+  // Grade leaders add missing subjects right where they plot the schedule.
+  const [newSubject, setNewSubject] = useState<{ code: string; title: string; category: 'Core' | 'Applied' | 'Specialized' }>({ code: '', title: '', category: 'Core' });
+  const handleAddSubject = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = addSubject({ ...newSubject, defaultWeights: { WW: 25, PT: 50, QA: 25 } });
+    if (!res.ok) {
+      notify(res.error ?? 'Could not add subject.', 'warning');
+      return;
+    }
+    setNewSubject({ code: '', title: '', category: newSubject.category });
+  };
 
   // Admin load modal
   const [showAddAdminLoad, setShowAddAdminLoad] = useState(false);
@@ -917,6 +930,20 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </button>
           )}
         </div>
+
+        {isGradeLeader && (
+          <form onSubmit={handleAddSubject} className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[#e5ecf5] p-3">
+            <span className="w-full text-[11px] font-bold text-[#334b6b]">Subject not in the list? Add it here, then pick it below.</span>
+            <input required aria-label="Subject code" value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value })} placeholder="Code (e.g. PR2)" className="w-28 rounded-lg border border-[#cfdceb] px-2.5 py-1.5 text-xs" />
+            <input required aria-label="Subject title" value={newSubject.title} onChange={(e) => setNewSubject({ ...newSubject, title: e.target.value })} placeholder="Subject title" className="min-w-[140px] flex-1 rounded-lg border border-[#cfdceb] px-2.5 py-1.5 text-xs" />
+            <select aria-label="Subject category" value={newSubject.category} onChange={(e) => setNewSubject({ ...newSubject, category: e.target.value as 'Core' | 'Applied' | 'Specialized' })} className="rounded-lg border border-[#cfdceb] bg-white px-2.5 py-1.5 text-xs">
+              <option value="Core">Core</option>
+              <option value="Applied">Applied</option>
+              <option value="Specialized">Specialized</option>
+            </select>
+            <button type="submit" className="gp-btn-line rounded-full px-3 py-1.5 text-xs font-bold">+ Subject</button>
+          </form>
+        )}
 
         <form onSubmit={handleSaveSchedule} className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">

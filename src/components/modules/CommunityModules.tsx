@@ -1242,7 +1242,6 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
     state,
     getSubjectById,
     getTeacherName,
-    addSubject,
     addAssignment,
     deleteAssignment,
     addLearner,
@@ -1254,10 +1253,6 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
 
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
   const section = adviserTag ? state.sections.find((s) => s.id === adviserTag.sectionId) : undefined;
-
-  const [newSubjCode, setNewSubjCode] = useState('');
-  const [newSubjTitle, setNewSubjTitle] = useState('');
-  const [newSubjCat, setNewSubjCat] = useState<'Core' | 'Applied' | 'Specialized'>('Core');
 
   const [tagSubjectId, setTagSubjectId] = useState(state.subjects[0]?.id ?? '');
   const [tagTeacherId, setTagTeacherId] = useState(state.teachers[0]?.id ?? '');
@@ -1284,23 +1279,6 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   const learnerGroups = groupLearners(state.learners.filter((l) => l.sectionId === section.id), [section]);
   const sectionLearners = learnerGroups.flatMap((g) => g.learners);
   const groupHeading = new Map(learnerGroups.map((g) => [g.learners[0].id, `${g.label} (${g.learners.length})`]));
-
-  const handleAddSubject = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSubjCode.trim() || !newSubjTitle.trim()) return;
-    const res = addSubject({
-      code: newSubjCode.trim().toUpperCase(),
-      title: newSubjTitle.trim(),
-      category: newSubjCat,
-      defaultWeights: { WW: 25, PT: 50, QA: 25 },
-    });
-    if (!res.ok) {
-      notify(res.error ?? 'Could not add subject.', 'warning');
-      return;
-    }
-    setNewSubjCode('');
-    setNewSubjTitle('');
-  };
 
   const handleTagTeacher = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1351,7 +1329,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
           Class Setup — {section.name} ({section.gradeLevel})
         </h1>
         <p className="mt-0.5 text-xs text-[#5a6a86]">
-          Adviser-exclusive access: only the Section Adviser creates and manages learner accounts, subjects, and subject teachers for their own advisory section. Non-adviser subject teachers cannot create learner accounts.
+          Adviser-exclusive access: only the Section Adviser creates and manages learner accounts and subject teachers for their own advisory section. Non-adviser subject teachers cannot create learner accounts.
         </p>
       </div>
 
@@ -1366,7 +1344,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
             <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#4d6282]">
               Assign Subject Teacher to {section.name}
             </div>
-            <p className="text-[11px] text-[#5a6a86]">Subject not in the choices? You can add it. If it is already listed, do not add it again.</p>
+            <p className="text-[11px] text-[#5a6a86]">Subject not in the choices? Ask your Grade Leader to add it.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <select
                 value={tagSubjectId}
@@ -1391,39 +1369,6 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
               <p className="flex-1 self-center text-[11px] text-[#5a6a86]">Class time is set in the Scheduler.</p>
               <button type="submit" className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">
                 Add Class
-              </button>
-            </div>
-          </form>
-
-          {/* Quick Add New Subject */}
-          <form onSubmit={handleAddSubject} className="space-y-2 rounded-2xl border border-[#e5ecf5] p-3">
-            <div className="text-[11px] font-bold text-[#5a6a86]">Need a new subject?</div>
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                value={newSubjCode}
-                onChange={(e) => setNewSubjCode(e.target.value)}
-                placeholder="Code (e.g. PR2)"
-                className="w-28 rounded-lg border border-[#cfdceb] px-2.5 py-1.5 text-xs"
-              />
-              <input
-                type="text"
-                value={newSubjTitle}
-                onChange={(e) => setNewSubjTitle(e.target.value)}
-                placeholder="Subject Title"
-                className="min-w-[140px] flex-1 rounded-lg border border-[#cfdceb] px-2.5 py-1.5 text-xs"
-              />
-              <select
-                value={newSubjCat}
-                onChange={(e) => setNewSubjCat(e.target.value as 'Core' | 'Applied' | 'Specialized')}
-                className="rounded-lg border border-[#cfdceb] bg-white px-2.5 py-1.5 text-xs"
-              >
-                <option value="Core">Core</option>
-                <option value="Applied">Applied</option>
-                <option value="Specialized">Specialized</option>
-              </select>
-              <button type="submit" className="gp-btn-line rounded-full px-3 py-1.5 text-xs font-bold">
-                + Subject
               </button>
             </div>
           </form>
