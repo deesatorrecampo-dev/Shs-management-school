@@ -555,17 +555,17 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              hidden={variant === 'learner'}
+              hidden={showDock}
               className="rounded-xl border border-[#d5deee] bg-white p-2 text-[#0f2748] shadow-sm hover:bg-[#f4f6fa] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className={`shrink-0 ${variant === 'learner' ? 'max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
+            <div className={`shrink-0 max-sm:[&>div]:gap-1`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 
-            <span className="hidden h-9 w-px bg-[#d5deee] sm:block shrink-0" aria-hidden="true" />
+            <span className="block h-9 w-px bg-[#d5deee] shrink-0 sm:h-14" aria-hidden="true" />
 
             <div className="min-w-0 leading-tight">
               <div className="flex flex-wrap items-baseline gap-x-2">
@@ -573,7 +573,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   GRADEPOINT
                 </span>
               </div>
-              <div className={`truncate text-xs font-semibold text-[#5a6a86] sm:text-sm`}>
+              <div className={`max-sm:hidden truncate text-xs font-semibold text-[#5a6a86] sm:text-sm`}>
                 {variant === 'learner'
                   ? 'Senior High School Learner Portal'
                   : roleLabel === 'School Admin'
@@ -581,6 +581,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   : 'Senior High School Teacher Portal'}
                 <span className="hidden xl:inline"> · {state.meta.name.toUpperCase()}</span>
               </div>
+              {variant !== 'learner' && <div className="text-[10px] font-extrabold leading-tight text-[#14308f] sm:hidden">{state.meta.name.toUpperCase()}</div>}
               {variant === 'learner' && <div className="truncate text-xs font-extrabold text-[#14308f] xl:hidden">{state.meta.name.toUpperCase()}</div>}
             </div>
           </div>
