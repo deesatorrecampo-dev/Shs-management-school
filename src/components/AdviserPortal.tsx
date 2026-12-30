@@ -22,6 +22,7 @@ import {
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, NavItem } from './AppShell';
 import { LeaveModule } from './modules/LeaveModule';
+import { BulkProfileEdit } from './BulkProfileEdit';
 import { LisRequestsModule } from './modules/LisRequestsModule';
 import { LisNotices, useLisNotes } from './LisNotices';
 import {
@@ -517,6 +518,8 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
           </button>
         </div>
       </div>
+
+      <BulkProfileEdit learners={sectionLearners} section={section} />
 
       {sectionLearners.some((l) => missingDetails(l).length) && (
         <div className="no-print rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">

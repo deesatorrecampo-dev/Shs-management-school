@@ -168,6 +168,7 @@ interface SchoolContextValue {
     isShsCoordinator?: boolean;
   }) => { ok: boolean; error?: string };
   updateLearnerDetails: (patches: Record<string, LearnerDetails>) => void;
+  updateLearnerProfiles: (patches: Record<string, Partial<LearnerProfile>>, sectionId: string) => void;
   updateLearnerProfile: (learnerId: string, profile: LearnerProfile) => { ok: boolean; error?: string };
   addLearnersBulk: (rows: { lrn: string; lastName: string; firstName: string; middleInitial: string; gender: 'Male' | 'Female'; birthDate?: string; specialization?: string }[], sectionId: string) => { added: number; skipped: number[] };
   getLearnerLogin: () => { username: string; pin: string } | null;
@@ -444,7 +445,7 @@ interface SchoolContextValue {
 }
 
 type LearnerDetails = Partial<Pick<Learner, 'middleName' | 'birthDate' | 'sf9Comments'>>;
-type LearnerProfile = Pick<Learner, 'lrn' | 'lastName' | 'firstName' | 'gender' | 'guardianName' | 'guardianRelation' | 'guardianContact'> & {
+export type LearnerProfile = Pick<Learner, 'lrn' | 'lastName' | 'firstName' | 'gender' | 'guardianName' | 'guardianRelation' | 'guardianContact'> & {
   middleName: string;
   birthDate: string;
   specialization: string;
@@ -1867,6 +1868,25 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return { ok: true };
     },
     [state.learners, getActorInfo, notify]
+  );
+
+  /** "Edit all" in Learner Accounts: saves only the fields given for each learner. */
+  const updateLearnerProfiles = useCallback(
+    (patches: Record<string, Partial<LearnerProfile>>, sectionId: string) => {
+      const actor = getActorInfo();
+      const count = Object.keys(patches).length;
+      setState((prev) => ({
+        ...prev,
+        learners: prev.learners.map((l) => {
+          if (!patches[l.id]) return l;
+          const { middleName, ...rest } = patches[l.id];
+          return { ...l, ...rest, ...(middleName ? middleParts(middleName) : {}) };
+        }),
+        activityLogs: appendLog(prev, { ...actor, action: 'Updated Learner Profile', category: 'learner', sectionId, details: `Updated ${count} learner profile(s) with Edit all.` }),
+      }));
+      notify(`${count} learner profile(s) saved.`);
+    },
+    [getActorInfo, notify]
   );
 
   const addLearnersBulk = useCallback<SchoolContextValue['addLearnersBulk']>(
@@ -5046,6 +5066,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addLearnersBulk,
         updateLearnerDetails,
         updateLearnerProfile,
+        updateLearnerProfiles,
         getLearnerLogin,
         regenerateLearnerPin,
         regenerateLearnerCredentials,
