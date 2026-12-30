@@ -344,7 +344,6 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
   const [urgency, setUrgency] = useState<MedicalUrgency>('normal');
   const [notes, setNotes] = useState('');
 
-  const requests = useMemo(() => state.medicalRequests ?? [], [state.medicalRequests]);
 
   const scopedLearners = useMemo(() => {
     if (mode === 'teacher' && teacherId) {
@@ -358,6 +357,14 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
     }
     return state.learners;
   }, [mode, teacherId, state.advisers, state.assignments, state.learners]);
+
+  // Teachers see only the requests of their own learners.
+  const requests = useMemo(() => {
+    const all = state.medicalRequests ?? [];
+    if (mode !== 'teacher') return all;
+    const ids = new Set(scopedLearners.map((l) => l.id));
+    return all.filter((r) => ids.has(r.learnerId));
+  }, [mode, scopedLearners, state.medicalRequests]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

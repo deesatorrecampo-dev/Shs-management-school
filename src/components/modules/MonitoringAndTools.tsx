@@ -31,18 +31,36 @@ import {
 } from '../../types/school';
 import { formatDateTime, formatLearnerFullName } from '../../utils/grading';
 
+/** Limits learners and their records to one section (an adviser's advisory class). */
+function useSectionState(full: ReturnType<typeof useSchool>['state'], sectionId?: string) {
+  return useMemo(() => {
+    if (!sectionId) return full;
+    const learners = full.learners.filter((l) => l.sectionId === sectionId);
+    const ids = new Set(learners.map((l) => l.id));
+    const own = <T extends { learnerId: string }>(rows: T[]) => rows.filter((r) => ids.has(r.learnerId));
+    return {
+      ...full,
+      learners,
+      anecdotalRecords: own(full.anecdotalRecords),
+      behaviorRecords: own(full.behaviorRecords),
+      guidanceReports: own(full.guidanceReports),
+    };
+  }, [full, sectionId]);
+}
+
 /* ============================================================
    1. ANECDOTAL RECORDS
    ============================================================ */
-export const AnecdotalRecordsModule: React.FC = () => {
+export const AnecdotalRecordsModule: React.FC<{ sectionId?: string }> = ({ sectionId }) => {
   const {
-    state,
+    state: fullState,
     activeTerm,
     getSectionName,
     addAnecdotalRecord,
     toggleAnecdotalStatus,
     deleteAnecdotalRecord,
   } = useSchool();
+  const state = useSectionState(fullState, sectionId);
   const [showAdd, setShowAdd] = useState(false);
   const [learnerId, setLearnerId] = useState(state.learners[0]?.id ?? '');
   const [type, setType] = useState<'positive' | 'concern' | 'intervention'>('concern');
@@ -259,9 +277,10 @@ export const AnecdotalRecordsModule: React.FC = () => {
 /* ============================================================
    2. BEHAVIOR MONITORING (DepEd Core Values)
    ============================================================ */
-export const BehaviorMonitoringModule: React.FC = () => {
-  const { state, activeTerm, getSectionName, addBehaviorRecord, deleteBehaviorRecord } =
+export const BehaviorMonitoringModule: React.FC<{ sectionId?: string }> = ({ sectionId }) => {
+  const { state: fullState, activeTerm, getSectionName, addBehaviorRecord, deleteBehaviorRecord } =
     useSchool();
+  const state = useSectionState(fullState, sectionId);
   const [showAdd, setShowAdd] = useState(false);
   const [learnerId, setLearnerId] = useState(state.learners[0]?.id ?? '');
   const [coreValue, setCoreValue] = useState<DepEdCoreValue>('Makatao');
@@ -426,9 +445,9 @@ export const BehaviorMonitoringModule: React.FC = () => {
 /* ============================================================
    3. GUIDANCE REPORTS
    ============================================================ */
-export const GuidanceReportsModule: React.FC = () => {
+export const GuidanceReportsModule: React.FC<{ sectionId?: string }> = ({ sectionId }) => {
   const {
-    state,
+    state: fullState,
     activeTerm,
     getSectionName,
     addGuidanceReport,
@@ -436,6 +455,7 @@ export const GuidanceReportsModule: React.FC = () => {
     deleteGuidanceReport,
     recordGeneratedForm,
   } = useSchool();
+  const state = useSectionState(fullState, sectionId);
   const [showAdd, setShowAdd] = useState(false);
   const [learnerId, setLearnerId] = useState(state.learners[0]?.id ?? '');
   const [concern, setConcern] = useState('');

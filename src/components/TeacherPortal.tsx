@@ -50,6 +50,7 @@ import {
   UserCheck,
   UserMinus,
   Users,
+  ShieldAlert,
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
@@ -57,7 +58,7 @@ import { WelcomeBanner } from './WelcomeBanner';
 import { AdviserSectionView } from './AdviserPortal';
 import { GradeNotices } from './GradeNotices';
 import { AttendanceModule, ClassScheduleModule } from './modules/TeachingModules';
-import { MyNotebookModule, SchoolCalendarModule } from './modules/MonitoringAndTools';
+import { AnecdotalRecordsModule, BehaviorMonitoringModule, GuidanceReportsModule, MyNotebookModule, SchoolCalendarModule } from './modules/MonitoringAndTools';
 import {
   AdviserSchoolFormsModule,
   DllMonitoringModule,
@@ -106,6 +107,10 @@ type TeacherTab =
   | 'faculty-chat'
   | 'medical'
   | 'adv-program'
+  | 'adv-anecdotal'
+  | 'adv-behavior'
+  | 'adv-guidance'
+  | 'adv-medical'
   | 'adv-forms'
   | 'lead-scheduler'
   | 'top'
@@ -669,6 +674,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : []),
     ...(advisorySection
       ? [
+          { id: 'adv-anecdotal', label: 'Anecdotal Records', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
+          { id: 'adv-behavior', label: 'Behavior', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
+          { id: 'adv-guidance', label: 'Guidance Reports', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
+          { id: 'adv-medical', label: 'Medical Requests', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           {
             id: 'adv-program',
             label: 'Class Program',
@@ -726,14 +735,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
     ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'top', 'f-sched', 'schedule']],
-    ['My class', ['f-class', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
+    ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'f-chat', 'messages', 'faculty-chat']],
     ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
   const order = NAV_ORDER.flatMap(([, ids]) => ids);
   const position = (i: NavItem) => (order.indexOf(i.id) + 1) || order.length + 1;
   const navItems = groupNav(sortedNav)
     .sort((a, b) => position(a) - position(b))
-    .map((i) => ({ ...i, tabs: i.id === 'f-record' || i.id === 'f-sched', group: NAV_ORDER.find(([, ids]) => ids.includes(i.id))?.[0] ?? i.group }));
+    .map((i) => ({ ...i, tabs: i.id === 'f-record' || i.id === 'f-sched' || i.id === 'f-monitor', group: NAV_ORDER.find(([, ids]) => ids.includes(i.id))?.[0] ?? i.group }));
 
   const handleAddAssessment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -941,6 +950,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'DLL Submission Monitoring'
       : tab === 'lead-jdvp'
       ? 'Grade 12 JDVP / OJT Monitoring'
+      : tab === 'adv-anecdotal'
+      ? 'Anecdotal Records'
+      : tab === 'adv-behavior'
+      ? 'Behavior Monitoring'
+      : tab === 'adv-guidance'
+      ? 'Guidance Reports'
+      : tab === 'adv-medical'
+      ? 'Medical Requests'
       : tab === 'adv-program'
       ? 'Class Program'
       : tab === 'adv-forms'
@@ -1151,6 +1168,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
 
       {/* Advisory Section tabs when teacher is also tagged as a Section Adviser */}
+      {tab === 'adv-anecdotal' && advisorySection && <AnecdotalRecordsModule sectionId={advisorySection.id} />}
+      {tab === 'adv-behavior' && advisorySection && <BehaviorMonitoringModule sectionId={advisorySection.id} />}
+      {tab === 'adv-guidance' && advisorySection && <GuidanceReportsModule sectionId={advisorySection.id} />}
+      {tab === 'adv-medical' && advisorySection && <MedicalRequestsModule mode="teacher" teacherId={teacherId} />}
       {tab === 'adv-program' && advisorySection && (
         <AdviserClassProgramModule teacherId={teacherId} />
       )}

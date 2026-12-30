@@ -555,13 +555,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              hidden={showDock}
+              hidden={variant === 'learner'}
               className="rounded-xl border border-[#d5deee] bg-white p-2 text-[#0f2748] shadow-sm hover:bg-[#f4f6fa] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className={`shrink-0 ${showDock ? 'max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
+            <div className={`shrink-0 ${variant === 'learner' ? 'max-sm:[&>div]:gap-1' : 'hidden sm:block'}`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 
@@ -573,7 +573,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   GRADEPOINT
                 </span>
               </div>
-              <div className={`truncate text-xs font-semibold text-[#5a6a86] sm:text-sm ${hasTeacherDock ? 'max-sm:hidden' : ''}`}>
+              <div className={`truncate text-xs font-semibold text-[#5a6a86] sm:text-sm`}>
                 {variant === 'learner'
                   ? 'Senior High School Learner Portal'
                   : roleLabel === 'School Admin'
@@ -582,7 +582,6 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="hidden xl:inline"> · {state.meta.name.toUpperCase()}</span>
               </div>
               {variant === 'learner' && <div className="truncate text-xs font-extrabold text-[#14308f] xl:hidden">{state.meta.name.toUpperCase()}</div>}
-              {hasTeacherDock && <div className="text-[10px] font-extrabold leading-tight text-[#14308f] sm:hidden">{state.meta.name.toUpperCase()}</div>}
             </div>
           </div>
 
