@@ -3836,7 +3836,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         );
         const record: JdvpRecord = {
           ...payload,
-          id: existing?.id ?? `jdvp-${Date.now()}`,
+          id: existing?.id ?? `jdvp-${payload.learnerId}`,
           updatedAt: now,
           updatedBy: actor.actorName,
         };

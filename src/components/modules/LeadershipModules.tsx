@@ -564,16 +564,16 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
   // Edit modal state
   const [editingLearnerId, setEditingLearnerId] = useState<string | null>(null);
   const [form, setForm] = useState<{
-    programType: JdvpProgramType;
+    programType: JdvpProgramType | '';
     partnerName: string;
     supervisorName: string;
     supervisorContact: string;
     requiredHours: string;
     renderedHours: string;
     rating: string;
-    status: JdvpStatus;
+    status: JdvpStatus | '';
     remarks: string;
-    ncStatus: NcStatus;
+    ncStatus: NcStatus | '';
     ncTitle: string;
     ncDate: string;
   }>({
@@ -614,6 +614,59 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
         );
       });
   }, [g12Learners, g12Sections, state.jdvpRecords, sectionFilter, programFilter, statusFilter, search]);
+
+  // Learners are listed by section and specialization so a whole group can be ticked at once.
+  const groups = useMemo(() => {
+    const map = new Map<string, typeof rows>();
+    rows.forEach((r) => {
+      const key = `${r.section?.name ?? ''} · ${learnerSpec(r.learner, r.section) || r.section?.track || ''}`;
+      map.set(key, [...(map.get(key) ?? []), r]);
+    });
+    return [...map].sort(([a], [b]) => a.localeCompare(b));
+  }, [rows]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const chosen = rows.filter((r) => picked.includes(r.learner.id));
+  const bulk = editingLearnerId === 'bulk';
+  const toggle = (ids: string[], on: boolean) =>
+    setPicked((p) => (on ? [...new Set([...p, ...ids])] : p.filter((id) => !ids.includes(id))));
+
+  const openBulk = () => {
+    setEditingLearnerId('bulk');
+    setForm({
+      programType: '', partnerName: '', supervisorName: '', supervisorContact: '', requiredHours: '',
+      renderedHours: '', rating: '', status: '', remarks: '', ncStatus: '', ncTitle: '', ncDate: '',
+    });
+  };
+
+  // Only the fields that were filled in are changed; everything else stays per learner.
+  const saveBulk = () => {
+    const text = (v: string, old?: string) => v.trim() || old || '';
+    chosen.forEach(({ learner, record }) => {
+      const programType = form.programType || record?.programType || 'JDVP';
+      upsertJdvpRecord({
+        ...record,
+        learnerId: learner.id,
+        sectionId: learner.sectionId,
+        programType,
+        partnerName: text(form.partnerName, record?.partnerName),
+        supervisorName: text(form.supervisorName, record?.supervisorName),
+        supervisorContact: text(form.supervisorContact, record?.supervisorContact),
+        requiredHours: form.requiredHours ? Math.max(1, Number(form.requiredHours)) : record?.requiredHours ?? (programType === 'OJT' ? 80 : 320),
+        renderedHours: form.renderedHours ? Math.max(0, Number(form.renderedHours)) : record?.renderedHours ?? 0,
+        rating: form.rating ? Number(form.rating) : record?.rating ?? null,
+        status: form.status || record?.status || 'Not Yet Deployed',
+        remarks: text(form.remarks, record?.remarks),
+        ncStatus: form.ncStatus || record?.ncStatus || 'Not Taking',
+        ncTitle: text(form.ncTitle, record?.ncTitle),
+        ncDate: form.ncDate || record?.ncDate || '',
+        approval: canApprove ? 'Approved' : 'Pending',
+        returnNote: '',
+      });
+    });
+    notify(`Updated ${chosen.length} learner(s).`, 'success');
+    setPicked([]);
+    setEditingLearnerId(null);
+  };
 
   const stats = useMemo(() => {
     const passed = rows.filter((r) => r.record?.status === 'Passed');
@@ -656,21 +709,22 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingLearnerId) return;
+    if (bulk) return saveBulk();
     const learner = g12Learners.find((l) => l.id === editingLearnerId);
     if (!learner) return;
     upsertJdvpRecord({
       learnerId: learner.id,
       sectionId: learner.sectionId,
-      programType: form.programType,
+      programType: form.programType || 'JDVP',
       partnerName: form.partnerName.trim(),
       supervisorName: form.supervisorName.trim(),
       supervisorContact: form.supervisorContact.trim(),
       requiredHours: Math.max(1, Number(form.requiredHours) || 80),
       renderedHours: Math.max(0, Number(form.renderedHours) || 0),
       rating: form.rating.trim() === '' ? null : Number(form.rating),
-      status: form.status,
+      status: form.status || 'Not Yet Deployed',
       remarks: form.remarks.trim(),
-      ncStatus: form.ncStatus,
+      ncStatus: form.ncStatus || 'Not Taking',
       ncTitle: form.ncTitle.trim(),
       ncDate: form.ncDate,
       approval: canApprove ? 'Approved' : 'Pending',
@@ -876,6 +930,14 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
         </select>
       </div>
 
+      {chosen.length > 0 && (
+        <div className="no-print sticky top-2 z-20 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-3">
+          <strong className="text-sm text-[#0f2748]">{chosen.length} selected</strong>
+          <button type="button" onClick={openBulk} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-extrabold">Update selected</button>
+          <button type="button" onClick={() => setPicked([])} className="text-xs font-bold text-[#14308f] underline">Clear</button>
+        </div>
+      )}
+
       {/* Monitoring Table */}
       <div className="gp-card overflow-hidden">
         {rows.length === 0 ? (
@@ -888,7 +950,12 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
             <table className="w-full min-w-[1150px] text-left text-xs">
               <thead className="border-b border-[#d5deee] bg-[#f1f5fb] text-[10.5px] font-extrabold uppercase text-[#1b2f52]">
                 <tr>
-                  <th className="px-4 py-3">Learner &amp; Track</th>
+                  <th className="px-4 py-3">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" className="no-print h-4 w-4" aria-label="Select all learners shown" checked={rows.every((r) => picked.includes(r.learner.id))} onChange={(e) => toggle(rows.map((r) => r.learner.id), e.target.checked)} />
+                      Learner &amp; Track
+                    </label>
+                  </th>
                   <th className="px-3 py-3">Type</th>
                   <th className="px-3 py-3">Partner School / Company</th>
                   <th className="px-3 py-3">Hours Progress</th>
@@ -901,7 +968,17 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
-                {rows.map(({ learner, section, record }) => {
+                {groups.map(([group, members]) => (
+                <React.Fragment key={group}>
+                <tr className="bg-[#e8eefb]">
+                  <td colSpan={10} className="px-4 py-2">
+                    <label className="flex items-center gap-2 text-xs font-extrabold text-[#0f2748]">
+                      <input type="checkbox" className="no-print h-4 w-4" checked={members.every((r) => picked.includes(r.learner.id))} onChange={(e) => toggle(members.map((r) => r.learner.id), e.target.checked)} />
+                      {group} ({members.length})
+                    </label>
+                  </td>
+                </tr>
+                {members.map(({ learner, section, record }) => {
                   const pct =
                     record && record.requiredHours > 0
                       ? Math.min(100, Math.round((record.renderedHours / record.requiredHours) * 100))
@@ -910,8 +987,9 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
                   return (
                     <tr key={learner.id} className="hover:bg-[#f8fbff]">
                       <td className="px-4 py-3">
-                        <div className="font-bold text-[#0f2748]">
-                          {formatLearnerFullName(learner)}{' '}
+                        <div className="flex items-center gap-2 font-bold text-[#0f2748]">
+                          <input type="checkbox" className="no-print h-4 w-4 shrink-0" aria-label={`Select ${formatLearnerFullName(learner)}`} checked={picked.includes(learner.id)} onChange={(e) => toggle([learner.id], e.target.checked)} />
+                          {formatLearnerFullName(learner)}
                           <span
                             className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
                               learner.gender === 'Male'
@@ -1006,6 +1084,8 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
                     </tr>
                   );
                 })}
+                </React.Fragment>
+                ))}
               </tbody>
             </table>
           </div>
@@ -1016,8 +1096,8 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
       <Modal
         open={Boolean(editingLearnerId)}
         onClose={() => setEditingLearnerId(null)}
-        title="Update JDVP / OJT Status"
-        subtitle={editingLearner ? formatLearnerFullName(editingLearner) : ''}
+        title={bulk ? `Update ${chosen.length} learners` : 'Update JDVP / OJT Status'}
+        subtitle={bulk ? 'Fill in only what you want to change.' : editingLearner ? formatLearnerFullName(editingLearner) : ''}
       >
         <form onSubmit={handleSave} className="space-y-3.5 text-xs">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1028,6 +1108,7 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
                 onChange={(e) => setForm((f) => ({ ...f, programType: e.target.value as JdvpProgramType }))}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
               >
+                {bulk && <option value="">— No change —</option>}
                 <option value="JDVP">JDVP (Joint Delivery Voucher)</option>
                 <option value="OJT">OJT / Work Immersion</option>
               </select>
@@ -1039,6 +1120,7 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
                 onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as JdvpStatus }))}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-bold"
               >
+                {bulk && <option value="">— No change —</option>}
                 {JDVP_STATUSES.map((st) => (
                   <option key={st} value={st}>
                     {st}
@@ -1122,6 +1204,7 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
                 onChange={(e) => setForm((f) => ({ ...f, ncStatus: e.target.value as NcStatus }))}
                 className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm font-normal"
               >
+                {bulk && <option value="">— No change —</option>}
                 {NC_STATUSES.map((st) => <option key={st}>{st}</option>)}
               </select>
             </label>
@@ -1154,7 +1237,7 @@ export const JdvpMonitoringModule: React.FC<{ sectionIds?: string[]; canApprove?
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="sticky -bottom-5 -mx-6 flex justify-end gap-2 border-t border-[#e5ecf5] bg-white px-6 py-3">
             <button
               type="button"
               onClick={() => setEditingLearnerId(null)}
