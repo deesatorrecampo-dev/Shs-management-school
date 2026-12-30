@@ -104,6 +104,20 @@ export interface AdviserAssignment {
   assignedAt: string;
 }
 
+export interface LisLearner {
+  name?: string; // requests filed before names were split
+  lastName?: string;
+  firstName?: string;
+  middleName?: string;
+  extName?: string;
+  lrn: string;
+  birthDate?: string;
+  gender?: string;
+  motherName?: string;
+  term: string;
+  file?: { name: string; path: string };
+}
+
 export interface LisRequest {
   id: string;
   code: string;
@@ -114,7 +128,7 @@ export interface LisRequest {
   schoolYear: string;
   type: string;
   details: string;
-  learners: { name: string; lrn: string; term: string }[];
+  learners: LisLearner[];
   files: { name: string; path: string }[];
   status: string;
   remarks?: string;
