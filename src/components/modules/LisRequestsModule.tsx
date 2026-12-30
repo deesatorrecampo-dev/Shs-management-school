@@ -40,9 +40,12 @@ async function openFile(path: string, saveAs: string, notify: (m: string, t?: 'w
   else { win?.close(); notify('Could not open the file. Only the uploader or the admin may view it.', 'warning'); }
 }
 
-/** One download per request: the PDF itself when there is only one, otherwise a ZIP of all of them. */
-async function downloadAll(r: LisRequest, notify: (m: string, t?: 'warning') => void) {
-  const list = [...r.learners.flatMap((l) => (l.file ? [l.file] : [])), ...r.files];
+type StoredFile = { name: string; path: string };
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
+const filesOf = (r: LisRequest) => [...r.learners.flatMap((l) => (l.file ? [l.file] : [])), ...r.files];
+
+/** The PDF itself when there is only one file, otherwise one ZIP of all of them. */
+async function downloadAll(list: StoredFile[], zipName: string, notify: (m: string, t?: 'warning') => void) {
   const files: Record<string, Uint8Array> = {};
   for (const f of list) {
     const res = await supabase?.storage.from(BUCKET).download(f.path);
@@ -56,7 +59,7 @@ async function downloadAll(r: LisRequest, notify: (m: string, t?: 'warning') => 
   const blob = new Blob([(single ? files[names[0]] : zipSync(files, { level: 0 })) as BlobPart]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = single ? names[0] : `${r.code}_${r.sectionName}.zip`.replace(/[\\/:*?"<>|]/g, '');
+  a.download = single ? names[0] : `${zipName}.zip`.replace(/[\\/:*?"<>|]/g, '');
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -81,6 +84,17 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
   const list = (state.lisRequests ?? [])
     .filter((r) => (teacherId ? r.teacherId === teacherId : true) && (!filter || r.status === filter))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const [batch, setBatch] = useState('');
+  const [skipped, setSkipped] = useState<string[]>([]);
+  // Admin: requests of the same type filed on the same day are downloaded together.
+  const withFiles = teacherId ? [] : (state.lisRequests ?? []).filter((r) => filesOf(r).length).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const batches = [...new Set(withFiles.map((r) => `${dayOf(r.createdAt)} · ${r.type}`))];
+  const items = withFiles.filter((r) => `${dayOf(r.createdAt)} · ${r.type}` === batch).flatMap((r) => [
+    ...r.learners.flatMap((l) => (l.file ? [{ ...l.file, label: `${fullName(l)} (${r.sectionName})` }] : [])),
+    ...r.files.map((f) => ({ ...f, label: `${f.name} (${r.sectionName})` })),
+  ]);
+  const chosen = items.filter((f) => !skipped.includes(f.path));
 
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   const reset = () => { setType(''); setDetails(''); setRows([blank()]); setEditing(null); };
@@ -227,6 +241,31 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
         </form>
       )}
 
+      {!teacherId && batches.length > 0 && (
+        <div className="gp-card grid gap-2 p-5 text-xs text-[#0f2748]">
+          <h2 className="font-display text-lg font-extrabold">Download credentials</h2>
+          <select aria-label="Date and request type" className={input} value={batch} onChange={(e) => { setBatch(e.target.value); setSkipped([]); }}>
+            <option value="">Select date and request type</option>
+            {batches.map((b) => <option key={b}>{b}</option>)}
+          </select>
+          {items.length > 0 && (
+            <>
+              <label className="flex items-center gap-2 font-bold">
+                <input type="checkbox" checked={chosen.length === items.length} onChange={(e) => setSkipped(e.target.checked ? [] : items.map((f) => f.path))} /> Select all ({chosen.length}/{items.length})
+              </label>
+              {items.map((f) => (
+                <label key={f.path} className="flex items-center gap-2">
+                  <input type="checkbox" checked={!skipped.includes(f.path)} onChange={(e) => setSkipped(e.target.checked ? skipped.filter((x) => x !== f.path) : [...skipped, f.path])} /> {f.label}
+                </label>
+              ))}
+              <button type="button" disabled={!chosen.length} onClick={() => void downloadAll(chosen, `LIS_${batch.replace(' · ', '_')}`, notify)} className="gp-btn-navy justify-self-start rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-40">
+                Download selected
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="gp-card grid gap-2 p-5">
         <select aria-label="Filter by status" className={input} value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">All statuses</option>
@@ -255,7 +294,7 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
                 )}
                 <p className="whitespace-pre-wrap">{r.details}</p>
                 {!teacherId && (r.files.length > 0 || r.learners.some((l) => l.file)) && (
-                  <button type="button" className="gp-btn-navy justify-self-start rounded-full px-4 py-2 text-xs font-extrabold" onClick={() => void downloadAll(r, notify)}>
+                  <button type="button" className="gp-btn-navy justify-self-start rounded-full px-4 py-2 text-xs font-extrabold" onClick={() => void downloadAll(filesOf(r), `${r.code}_${r.sectionName}`, notify)}>
                     Download all credentials
                   </button>
                 )}
@@ -273,6 +312,9 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
                       <button type="button" onClick={() => void remove(r)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-extrabold">Delete</button>
                     </div>
                   </form>
+                )}
+                {teacherId && (r.status === 'Submitted' || r.status === 'Returned for Correction') && (
+                  <button type="button" onClick={() => void remove(r)} className="gp-btn-line justify-self-start rounded-full px-4 py-2 text-xs font-extrabold">Delete request</button>
                 )}
                 {teacherId && r.status === 'Returned for Correction' && (
                   <button type="button" className="gp-btn-gold justify-self-start rounded-full px-4 py-2 text-xs font-extrabold"
