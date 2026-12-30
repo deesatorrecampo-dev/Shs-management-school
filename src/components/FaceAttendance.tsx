@@ -1,6 +1,7 @@
 // Face registration and scanning (same engine as ASRS: face-api TinyFaceDetector)
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
+import { femaleVoice } from './FinalGrades';
 
 const BASE = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/';
 let ready: Promise<any> | null = null;
@@ -97,13 +98,17 @@ export const FaceAttendance: React.FC<{ learners: L[]; present: Set<string>; dat
       g.fillText(label, lx + size / 2, ly + size * 0.8, w - size);
     }
   };
-  // Spoken greeting after a successful scan. rate: 1 = normal, lower = slower.
+  // Voices load late on some browsers, so ask for them before the first scan.
+  useEffect(() => { window.speechSynthesis?.getVoices(); }, []);
+  // Spoken greeting after a successful scan, in the same voice and speed as Final Grades.
   const greet = (text = 'Have a nice day!') => {
     const synth = window.speechSynthesis;
     if (!synth) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-US';
-    u.rate = 0.9;
+    const chosen = femaleVoice(synth.getVoices().filter((v) => /^en/i.test(v.lang)));
+    if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
+    u.rate = 0.8;
     // Some phones drop speech if cancel() runs while idle, or stay paused after an app switch.
     if (synth.speaking || synth.pending) synth.cancel();
     synth.resume();

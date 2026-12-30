@@ -9,7 +9,7 @@ const TERMS: TermId[] = ['T1', 'T2', 'T3'];
 const LABELS = ['First Term', 'Second Term', 'Third Term', 'Final Grade'];
 // Browsers do not report a voice's gender, so female voices are matched by name (listed best first)
 const FEMALE_VOICES = [/blessica/i, /rosa/i, /aria|jenny|michelle/i, /samantha/i, /zira/i, /google us english/i, /\bfemale\b/i, /ava|allison|susan|karen|moira|tessa|victoria|libby|sonia|hazel/i];
-const femaleVoice = (list: SpeechSynthesisVoice[]) => {
+export const femaleVoice = (list: SpeechSynthesisVoice[]) => {
   for (const name of FEMALE_VOICES) {
     const found = list.find((v) => name.test(v.name));
     if (found) return found;
