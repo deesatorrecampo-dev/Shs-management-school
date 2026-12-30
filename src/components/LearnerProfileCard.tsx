@@ -12,15 +12,19 @@ const FIELDS: [keyof MyInformation, string, number][] = [
   ['guardianContact', 'Parent / Guardian contact number', 30],
 ];
 
+const PLACEHOLDERS = ['Parent / Guardian', 'Guardian', 'Not provided'];
+const valueOf = (l: Learner, k: keyof MyInformation) => (PLACEHOLDERS.includes(l[k] ?? '') ? '' : l[k] ?? '');
+/** How many required details are still empty. Middle name is optional: some learners have none. */
+export const missingDetails = (l: Learner) => FIELDS.filter(([k]) => k !== 'middleName' && !valueOf(l, k)).length;
+
 /** Learners fill in their own details so the adviser does not need to type them. */
 export const LearnerProfileCard: React.FC<{ learner: Learner }> = ({ learner }) => {
   const { saveMyInformation, getSectionName } = useSchool();
   const [form, setForm] = useState<MyInformation | null>(null);
   const [saving, setSaving] = useState(false);
-  const current = (k: keyof MyInformation) => (['Parent / Guardian', 'Guardian', 'Not provided'].includes(learner[k] ?? '') ? '' : learner[k] ?? '');
+  const current = (k: keyof MyInformation) => valueOf(learner, k);
   const values = () => Object.fromEntries(FIELDS.map(([k]) => [k, current(k)])) as MyInformation;
-  // Middle name is optional: some learners have none.
-  const missing = FIELDS.filter(([k]) => k !== 'middleName' && !current(k)).length;
+  const missing = missingDetails(learner);
 
   return (
     <section className="gp-card flex flex-wrap items-center justify-between gap-3 p-4">

@@ -25,7 +25,7 @@ import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
 import { WelcomeBanner } from './WelcomeBanner';
 import { GreetingBanner } from './HomeDashboard';
-import { LearnerProfileCard } from './LearnerProfileCard';
+import { LearnerProfileCard, missingDetails } from './LearnerProfileCard';
 import { SchoolSeals } from './SchoolSeals';
 import { AnnouncementsFeed, LearnerMessagesModule } from './modules/CommunityModules';
 import { SchoolCalendarModule } from './modules/MonitoringAndTools';
@@ -187,6 +187,15 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
 
   const learnerNotifications = useMemo<HeaderNotification[]>(() => {
     const list: HeaderNotification[] = [];
+    if (learner && missingDetails(learner) > 0) {
+      list.push({
+        id: 'l-info',
+        title: 'Please update your information',
+        detail: 'Some details are still missing. Open Profile to fill them in.',
+        tone: 'warning',
+        targetTab: 'profile',
+      });
+    }
     if (openLackingCount > 0) {
       list.push({
         id: 'l-lack',
@@ -215,14 +224,14 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       });
     }
     return list;
-  }, [openLackingCount, learnerMsgCount, learnerAnnCount, activeTerm]);
+  }, [openLackingCount, learnerMsgCount, learnerAnnCount, activeTerm, learner]);
 
   const navItems: NavItem[] = [
     { id: 'home', label: 'Home', icon: Home, badge: learnerAnnCount || undefined, badgeTone: 'alert' },
     { id: 'grades', label: 'Grades', icon: TrendingUp, badge: openLackingCount || undefined, badgeTone: 'alert' },
     { id: 'scores', label: 'Scores', icon: BookOpen },
     { id: 'calendar', label: 'Schedule', icon: Calendar },
-    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'profile', label: 'Profile', icon: User, badge: (learner && missingDetails(learner)) || undefined, badgeTone: 'alert' },
   ];
 
   if (!learner) return null;
@@ -336,7 +345,16 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {tab === 'home' && (
         <div className="space-y-5">
           <GreetingBanner name={learner.firstName} />
-          <LearnerProfileCard learner={learner} />
+          {missingDetails(learner) > 0 && (
+            <div role="status" className="gp-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-amber-500 p-4">
+              <p className="min-w-0 text-sm font-extrabold text-[#0f2748]">
+                Please update your information. {missingDetails(learner)} detail{missingDetails(learner) > 1 ? 's are' : ' is'} still missing.
+              </p>
+              <button type="button" onClick={() => setTab('profile')} className="gp-btn-gold rounded-full px-4 py-2 text-xs font-extrabold">
+                Update now
+              </button>
+            </div>
+          )}
           <AnnouncementsFeed mode="learner" learnerId={learner.id} allowCompose={false} />
           <ClassToday sectionId={learner.sectionId} onOpen={() => setTab('calendar')} />
           <LackingCard items={releasedLacking} />
@@ -398,11 +416,11 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
             </div>
           </div>
 
+          <LearnerProfileCard learner={learner} />
+
           {/* Compact highlight cards */}
           <section className="gp-card space-y-2 p-5 text-sm text-[#334b6b]">
             <h2 className="text-lg font-extrabold text-[#0f2748]">{formatLearnerFullName(learner)}</h2>
-            <p>LRN: <strong>{learner.lrn}</strong></p>
-            <p>Section: <strong>{getSectionName(learner.sectionId)}</strong></p>
             <p>Adviser: <strong>{adviserName}</strong></p>
             <div className="flex flex-wrap gap-2 pt-2">
               <button type="button" onClick={() => setTab('report-card')} className="gp-btn-navy rounded-full px-4 py-2 text-xs font-bold">View report card</button>
