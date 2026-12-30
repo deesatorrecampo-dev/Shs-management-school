@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { zipSync } from 'fflate';
 import { useSchool } from '../../context/SchoolContext';
 import { supabase } from '../../supabase';
 import { LisLearner, LisRequest } from '../../types/school';
@@ -37,6 +38,27 @@ async function openFile(path: string, saveAs: string, notify: (m: string, t?: 'w
   const res = await supabase?.storage.from(BUCKET).createSignedUrl(path, 120, { download: saveAs });
   if (res?.data && win) win.location.href = res.data.signedUrl;
   else { win?.close(); notify('Could not open the file. Only the uploader or the admin may view it.', 'warning'); }
+}
+
+/** One download per request: the PDF itself when there is only one, otherwise a ZIP of all of them. */
+async function downloadAll(r: LisRequest, notify: (m: string, t?: 'warning') => void) {
+  const list = [...r.learners.flatMap((l) => (l.file ? [l.file] : [])), ...r.files];
+  const files: Record<string, Uint8Array> = {};
+  for (const f of list) {
+    const res = await supabase?.storage.from(BUCKET).download(f.path);
+    if (!res?.data) return notify(`Could not download ${f.name}. Nothing was saved.`, 'warning');
+    let name = f.name;
+    for (let n = 2; name in files; n += 1) name = f.name.replace(/(\.\w+)$/, ` (${n})$1`);
+    files[name] = new Uint8Array(await res.data.arrayBuffer());
+  }
+  const names = Object.keys(files);
+  const single = names.length === 1;
+  const blob = new Blob([(single ? files[names[0]] : zipSync(files, { level: 0 })) as BlobPart]);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = single ? names[0] : `${r.code}_${r.sectionName}.zip`.replace(/[\\/:*?"<>|]/g, '');
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /** teacherId = the adviser filing requests; null = the LIS Coordinator processing all of them. */
@@ -232,6 +254,11 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
                   </button>
                 )}
                 <p className="whitespace-pre-wrap">{r.details}</p>
+                {!teacherId && (r.files.length > 0 || r.learners.some((l) => l.file)) && (
+                  <button type="button" className="gp-btn-navy justify-self-start rounded-full px-4 py-2 text-xs font-extrabold" onClick={() => void downloadAll(r, notify)}>
+                    Download all credentials
+                  </button>
+                )}
                 {r.files.map((f) => <button key={f.path} type="button" className="justify-self-start font-bold text-[#14308f] underline" onClick={() => void openFile(f.path, f.name, notify)}>{f.name}</button>)}
                 {r.remarks && <p><b>Coordinator remarks:</b> {r.remarks}</p>}
                 {r.divisionReference && <p><b>Division reference:</b> {r.divisionReference}</p>}
