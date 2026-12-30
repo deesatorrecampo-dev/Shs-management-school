@@ -81,6 +81,8 @@ interface ToastMessage {
   tone: 'info' | 'success' | 'warning' | 'error';
 }
 
+export type MyInformation = Record<'lrn' | 'birthDate' | 'middleName' | 'guardianName' | 'guardianRelation' | 'guardianContact', string>;
+
 interface SchoolContextValue {
   state: SchoolState;
   session: SessionUser | null;
@@ -221,6 +223,7 @@ interface SchoolContextValue {
   setPlusReason: (assignmentId: string, termId: TermId, learnerId: string, reason: string) => void;
   unsendMessage: (id: string) => void;
   updateLearnerAvatar: (learnerId: string, avatarDataUrl: string | null) => void;
+  saveMyInformation: (patch: MyInformation) => Promise<boolean>;
   updateTeacherAvatar: (teacherId: string, avatarDataUrl: string | null) => void;
   updateLearnerLrns: (updates: Record<string, string>) => void;
   confirmLearnerStatus: (sectionId: string, month: string) => void;
@@ -4595,6 +4598,32 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [state.learners, getActorInfo, notify, session]
   );
 
+  const saveMyInformation = useCallback(
+    async (patch: MyInformation) => {
+      if (session?.role !== 'learner') return false;
+      const id = session.userId;
+      if (supabase && learnerLoginRef.current) {
+        learnerWritesRef.current++;
+        const { data, error } = await supabase.functions.invoke('learner-portal', {
+          body: { ...learnerLoginRef.current, profile: patch },
+        });
+        learnerWritesRef.current--;
+        if (error || !data?.saved) {
+          notify(data?.error ?? 'Your information was not saved. Please try again.', 'warning');
+          return false;
+        }
+      }
+      const filled = Object.fromEntries(Object.entries(patch).filter(([, v]) => v));
+      setState((prev) => ({
+        ...prev,
+        learners: prev.learners.map((l) => (l.id === id ? { ...l, ...filled, lrn: l.lrn || patch.lrn, ...(patch.middleName ? middleParts(patch.middleName) : {}) } : l)),
+      }));
+      notify('Your information was saved.', 'success');
+      return true;
+    },
+    [session, notify]
+  );
+
   const updateTeacherAvatar = useCallback(
     (teacherId: string, avatarDataUrl: string | null) => {
       setState((prev) => ({
@@ -5055,6 +5084,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         saveLisRequest,
         deleteLisRequest,
         updateMyProfile,
+        saveMyInformation,
         updateTeacherPermissions,
         getEffectivePermissions,
         addTrackSpecialization,

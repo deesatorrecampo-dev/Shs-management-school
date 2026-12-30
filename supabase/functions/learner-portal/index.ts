@@ -142,6 +142,48 @@ Deno.serve(async (req) => {
     return reply({ error: 'Message was not sent.' });
   }
 
+  // Save the learner's own personal information. Only these fields can change.
+  if (body.profile) {
+    const p = body.profile;
+    const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+    const lrn = text(p.lrn, 12);
+    const birthDate = text(p.birthDate, 10);
+    if (lrn && !/^\d{12}$/.test(lrn)) return reply({ error: 'The LRN must be 12 digits.' });
+    if (birthDate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || birthDate > new Date().toISOString().slice(0, 10))) {
+      return reply({ error: 'Check the birthday.' });
+    }
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { data: row } = await db.from('school_data_slices')
+        .select('payload, updated_at').eq('slice_key', 'workspace').single();
+      if (!row) break;
+      const payload = row.payload as Row;
+      const me = payload.learners.find((l: Row) => l.id === learner.id);
+      if (!me) break;
+      // An LRN already on record can only be changed by the adviser.
+      if (!me.lrn && lrn) {
+        if (payload.learners.some((l: Row) => l.id !== me.id && l.lrn === lrn)) {
+          return reply({ error: 'That LRN belongs to another learner. Please ask your adviser.' });
+        }
+        me.lrn = lrn;
+      }
+      if (birthDate) me.birthDate = birthDate;
+      const middle = text(p.middleName, 40).replace(/\.$/, '');
+      if (middle) {
+        me.middleName = middle.length > 1 ? middle : '';
+        me.middleInitial = middle.slice(0, 1).toUpperCase();
+      }
+      for (const [key, max] of [['guardianName', 80], ['guardianRelation', 30], ['guardianContact', 30]] as const) {
+        const value = text(p[key], max);
+        if (value) me[key] = value;
+      }
+      const { data: written } = await db.from('school_data_slices')
+        .update({ payload, updated_by: null, updated_at: new Date().toISOString() })
+        .eq('slice_key', 'workspace').eq('updated_at', row.updated_at).select('slice_key');
+      if (written?.length) return reply({ saved: true });
+    }
+    return reply({ error: 'Your information was not saved.' });
+  }
+
   // Save the learner's own photo.
   if (body.avatar !== undefined) {
     const avatar = body.avatar;

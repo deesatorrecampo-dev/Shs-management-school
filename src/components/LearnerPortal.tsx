@@ -25,6 +25,7 @@ import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
 import { WelcomeBanner } from './WelcomeBanner';
 import { GreetingBanner } from './HomeDashboard';
+import { LearnerProfileCard } from './LearnerProfileCard';
 import { SchoolSeals } from './SchoolSeals';
 import { AnnouncementsFeed, LearnerMessagesModule } from './modules/CommunityModules';
 import { SchoolCalendarModule } from './modules/MonitoringAndTools';
@@ -335,6 +336,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
       {tab === 'home' && (
         <div className="space-y-5">
           <GreetingBanner name={learner.firstName} />
+          <LearnerProfileCard learner={learner} />
           <AnnouncementsFeed mode="learner" learnerId={learner.id} allowCompose={false} />
           <ClassToday sectionId={learner.sectionId} onOpen={() => setTab('calendar')} />
           <LackingCard items={releasedLacking} />
