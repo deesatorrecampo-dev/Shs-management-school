@@ -3460,7 +3460,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           attendanceSubmissions: [...created, ...list],
         };
       });
-      if (count > 0) {
+      // Pop-up only for the manual "Run Auto-Submit Now" button, not the on-load check.
+      if (count > 0 && !monthKeyOverride) {
         notify(`Auto-submitted ${count} unsubmitted attendance sheet(s) for ${targetMonthKey}.`, 'info');
       }
       return count;
