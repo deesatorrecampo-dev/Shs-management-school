@@ -25,6 +25,7 @@ import { LeaveModule } from './modules/LeaveModule';
 import { BulkProfileEdit } from './BulkProfileEdit';
 import { LisRequestsModule } from './modules/LisRequestsModule';
 import { Sf4ManualEntry } from './Sf4ManualEntry';
+import { useLeaveUpdates } from './LeaveNotices';
 import { LisNotices, useLisNotes } from './LisNotices';
 import {
   formatDateTime,
@@ -685,6 +686,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
   const { state } = useSchool();
   const [tab, setTab] = useState<AdviserTab>('summary');
   const lisNotes = useLisNotes(teacherId, 'lis');
+  const leaveUpdates = useLeaveUpdates(teacherId, 'leave');
   const teacher = state.teachers.find((t) => t.id === teacherId);
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
   const section = adviserTag
@@ -710,7 +712,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
 
   return (
     <AppShell
-      notifications={lisNotes}
+      notifications={[...lisNotes, ...leaveUpdates]}
       variant="teacher"
       roleLabel="Section Adviser"
       userName={teacher?.name ?? 'Adviser'}

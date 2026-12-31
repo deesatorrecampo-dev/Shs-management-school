@@ -1,5 +1,5 @@
 import { leaveSigners, principalName } from '../../utils/signatories';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Printer, Send, Trash2, X } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
 import { LeaveRequest, LeaveStatus } from '../../types/school';
@@ -75,6 +75,22 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
   const [level, setLevel] = useState('');
   const [printing, setPrinting] = useState<LeaveRequest | null>(null);
   const gradeLevel = level || myLevel;
+  // Height left under the calendar's starting point, so the whole month shows on a laptop.
+  const board = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = board.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.setProperty('--fit', `${Math.max(360, window.innerHeight - top - 12)}px`);
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    const observer = new ResizeObserver(fit);
+    observer.observe(document.body);
+    return () => { window.removeEventListener('resize', fit); observer.disconnect(); };
+  }, []);
 
   const holidayOn = (day: string) =>
     (state.holidays ?? []).find((h) => h.noClass !== false && day >= h.date && day <= (h.endDate || h.date));
@@ -253,30 +269,32 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     </li>
   );
 
-  const field = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-sm font-semibold text-[#0f2748]';
-
-  return (
-    <div className="gp-scheduler space-y-5">
-      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">Leave Scheduler</h1>
-          <p className="mt-1 text-sm text-[#5a6a86]">Pick dates, see who is already out, file, then print Form 6.</p>
-        </div>
-        <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
-      </header>
-
-      {forAction.length > 0 && (
+  const approvals = (
         <section className="gp-card overflow-hidden border-2 border-amber-400 shadow-[0_0_0_4px_rgba(251,191,36,.25)]">
           <h2 className="flex items-center gap-2 bg-amber-100 px-5 py-3 text-sm font-extrabold uppercase text-amber-900">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-600" /> For your approval · {forAction.length}
           </h2>
           <ul className="divide-y divide-[#eef2f8]">{forAction.map(row)}</ul>
         </section>
-      )}
+  );
 
-      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-        <section className="gp-card h-fit p-4 sm:p-6">
-          <div className="mb-3 flex items-center justify-between">
+  const field = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-sm font-semibold text-[#0f2748]';
+
+  return (
+    <div className="gp-scheduler space-y-5">
+      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7 lg:py-2">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">Leave Scheduler</h1>
+          <p className="mt-1 text-sm text-[#5a6a86] lg:hidden">Pick dates, see who is already out, file, then print Form 6.</p>
+        </div>
+        <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
+      </header>
+
+      {forAction.length > 0 && <div className="lg:hidden">{approvals}</div>}
+
+      <div ref={board} className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <section className="gp-card h-fit p-4 sm:p-6 lg:flex lg:h-[var(--fit)] lg:flex-col lg:p-3">
+          <div className="mb-3 flex items-center justify-between lg:mb-1">
             <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronLeft className="h-4 w-4" /></button>
             <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#0f2748]">
               <select aria-label="Month" value={month.getMonth()} onChange={(e) => setMonth(new Date(month.getFullYear(), Number(e.target.value), 1))}
@@ -287,9 +305,9 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
             </div>
             <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronRight className="h-4 w-4" /></button>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5 lg:gap-1">
+          <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5 lg:min-h-0 lg:flex-1 lg:auto-rows-fr lg:grid-rows-[auto] lg:gap-1">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} className="pb-2 text-[11px] font-bold uppercase tracking-wider text-[#5a6a86]">{d}</div>
+              <div key={d} className="pb-2 lg:pb-0 text-[11px] font-bold uppercase tracking-wider text-[#5a6a86]">{d}</div>
             ))}
             {cells.map((day, i) => {
               if (!day) return <div key={`e${i}`} />;
@@ -300,7 +318,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               return (
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
-                  className={`flex min-h-12 min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl p-0.5 sm:min-h-16 sm:p-1 lg:h-[clamp(2.75rem,calc((100dvh-28rem)/6),5rem)] lg:min-h-0 text-sm font-bold transition ${
+                  className={`flex min-h-12 min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl p-0.5 sm:min-h-16 sm:p-1 lg:min-h-0 text-sm font-bold transition ${
                     chosen ? 'bg-gradient-to-b from-[#2a5fb5] to-[#14308f] text-white shadow-[0_6px_14px_rgba(20,48,143,.35)]'
                     : holiday ? 'bg-rose-50 text-rose-500'
                     : weekend ? 'text-slate-400'
@@ -318,13 +336,13 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               );
             })}
           </div>
-          <div className="mt-4 flex flex-wrap justify-center gap-4 text-[11px] font-semibold text-[#5a6a86]">
+          <div className="mt-4 flex flex-wrap justify-center gap-4 lg:mt-1 text-[11px] font-semibold text-[#5a6a86]">
             {CAL_KEY.map(([color, label]) => (
               <span key={label} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-full ${color}`} />{label}</span>
             ))}
           </div>
           {viewDay && (
-            <div className="mt-3 rounded-2xl bg-[#f3f8ff] px-4 py-3 text-xs text-[#334b6b]">
+            <div className="mt-3 rounded-2xl bg-[#f3f8ff] px-4 py-3 lg:mt-1 lg:max-h-16 lg:overflow-y-auto lg:py-1 text-xs text-[#334b6b]">
               <strong className="text-[#0f2748]">{nice(viewDay)}</strong>
               {holidayOn(viewDay) && ` · ${holidayOn(viewDay)!.name}`}
               {onDay(viewDay).length === 0 ? ' · No one is on leave.' : (
@@ -338,7 +356,8 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
           )}
         </section>
 
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-5 lg:max-h-[var(--fit)] lg:overflow-y-auto">
+        {forAction.length > 0 && <div className="hidden lg:block">{approvals}</div>}
         {!isAdmin && (
           <section className="gp-card h-fit space-y-3 p-5">
             <h2 className="font-display text-base font-extrabold text-[#0f2748]">File a leave</h2>
