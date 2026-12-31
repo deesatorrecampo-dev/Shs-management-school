@@ -79,10 +79,18 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     const registered = zero();
     const remarks: string[] = [];
     const data = monthAttendance(state, sec.id, month);
+    // The last month the adviser typed before this one. Its totals carry forward.
+    const lastMonth = sf4ManualMonths(state).filter((m) => m < month && state.sf4Manual?.[`${sec.id}|${m}`]).pop();
+    const since = { nlpaPrev: zero(), dropPrev: zero(), outPrev: zero(), inPrev: zero() };
     data.learners.forEach(({ learner: l, left, joined, nlpa, counted }) => {
       const s = sex(l);
       const who = `${l.lastName}, ${l.firstName.charAt(0)}.`;
       if (counted) registered[s] += 1;
+      // Changes recorded in the system after the typed month and before this one.
+      const between = (m?: string) => Boolean(lastMonth && m && m > lastMonth && m < month);
+      if (left && between(left.month)) since[left.kind === 'dropped' ? 'dropPrev' : 'outPrev'][s] += 1;
+      if (between(joined)) since.inPrev[s] += 1;
+      if (between(nlpa)) since.nlpaPrev[s] += 1;
       if (left) {
         const dropped = left.kind === 'dropped';
         (left.month < month ? (dropped ? row.dropPrev : row.outPrev) : dropped ? row.dropMonth : row.outMonth)[s] += 1;
@@ -115,6 +123,11 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
       row.remarks = typed.remarks;
       row.warning = undefined;
       row.manual = true;
+    } else if (lastMonth) {
+      const last = state.sf4Manual![`${sec.id}|${lastMonth}`];
+      ([['nlpaPrev', 'nlpaMonth'], ['dropPrev', 'dropMonth'], ['outPrev', 'outMonth'], ['inPrev', 'inMonth']] as const).forEach(([prev, cur]) => {
+        row[prev] = [0, 1].map((i) => last[prev][i] + last[cur][i] + since[prev][i]) as Pair;
+      });
     }
     return row;
   });

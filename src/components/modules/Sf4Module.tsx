@@ -144,7 +144,7 @@ const ManualForm: React.FC<{ sectionId: string; month: string }> = ({ sectionId,
       if (auto?.registered) blank.registered = text(auto.registered);
       const before = sf4ManualMonths(state).filter((m) => m < month && state.sf4Manual?.[`${sectionId}|${m}`]).pop();
       const last = before ? state.sf4Manual![`${sectionId}|${before}`] : undefined;
-      if (last) CARRY.forEach(([prev, cur]) => { blank[prev] = text([last[prev][0] + last[cur][0], last[prev][1] + last[cur][1]]); });
+      if (last && auto) CARRY.forEach(([prev]) => { blank[prev] = text(auto[prev]); });
     }
     return blank;
   });

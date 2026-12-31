@@ -335,6 +335,31 @@ function timesOverlap(s1: number, e1: number, s2: number, e2: number): boolean {
 /* ============================================================
    1. CLASS SCHEDULE & INDIVIDUAL TEACHING LOAD (ITL)
    ============================================================ */
+/** Type part of a name or employee ID and the first match is selected right away. */
+const TeacherSearch: React.FC<{ teachers: { id: string; name: string; employeeId?: string }[]; onPick: (id: string) => void; className?: string }> = ({ teachers, onPick, className = '' }) => {
+  const [query, setQuery] = useState('');
+  const words = query.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const find = (q: string[]) => teachers.filter((t) => q.every((w) => `${t.name} ${t.employeeId ?? ''}`.toLowerCase().includes(w)));
+  const matches = words.length ? find(words) : [];
+  return (
+    <span className={`inline-block ${className}`}>
+      <input type="search" value={query} placeholder="Search teacher name…" aria-label="Search teacher"
+        onChange={(e) => {
+          setQuery(e.target.value);
+          const q = e.target.value.toLowerCase().split(/[\s,]+/).filter(Boolean);
+          const first = q.length ? find(q)[0] : undefined;
+          if (first) onPick(first.id);
+        }}
+        className="w-full rounded-xl border border-[#cfdceb] bg-white px-3.5 py-2 text-xs font-bold text-[#0f2748]" />
+      {words.length > 0 && matches.length !== 1 && (
+        <span role="status" className="mt-1 block text-[11px] font-bold text-amber-800">
+          {matches.length ? `${matches.length} matches. Showing ${matches[0].name}. Keep typing.` : 'No teacher found.'}
+        </span>
+      )}
+    </span>
+  );
+};
+
 interface ClassScheduleModuleProps {
   mode: 'admin' | 'teacher' | 'teacher-own' | 'leader';
   teacherId?: string;
@@ -868,6 +893,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canUpload && <TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="w-full sm:w-56" />}
           {canUpload && (
             <select
               aria-label="Select teacher for schedule and ITL"
@@ -957,6 +983,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             >
               <label className="w-full text-[11px] font-bold text-[#334b6b] sm:w-56">
                 Teacher
+                <TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="mt-1 w-full" />
                 <select value={currentTeacherId} onChange={(e) => setSelectedTeacherId(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-xs font-bold text-[#0f2748]">
                   {state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
