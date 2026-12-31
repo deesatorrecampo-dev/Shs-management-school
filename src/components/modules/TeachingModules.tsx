@@ -892,7 +892,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="gp-itl-actions flex flex-wrap items-center gap-2">
           {canUpload && <TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="w-full sm:w-56" />}
           {canUpload && (
             <select

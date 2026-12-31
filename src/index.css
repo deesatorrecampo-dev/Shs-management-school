@@ -446,3 +446,16 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
   .gp-sched select:not(table select), .gp-sched input:not(table input):not([type='checkbox']) { border-radius: 8px; border: 1px solid #cfd8e6; background-color: #fff; min-height: 38px; }
   .gp-sched h2 { letter-spacing: 0; }
 }
+
+/* Scheduler on phones: everything fits the screen width. Wide tables scroll inside their own card. */
+@media screen and (max-width: 767px) {
+  .gp-itl, .gp-itl :where(.flex, .inline-flex, .grid) > *, .gp-sched, .gp-sched > *, .gp-sched :where(.flex, .grid) > * { min-width: 0; max-width: 100%; }
+  .gp-sched :where(select, input) { max-width: 100%; text-overflow: ellipsis; }
+  .gp-sched .gp-itl-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .gp-sched .gp-itl-actions > * { width: 100%; justify-content: center; }
+  .gp-sched .gp-itl-actions > :where(span, select) { grid-column: 1 / -1; }
+}
+/* iPhone zooms the page when a field with small text is tapped. */
+@media screen and (max-width: 767px) and (pointer: coarse) {
+  .gp-sched select, .gp-sched input:not([type='checkbox']) { font-size: 16px !important; }
+}
