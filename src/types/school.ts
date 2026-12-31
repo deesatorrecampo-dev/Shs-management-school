@@ -2,6 +2,10 @@ export type Role = 'admin' | 'teacher' | 'adviser' | 'learner';
 
 export type TermId = 'T1' | 'T2' | 'T3';
 
+/** SF4 columns an adviser can type in; each pair is [male, female]. */
+export const SF4_MANUAL_KEYS = ['registered', 'daily', 'nlpaPrev', 'nlpaMonth', 'dropPrev', 'dropMonth', 'outPrev', 'outMonth', 'inPrev', 'inMonth'] as const;
+export type Sf4Manual = Record<(typeof SF4_MANUAL_KEYS)[number], [number, number]> & { remarks: string };
+
 export type ComponentCategory = 'WW' | 'PT' | 'QA';
 
 export type GradingMode = 'deped_transmuted' | 'weighted_raw';
@@ -102,20 +106,6 @@ export interface AdviserAssignment {
   sectionId: string;
   teacherId: string;
   assignedAt: string;
-}
-
-export interface Sf4Manual {
-  registered: [number, number];
-  daily: [number, number];
-  nlpaPrev: [number, number];
-  nlpaMonth: [number, number];
-  dropPrev: [number, number];
-  dropMonth: [number, number];
-  outPrev: [number, number];
-  outMonth: [number, number];
-  inPrev: [number, number];
-  inMonth: [number, number];
-  remarks?: string;
 }
 
 export interface LisLearner {
@@ -619,6 +609,7 @@ export interface SchoolMeta {
   classProgramSignatories?: string[][]; // [label, name, position]
   signers?: { principal?: string; hrmo?: string; asds?: string };
   formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
+  submissionHidden?: string[]; // items the admin switched off under Submissions
   lisPreparedBy?: string[]; // [name, position] on the LIS enrollment report
   topCutoff?: number; // lowest grade listed in Top Performing Students
   topLimit?: number; // highest rank listed, 0 = everyone
@@ -715,8 +706,9 @@ export interface SchoolState {
   statusConfirmations?: Record<string, { at: string; by: string }>;
   // SF4: transfer-in / NLPA month per learner, personnel details per teacher, report settings
   sf4Moves?: Record<string, { transferIn?: string; nlpa?: string }>;
+  // "<sectionId>|<YYYY-MM>" -> SF4 figures typed by the adviser (Term 2 only)
+  sf4Manual?: Record<string, Sf4Manual>;
   sf4Staff?: Record<string, { position?: string; major?: string; ancillary?: string; residence?: string }>;
-  sf4Manual?: Record<string, Sf4Manual>; // `${sectionId}|YYYY-MM`
   sf4Settings?: { district?: string; deaths?: Record<string, number> };
   // School Archives (Admin only)
   schoolArchives?: SchoolArchiveEntry[];
