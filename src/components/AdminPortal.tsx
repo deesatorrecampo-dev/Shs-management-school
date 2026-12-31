@@ -218,6 +218,16 @@ export const AdminPortal: React.FC = () => {
         targetTab: 'attendance',
       });
     }
+    const newLis = (state.lisRequests ?? []).filter((r) => r.status === 'Submitted');
+    if (newLis.length > 0) {
+      list.push({
+        id: `adm-lis-${newLis.map((r) => r.createdAt).sort().pop()}`,
+        title: `${newLis.length} new LIS request(s)`,
+        detail: newLis.map((r) => r.sectionName).join(', '),
+        tone: 'alert',
+        targetTab: 'lis-requests',
+      });
+    }
     let lastBackup = 0;
     try { lastBackup = Number(localStorage.getItem('gp_last_backup') ?? 0); } catch { /* storage blocked */ }
     if (Date.now() - lastBackup > 7 * 24 * 60 * 60 * 1000) {
@@ -230,7 +240,7 @@ export const AdminPortal: React.FC = () => {
       });
     }
     return list;
-  }, [tab, pendingMedicalCount, missingDllCount, pendingAttendanceCount, activeTerm, activeWeek]);
+  }, [tab, pendingMedicalCount, missingDllCount, pendingAttendanceCount, activeTerm, activeWeek, state.lisRequests]);
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },
@@ -412,6 +422,7 @@ export const AdminPortal: React.FC = () => {
           />
           <>
           <BirthdayBanner />
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start [&>*]:min-w-0">
           <AnnouncementsFeed mode="admin" />
 
           <section aria-label="Submissions" className="gp-card space-y-3 p-4 sm:p-6">
@@ -442,6 +453,7 @@ export const AdminPortal: React.FC = () => {
               </p>
             )}
           </section>
+          </div>
           </>
 
           {/* Summary KPI strip */}
