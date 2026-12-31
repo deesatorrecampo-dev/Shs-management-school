@@ -177,6 +177,8 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
         <p className="mt-0.5 text-sm text-[#5a6a86]">{teacherId ? `${section?.name ?? 'No advisory section'} · S.Y. ${state.meta.schoolYear}` : 'Requests filed by class advisers'}</p>
       </div>
 
+      {/* Side by side on laptop and wider screens; stacked on phones. */}
+      <div className={(teacherId ? section : batches.length > 0) ? 'grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start' : 'grid gap-5'}>
       {teacherId && section && (
         <form onSubmit={(e) => void submit(e)} className="gp-card grid gap-3 p-5">
           <h2 className="font-display text-lg font-extrabold text-[#0f2748]">{editing ? `Resubmit ${editing.code}` : 'New request'}</h2>
@@ -326,6 +328,7 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
             )}
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

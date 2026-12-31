@@ -13,6 +13,7 @@ import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { LisNotices, useLisNotes } from './LisNotices';
+import { SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { ChatBubble } from './ChatBubble';
 import { DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
@@ -402,6 +403,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   );
   const unsubmittedAttendanceCount = unsubmittedSections.length;
   const dllPending = useDllPending(teacherId);
+  const synced = useSyncedSubmissions(teacherId);
+  const showSubmission = useSubmissionShown();
   const pendingClassNames = unsubmittedSections.map((a) => `Section ${getSectionName(a.sectionId)}`).join(', ');
   const pendingGradeApprovalsCount = useMemo(() => {
     if (!advisorySection) return 0;
@@ -612,7 +615,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     },
     {
       id: 'calendar',
-      label: 'Calendar',
+      label: 'Academic Calendar',
       icon: Calendar,
       group: 'Records and tools',
     },
@@ -956,7 +959,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : tab === 'medical'
       ? 'Medical & Clinic Requests'
       : tab === 'calendar'
-      ? 'Calendar'
+      ? 'Academic Calendar'
       : tab === 'notebook'
       ? 'My Notebook'
       : tab === 'lead-itl'
@@ -1131,17 +1134,19 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             <h2 className="border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
               <span aria-hidden="true">📥</span> Submissions
             </h2>
-            {dllPending && <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />}
-            {myDllReminders.length > 0 && (
+            {showSubmission('dll') && dllPending && <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />}
+            {showSubmission('dll') && myDllReminders.length > 0 && (
               <p className="text-xs font-bold text-rose-800">
                 DLL hard copy to submit: {myDllReminders.map((r) => `${r.termId} · Week #${r.weekNumber}`).join(', ')}
               </p>
             )}
-            <LisNotices notes={lisNotes} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} />
-            {perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
+            {showSubmission('lis') && <LisNotices notes={lisNotes.filter((n) => !n.id.startsWith('sf4-'))} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} />}
+            {synced.sf4.map((s) => <SyncedCard key={s.id} title={`SF4 manual input · ${s.name}`} detail="Term 2 figures not yet typed" onOpen={() => setTab('adv-sf4')} />)}
+            {synced.cmss.map((s) => <SyncedCard key={s.id} title={`CMSS · ${s.name}`} detail={`${activeTerm} not yet submitted`} onOpen={() => setTab('adv-cmss')} />)}
+            {showSubmission('attendance') && perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
               <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} hideSubmittedInManualMonths />
             ))}
-            {pendingMedicalCount > 0 && (
+            {showSubmission('medical') && pendingMedicalCount > 0 && (
               <button
                 type="button"
                 onClick={() => setTab('medical')}
@@ -1151,7 +1156,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 <div className="text-base font-extrabold text-[#0f2748]">{pendingMedicalCount} pending</div>
               </button>
             )}
-            {!dllPending && myDllReminders.length === 0 && !(perms.canEditAttendance && unsubmittedAttendanceCount > 0) && pendingMedicalCount === 0 && (
+            {!(showSubmission('dll') && (dllPending || myDllReminders.length > 0)) && !(showSubmission('attendance') && perms.canEditAttendance && unsubmittedAttendanceCount > 0) && !(showSubmission('medical') && pendingMedicalCount > 0) && synced.total === 0 && (
               <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-extrabold text-emerald-800">
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />
                 No pending submissions

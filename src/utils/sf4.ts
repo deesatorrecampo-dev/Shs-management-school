@@ -47,6 +47,13 @@ export function sf4ManualMonths(state: SchoolState): string[] {
   return months;
 }
 
+/** Manual months up to this month that still have no typed figures. */
+export function sf4Due(state: SchoolState, sectionId: string): string[] {
+  if (!state.learners.some((l) => l.sectionId === sectionId)) return [];
+  const now = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  return sf4ManualMonths(state).filter((m) => m <= now && !state.sf4Manual?.[`${sectionId}|${m}`]);
+}
+
 export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
   const info = state.sf4Staff ?? {};
   const teacher = (id?: string) => state.teachers.find((t) => t.id === id);
@@ -108,8 +115,10 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     row.registered = registered;
     row.remarks = remarks.join('; ');
 
-    // SF4 takes a section only after its adviser's attendance was submitted.
-    if (data.submitted && data.days.length) {
+    // Up to Term 2 SF4 waits for the adviser's submission. From Term 3 the daily attendance goes straight in.
+    const live = month >= (state.terms.find((t) => t.id === 'T3')?.startDate.slice(0, 7) ?? '9999');
+    if (live && !data.submitted && data.days.length) row.warning = 'Live from daily attendance, not yet submitted';
+    if ((live || data.submitted) && data.days.length) {
       const total = zero();
       data.days.forEach((d) => data.learners.forEach((l) => { if (data.isPresent(l, d)) total[sex(l.learner)] += 1; }));
       row.daily = [Math.round((total[0] / data.days.length) * 100) / 100, Math.round((total[1] / data.days.length) * 100) / 100];

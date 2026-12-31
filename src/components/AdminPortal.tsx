@@ -3,6 +3,7 @@ import { CmssSubmissions } from './modules/CmssSubmissions';
 import { CmssReport } from './modules/CmssReport';
 import { HomeDashboard } from './HomeDashboard';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
+import { SubmissionSettings, SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
 import { LeaveModule } from './modules/LeaveModule';
 import { LisRequestsModule } from './modules/LisRequestsModule';
 import { schoolWeek } from '../utils/schoolWeek';
@@ -147,6 +148,8 @@ type AdminTab =
 export const AdminPortal: React.FC = () => {
   const { updateSchoolMeta, state, activeTerm, toggleTermLock } = useSchool();
   const [tab, setTab] = useState<AdminTab>('overview');
+  const synced = useSyncedSubmissions();
+  const showSubmission = useSubmissionShown();
 
   const openAnecdotalCount = useMemo(
     () => state.anecdotalRecords.filter((r) => r.status === 'open').length,
@@ -307,7 +310,7 @@ export const AdminPortal: React.FC = () => {
       children: [
         { id: 'messages', label: 'Learner Messages' },
         { id: 'faculty-chat', label: 'Faculty Chat' },
-        { id: 'calendar', label: 'Calendar' },
+        { id: 'calendar', label: 'Academic Calendar' },
         { id: 'holidays', label: 'PH Holidays' },
         { id: 'notebook', label: 'My Notebook' },
       ],
@@ -341,7 +344,7 @@ export const AdminPortal: React.FC = () => {
     anecdotal: { section: 'LEARNER MONITORING', page: 'Anecdotal Records' },
     behavior: { section: 'LEARNER MONITORING', page: 'Behavior Monitoring' },
     guidance: { section: 'LEARNER MONITORING', page: 'Guidance Reports' },
-    calendar: { section: 'TOOLS', page: 'Calendar' },
+    calendar: { section: 'TOOLS', page: 'Academic Calendar' },
     notebook: { section: 'TOOLS', page: 'My Notebook' },
     holidays: { section: 'TOOLS', page: 'PH Holidays' },
     'class-setup': { section: 'MANAGEMENT', page: 'Class Setup' },
@@ -415,20 +418,25 @@ export const AdminPortal: React.FC = () => {
             <h2 className="border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
               <span aria-hidden="true">📥</span> Submissions
             </h2>
+            <SubmissionSettings />
+            {synced.sf4.length > 0 && <SyncedCard title={`${synced.sf4.length} section(s) with no SF4 manual input`} detail={synced.sf4.map((x) => x.name).join(', ')} onOpen={() => setTab('lead-sf4')} />}
+            {synced.cmss.length > 0 && <SyncedCard title={`${synced.cmss.length} section(s) with CMSS not submitted`} detail={synced.cmss.map((x) => x.name).join(', ')} onOpen={() => setTab('cmss')} />}
+            {synced.lis > 0 && <SyncedCard title="LIS Requests" detail={`${synced.lis} newly submitted`} onOpen={() => setTab('lis-requests')} />}
             {state.advisers
               .filter((a) => state.teachers.some((t) => t.id === a.teacherId && t.name.includes('Torrecampo')))
+              .filter(() => showSubmission('attendance'))
               .map((a) => <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} />)}
             {([
-              [pendingAttendanceCount, 'Attendance sheets to verify', 'attendance'],
-              [missingDllCount, `Teachers missing DLL · Week #${activeWeek}`, 'lead-dll'],
-              [pendingMedicalCount, 'Pending medical requests', 'medical'],
+              [showSubmission('attendance') ? pendingAttendanceCount : 0, 'Attendance sheets to verify', 'attendance'],
+              [showSubmission('dll') ? missingDllCount : 0, `Teachers missing DLL · Week #${activeWeek}`, 'lead-dll'],
+              [showSubmission('medical') ? pendingMedicalCount : 0, 'Pending medical requests', 'medical'],
             ] as [number, string, AdminTab][]).filter(([n]) => n > 0).map(([n, label, go]) => (
               <button key={go} type="button" onClick={() => setTab(go)} className="gp-card block w-full border-l-4 border-l-amber-500 p-4 text-left">
                 <div className="text-sm text-[#506581]">{label}</div>
                 <div className="text-base font-extrabold text-[#0f2748]">{n} pending</div>
               </button>
             ))}
-            {pendingAttendanceCount + missingDllCount + pendingMedicalCount === 0 && (
+            {(showSubmission('attendance') ? pendingAttendanceCount : 0) + (showSubmission('dll') ? missingDllCount : 0) + (showSubmission('medical') ? pendingMedicalCount : 0) + synced.total === 0 && (
               <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-extrabold text-emerald-800">
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />
                 No pending submissions
