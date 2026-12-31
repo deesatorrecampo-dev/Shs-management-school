@@ -1,7 +1,7 @@
 import { ChangePasswordButton } from './FacultyLoginControls';
 import { MyProfileButton } from './MyProfileButton';
 import { resizeImageFileToDataUrl } from '../utils/image';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   ChevronDown,
@@ -184,16 +184,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   const selectedTermInfo = state.terms.find((t) => t.id === activeTerm);
-
-  // Phones: the tall header scrolls away and a slim bar (menu, page, terms) takes its place.
-  const headerRef = useRef<HTMLElement>(null);
-  const [scrolledPast, setScrolledPast] = useState(false);
-  useEffect(() => {
-    const check = () => setScrolledPast((headerRef.current?.getBoundingClientRect().bottom ?? 1) <= 0);
-    check();
-    window.addEventListener('scroll', check, { passive: true });
-    return () => window.removeEventListener('scroll', check);
-  }, []);
 
   const handleNavClick = (id: string) => {
     onSelectNav(id);
@@ -558,10 +548,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="min-h-screen bg-[#f4f6fa]">
       {/* Sticky Official Institutional Top Header Bar (matches .lp-top / .gpa-top) */}
-      <header ref={headerRef} className={`no-print sticky top-0 ${isTeacherShell ? 'max-sm:relative ' : ''}[@media(max-height:500px)]:relative z-30 border-b border-[#dde3ee] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,39,72,0.04)]`}>
+      <header className="no-print sticky top-0 [@media(max-height:500px)]:relative z-30 border-b border-[#dde3ee] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,39,72,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 px-2 py-2 min-h-[80px] sm:gap-x-3 sm:min-h-[92px] sm:px-6">
           {/* Left: Mobile toggle + 3 Official Seals + Brand Byline */}
-          <div className={`flex items-center gap-1 sm:gap-3 shrink-0 ${isTeacherShell ? 'max-sm:contents' : ''}`}>
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -572,24 +562,23 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className={`shrink-0 max-sm:[&>div]:gap-1 ${isTeacherShell ? `max-sm:order-2 max-sm:flex max-sm:min-w-0 max-sm:flex-1 ${showDock ? 'max-sm:justify-start' : 'max-sm:justify-center max-sm:min-[380px]:pl-10'}` : ''}`}>
+            <div className={`shrink-0 max-sm:[&>div]:gap-1`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 
           </div>
 
           {/* Brand: its own full-width row below the seals, beside them on wide screens */}
-          <div className={`order-last w-full min-w-0 leading-tight text-[#14308f] ${isTeacherShell ? 'max-sm:text-center' : ''} xl:order-none xl:w-auto xl:flex-1 xl:border-l xl:border-[#d5deee] xl:pl-3`}>
+          <div className="order-last w-full min-w-0 leading-tight text-[#14308f] xl:order-none xl:w-auto xl:flex-1 xl:border-l xl:border-[#d5deee] xl:pl-3">
             <FitText max={22} className="font-display font-extrabold tracking-tight">
               GRADEPOINT
-              <span className={`text-[0.62em] font-semibold tracking-normal text-[#5a6a86] ${isTeacherShell ? 'max-sm:hidden' : ''}`}> / Senior High School Department</span>
+              <span className="text-[0.62em] font-semibold tracking-normal text-[#5a6a86]"> / Senior High School Department</span>
             </FitText>
             <FitText max={15} className="font-extrabold">{state.meta.name.toUpperCase()}</FitText>
-            {isTeacherShell && <div className="text-xs font-semibold text-[#5a6a86] sm:hidden">Senior High School Department</div>}
           </div>
 
           {/* Right: Term Selector + User Avatar Chip + Sign Out */}
-          <div className={`flex items-center gap-1 sm:gap-2.5 shrink-0 ${isTeacherShell ? 'max-sm:order-3' : ''}`}>
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             {showTermSelector && (
               <div
                 className="hidden items-center gap-0.5 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1 lg:flex"
@@ -705,9 +694,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="flex items-center gap-2.5 rounded-full border border-[#e3eaf4] bg-[#f8fafd] p-1 sm:pr-4"
               >
                 {userAvatarUrl ? (
-                  <img src={userAvatarUrl} alt="" className={`h-10 w-10 shrink-0 rounded-full object-cover shadow-sm sm:h-11 sm:w-11 ${isTeacherShell ? 'max-sm:h-7 max-sm:w-7' : ''}`} />
+                  <img src={userAvatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm sm:h-11 sm:w-11" />
                 ) : (
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11 ${isTeacherShell ? 'max-sm:h-7 max-sm:w-7 max-sm:text-xs' : ''}`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11">
                     {getInitials(userName)}
                   </span>
                 )}
@@ -752,26 +741,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </div>
       </header>
-
-      {isTeacherShell && scrolledPast && (
-        <div className="no-print fixed inset-x-0 top-0 z-30 flex items-center gap-2 border-b border-[#dde3ee] bg-white/95 px-3 py-2 shadow-sm backdrop-blur-md sm:hidden">
-          <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation menu" hidden={showDock}
-            className="rounded-xl border border-[#d5deee] bg-white p-2 text-[#0f2748]">
-            <Menu className="h-4 w-4" />
-          </button>
-          <span className="min-w-0 flex-1 truncate font-display text-sm font-extrabold text-[#0f2748]">{breadcrumbPage}</span>
-          {showTermSelector && (
-            <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-[#d9e3f0] bg-white p-0.5" role="tablist" aria-label="Term selector">
-              {state.terms.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={t.id === activeTerm} onClick={() => setActiveTerm(t.id as TermId)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${t.id === activeTerm ? 'bg-[#0f2748] text-white' : 'text-[#5a6a86]'}`}>
-                  {t.shortLabel}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Body Layout: Fixed Sidebar + Main Content */}
       <div className="relative flex">
