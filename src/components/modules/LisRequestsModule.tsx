@@ -160,7 +160,8 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
   };
 
   const remove = async (r: LisRequest) => {
-    if (!window.confirm(`Delete ${r.code} and its attachments? This cannot be undone.`)) return;
+    const inProcess = teacherId && r.status !== 'Submitted' && r.status !== 'Returned for Correction';
+    if (!window.confirm(`Delete ${r.code} and its attachments?${inProcess ? ` Its status is "${r.status}" and the LIS Coordinator will lose this record too.` : ''} This cannot be undone.`)) return;
     const paths = [...r.files.map((f) => f.path), ...r.learners.flatMap((l) => (l.file ? [l.file.path] : []))];
     if (paths.length && supabase) {
       const { error } = await supabase.storage.from(BUCKET).remove(paths);
@@ -274,10 +275,13 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
         {!list.length && <p className="text-sm text-[#5a6a86]">No requests.</p>}
         {list.map((r) => (
           <div key={r.id} className="rounded-xl border border-[#d9e3f0] p-3 text-xs text-[#0f2748]">
-            <button type="button" onClick={() => setOpen(open === r.id ? '' : r.id)} className="flex w-full flex-wrap items-center justify-between gap-2 text-left font-bold">
+            <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setOpen(open === r.id ? '' : r.id)} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-left font-bold">
               <span>{r.code} · {r.type} · {r.sectionName} ({r.learners.length})</span>
               <span className="rounded-full bg-[#eef3fb] px-2.5 py-0.5">{r.status}</span>
             </button>
+            <button type="button" aria-label={`Delete ${r.code}`} onClick={() => void remove(r)} className="shrink-0 rounded-full border border-rose-300 px-3 py-1 font-bold text-rose-700 hover:bg-rose-50">Delete</button>
+            </div>
             {open === r.id && (
               <div className="mt-3 grid gap-2">
                 <p>{r.adviserName.toUpperCase()} · {r.gradeLevel} · S.Y. {r.schoolYear} · {when(r.createdAt)}</p>
@@ -309,12 +313,8 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
                     <label className={label}>Remarks to the adviser<textarea name="remarks" defaultValue={r.remarks} rows={2} className={input} /></label>
                     <div className="flex gap-2">
                       <button type="submit" className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">Save update</button>
-                      <button type="button" onClick={() => void remove(r)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-extrabold">Delete</button>
                     </div>
                   </form>
-                )}
-                {teacherId && (r.status === 'Submitted' || r.status === 'Returned for Correction') && (
-                  <button type="button" onClick={() => void remove(r)} className="gp-btn-line justify-self-start rounded-full px-4 py-2 text-xs font-extrabold">Delete request</button>
                 )}
                 {teacherId && r.status === 'Returned for Correction' && (
                   <button type="button" className="gp-btn-gold justify-self-start rounded-full px-4 py-2 text-xs font-extrabold"
