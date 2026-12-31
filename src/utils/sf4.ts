@@ -49,7 +49,6 @@ export function sf4ManualMonths(state: SchoolState): string[] {
 
 /** Manual months up to this month that still have no typed figures. */
 export function sf4Due(state: SchoolState, sectionId: string): string[] {
-  if (!state.learners.some((l) => l.sectionId === sectionId)) return [];
   const now = new Date().toLocaleDateString('en-CA').slice(0, 7);
   return sf4ManualMonths(state).filter((m) => m <= now && !state.sf4Manual?.[`${sectionId}|${m}`]);
 }

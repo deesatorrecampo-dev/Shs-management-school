@@ -2,7 +2,7 @@ import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import React, { useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import type { HeaderNotification } from './AppShell';
-import { sf4ManualMonths } from '../utils/sf4';
+import { sf4Due } from '../utils/sf4';
 
 const NOTIFY = ['Approved by Division Planning Officer', 'Completed', 'Returned for Correction'];
 
@@ -12,9 +12,7 @@ export function useLisNotes(teacherId: string, targetTab: string, sf4Tab: string
   // Manual SF4 months up to this month that the adviser has not typed yet.
   const today = new Date().toLocaleDateString('en-CA');
   const sectionId = state.advisers.find((a) => a.teacherId === teacherId)?.sectionId;
-  const due = sectionId && state.learners.some((l) => l.sectionId === sectionId)
-    ? sf4ManualMonths(state).filter((m) => m <= today.slice(0, 7) && !state.sf4Manual?.[`${sectionId}|${m}`])
-    : [];
+  const due = sectionId ? sf4Due(state, sectionId) : [];
   const sf4: HeaderNotification[] = due.length ? [{
     id: `sf4-${due.join()}-${today}`, // comes back the next day until the figures are saved
     title: 'SF4 needs your manual input (Term 2)',
