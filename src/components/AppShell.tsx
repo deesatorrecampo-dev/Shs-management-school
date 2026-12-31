@@ -572,7 +572,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className={`shrink-0 max-sm:[&>div]:gap-1 ${isTeacherShell ? 'max-sm:order-3 max-sm:flex max-sm:w-full max-sm:justify-center max-sm:[&>div]:!gap-2' : ''}`}>
+            <div className={`shrink-0 max-sm:[&>div]:gap-1 ${isTeacherShell ? `max-sm:order-2 max-sm:flex max-sm:min-w-0 max-sm:flex-1 ${showDock ? 'max-sm:justify-start' : 'max-sm:justify-center max-sm:min-[380px]:pl-10'}` : ''}`}>
               <SchoolSeals order="header" size="sm" />
             </div>
 
@@ -589,7 +589,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           {/* Right: Term Selector + User Avatar Chip + Sign Out */}
-          <div className={`flex items-center gap-1 sm:gap-2.5 shrink-0 ${isTeacherShell ? 'max-sm:order-2 max-sm:ml-auto' : ''}`}>
+          <div className={`flex items-center gap-1 sm:gap-2.5 shrink-0 ${isTeacherShell ? 'max-sm:order-3' : ''}`}>
             {showTermSelector && (
               <div
                 className="hidden items-center gap-0.5 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1 lg:flex"
@@ -705,9 +705,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="flex items-center gap-2.5 rounded-full border border-[#e3eaf4] bg-[#f8fafd] p-1 sm:pr-4"
               >
                 {userAvatarUrl ? (
-                  <img src={userAvatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm sm:h-11 sm:w-11" />
+                  <img src={userAvatarUrl} alt="" className={`h-10 w-10 shrink-0 rounded-full object-cover shadow-sm sm:h-11 sm:w-11 ${isTeacherShell ? 'max-sm:h-7 max-sm:w-7' : ''}`} />
                 ) : (
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#234a82] to-[#0f2748] text-sm font-extrabold text-[#fae28c] sm:h-11 sm:w-11 ${isTeacherShell ? 'max-sm:h-7 max-sm:w-7 max-sm:text-xs' : ''}`}>
                     {getInitials(userName)}
                   </span>
                 )}
