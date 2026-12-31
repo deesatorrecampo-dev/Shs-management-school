@@ -438,7 +438,7 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
 /* Scheduler: flat, consistent look on screen. Printed forms are not affected. */
 @media screen {
   .gp-sched > section, .gp-sched .gp-card { border: 1px solid #d9e1ec; border-radius: 12px; box-shadow: 0 1px 3px rgba(15, 39, 72, 0.06); }
-  .gp-sched > section.no-print { background: #14305a; border-color: #14305a; }
+  .gp-sched > section.no-print.text-white { background: #14305a; border-color: #14305a; }
   .gp-sched div.gp-card { background: #fff; }
   .gp-sched [class*='rounded-2xl'], .gp-sched [class*='rounded-xl'] { border-radius: 10px; }
   .gp-sched button:not(table button)[class*='gp-btn'], .gp-sched [role='tab'], .gp-sched [role='tablist'] { border-radius: 8px; box-shadow: none; }
