@@ -24,7 +24,8 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   const tagged = state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => getSubjectById(a.subjectId)?.title ?? '');
   const typed = (state.cmssSubjects ?? []).find((x) => x.id === section.id)?.subjects ?? [];
   // Same name typed and tagged counts once; the tagged spelling wins.
-  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()].sort();
+  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()]
+    .sort((a, b) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base', numeric: true }));
   const source = drafts[id] ?? saved?.rows ?? [];
   const rows: Line[] = subjects.map((subject) => source.find((r) => r.subject === subject) ?? { subject, counts: Array(10).fill(0) });
   const done = rows.filter(encoded).length;

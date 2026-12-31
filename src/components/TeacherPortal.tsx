@@ -2,7 +2,7 @@ import { CmssSubjects } from './modules/CmssSubjects';
 import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
-import { Sf4Module, Sf4ManualInput } from './modules/Sf4Module';
+import { Sf4ManualInput } from './modules/Sf4Module';
 import { HomeDashboard } from './HomeDashboard';
 import { FinalGrades } from './FinalGrades';
 import { officialSubject } from '../utils/ecrWeights';
@@ -671,12 +671,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           ...(isShsCoordinator
             ? [
                 {
-                  id: 'lead-sf4',
-                  label: 'SF4 Monthly Report',
-                  icon: FileSpreadsheet,
-                  group: 'SHS Coordination (All Grades)',
-                },
-                {
                   id: 'lead-dll',
                   label: 'DLL Monitoring',
                   icon: FileSpreadsheet,
@@ -1276,7 +1270,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'lead-enrollment' && canViewEnrollment && (
         <MonthlyEnrollmentModule scopeGradeLevel={leadershipScopeGrade} />
       )}
-      {tab === 'lead-sf4' && isShsCoordinator && <Sf4Module />}
       {tab === 'lead-dll' && isShsCoordinator && (
         <DllMonitoringModule mode="coordinator" teacherId={teacherId} />
       )}
