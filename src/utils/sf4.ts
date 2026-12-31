@@ -1,6 +1,6 @@
 import { onePerSection } from './tracks';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { SchoolState, Learner } from '../types/school';
+import { SchoolState, Learner, SF4_MANUAL_KEYS } from '../types/school';
 import { monthAttendance } from './monthAttendance';
 import { principalName } from './signatories';
 
@@ -26,11 +26,26 @@ export interface Sf4Row {
   inPrev: Pair; inMonth: Pair;
   remarks: string;
   warning?: string;
+  manual?: boolean;
 }
 
 const sex = (l: Learner) => (l.gender === 'Male' ? 0 : 1);
 const zero = (): Pair => [0, 0];
 const gradeNo = (g: string) => Number(g.replace(/\D/g, '')) || 99;
+
+/** Months the adviser types in by hand: from the start of Term 2 up to the month before Term 3. */
+export function sf4ManualMonths(state: SchoolState): string[] {
+  const from = state.terms.find((t) => t.id === 'T2')?.startDate.slice(0, 7);
+  const until = state.terms.find((t) => t.id === 'T3')?.startDate.slice(0, 7);
+  if (!from || !until) return [];
+  const months: string[] = [];
+  for (let m = from; m < until && months.length < 12; ) {
+    months.push(m);
+    const [y, n] = m.split('-').map(Number);
+    m = n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`;
+  }
+  return months;
+}
 
 export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
   const info = state.sf4Staff ?? {};
@@ -92,6 +107,14 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
       row.daily = [Math.round((total[0] / data.days.length) * 100) / 100, Math.round((total[1] / data.days.length) * 100) / 100];
     } else {
       row.warning = !adviserId ? 'No adviser assigned' : data.submitted ? 'Submitted, but no daily marks' : 'Attendance not submitted';
+    }
+    // In Term 2, figures typed by the adviser replace the computed ones.
+    const typed = sf4ManualMonths(state).includes(month) ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
+    if (typed) {
+      SF4_MANUAL_KEYS.forEach((k) => { row[k] = typed[k]; });
+      row.remarks = typed.remarks;
+      row.warning = undefined;
+      row.manual = true;
     }
     return row;
   });

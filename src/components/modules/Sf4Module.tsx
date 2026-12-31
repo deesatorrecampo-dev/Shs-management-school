@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
-import { buildSf4Rows, fillSf4 } from '../../utils/sf4';
+import { buildSf4Rows, fillSf4, sf4ManualMonths } from '../../utils/sf4';
+import { Sf4Manual, SF4_MANUAL_KEYS } from '../../types/school';
 
 const FIELDS = [['position', 'Position title'], ['major', 'Major / specialization'], ['ancillary', 'Ancillary services'], ['residence', 'Residence']] as const;
 const input = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
@@ -60,7 +61,7 @@ export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff =
             <li key={r.sectionId} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
               <span className="font-bold">{r.section}<span className="font-normal text-[#506581]"> · {r.name || 'no adviser'}</span></span>
               <span className={r.warning ? 'font-bold text-rose-700' : 'font-bold text-emerald-700'}>
-                {r.warning ?? `Ready · ${r.registered![0] + r.registered![1]} registered`}
+                {r.warning ?? `Ready · ${r.registered![0] + r.registered![1]} registered${r.manual ? ' · typed by adviser' : ''}`}
                 {state.statusConfirmations?.[`${r.sectionId}|${month}`] ? '' : ' · status not yet confirmed'}
               </span>
             </li>
@@ -80,5 +81,141 @@ export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff =
         ))}
       </details>}
     </div>
+  );
+};
+
+const LINES: [keyof Omit<Sf4Manual, 'remarks'>, string, string][] = [
+  ['registered', 'Registered learners', 'As of end of the month'],
+  ['daily', 'Daily average attendance', 'Decimals are allowed'],
+  ['nlpaPrev', 'No Longer Participating (NLPA)', 'Total as of previous month'],
+  ['nlpaMonth', '', 'For this month'],
+  ['dropPrev', 'Dropped out', 'Total as of previous month'],
+  ['dropMonth', '', 'For this month'],
+  ['outPrev', 'Transferred out', 'Total as of previous month'],
+  ['outMonth', '', 'For this month'],
+  ['inPrev', 'Transferred in', 'Total as of previous month'],
+  ['inMonth', '', 'For this month'],
+];
+type Draft = Record<keyof Omit<Sf4Manual, 'remarks'>, [string, string]>;
+const CARRY = [['nlpaPrev', 'nlpaMonth'], ['dropPrev', 'dropMonth'], ['outPrev', 'outMonth'], ['inPrev', 'inMonth']] as const;
+const monthLabel = (m: string) => new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+/** The adviser types the SF4 figures of their own section for the Term 2 months. */
+export const Sf4ManualInput: React.FC<{ sectionId: string }> = ({ sectionId }) => {
+  const { state, getSectionName } = useSchool();
+  const months = sf4ManualMonths(state);
+  const now = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const [picked, setPicked] = useState('');
+  const month = months.includes(picked) ? picked : months.includes(now) ? now : months[months.length - 1];
+  if (!month) return <p className="gp-card p-5 text-sm">Set the Term 2 and Term 3 dates first.</p>;
+  const saved = state.sf4Manual?.[`${sectionId}|${month}`];
+
+  return (
+    <div className="space-y-4">
+      <section className="gp-card space-y-3 p-5">
+        <h1 className="text-xl font-extrabold text-[#0f2748]">SF4 Input · {getSectionName(sectionId)}</h1>
+        <p className="text-sm text-[#506581]">For Term 2 only. What you save here goes into School Form 4. From Term 3, the SF4 is filled automatically.</p>
+        <div className="flex flex-wrap gap-2">
+          {months.map((m) => (
+            <button key={m} type="button" aria-pressed={m === month} onClick={() => setPicked(m)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold ${m === month ? 'border-[#0f2748] bg-[#0f2748] text-white' : 'border-[#cfdceb] bg-white text-[#0f2748]'}`}>
+              {monthLabel(m)}{state.sf4Manual?.[`${sectionId}|${m}`] ? ' ✓' : ''}
+            </button>
+          ))}
+        </div>
+      </section>
+      {/* A new key reloads the boxes when the month, or the saved copy, changes. */}
+      <ManualForm key={`${sectionId}|${month}|${saved ? JSON.stringify(saved) : ''}`} sectionId={sectionId} month={month} />
+    </div>
+  );
+};
+
+const ManualForm: React.FC<{ sectionId: string; month: string }> = ({ sectionId, month }) => {
+  const { state, setSf4Manual, notify } = useSchool();
+  const key = `${sectionId}|${month}`;
+  const saved = state.sf4Manual?.[key];
+  const [draft, setDraft] = useState<Draft>(() => {
+    const text = (p: [number, number]): [string, string] => [String(p[0]), String(p[1])];
+    const blank = Object.fromEntries(SF4_MANUAL_KEYS.map((k) => [k, ['', '']])) as Draft;
+    if (saved) SF4_MANUAL_KEYS.forEach((k) => { blank[k] = text(saved[k]); });
+    else {
+      // Start with the class list count, and carry the totals of the last month typed in.
+      const auto = buildSf4Rows(state, month).find((r) => r.sectionId === sectionId);
+      if (auto?.registered) blank.registered = text(auto.registered);
+      const before = sf4ManualMonths(state).filter((m) => m < month && state.sf4Manual?.[`${sectionId}|${m}`]).pop();
+      const last = before ? state.sf4Manual![`${sectionId}|${before}`] : undefined;
+      if (last) CARRY.forEach(([prev, cur]) => { blank[prev] = text([last[prev][0] + last[cur][0], last[prev][1] + last[cur][1]]); });
+    }
+    return blank;
+  });
+  const [remarks, setRemarks] = useState(saved?.remarks ?? '');
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+  const pct = (i?: 0 | 1) => {
+    const sum = (p: [string, string]) => (i === undefined ? num(p[0]) + num(p[1]) : num(p[i]));
+    return sum(draft.registered) ? `${((sum(draft.daily) / sum(draft.registered)) * 100).toFixed(1)}%` : '—';
+  };
+
+  const save = () => {
+    if (draft.registered.some((v) => v === '') || draft.daily.some((v) => v === '')) {
+      notify('Type the registered learners and the daily average for male and female.', 'warning');
+      return;
+    }
+    if ([0, 1].some((i) => num(draft.daily[i]) > num(draft.registered[i]))) {
+      notify('The daily average cannot be higher than the registered learners.', 'warning');
+      return;
+    }
+    const value = { remarks: remarks.trim() } as Sf4Manual;
+    SF4_MANUAL_KEYS.forEach((k) => {
+      const clean = (v: string) => (k === 'daily' ? Math.round(num(v) * 100) / 100 : Math.floor(num(v)));
+      value[k] = [clean(draft[k][0]), clean(draft[k][1])];
+    });
+    setSf4Manual(key, value);
+    notify(`SF4 figures for ${monthLabel(month)} saved.`);
+  };
+
+  return (
+    <section className="gp-card space-y-3 p-4 sm:p-5">
+      <table className="w-full table-fixed text-sm text-[#0f2748]">
+        <thead>
+          <tr className="text-[11px] uppercase text-[#506581]">
+            <th className="w-[42%] py-1 text-left">SF4 item</th><th>Male</th><th>Female</th><th className="w-[16%]">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {LINES.map(([k, title, note], n) => (
+            <tr key={k} className="border-t border-[#eef2f8]">
+              <th scope="row" className="py-1.5 pr-2 text-left font-normal">
+                {title && <span className="block font-bold">{title}</span>}
+                <span className="block text-xs text-[#506581]">{note}</span>
+              </th>
+              {([0, 1] as const).map((i) => (
+                <td key={i} className="px-1 align-bottom">
+                  <input type="number" min={0} step={k === 'daily' ? '0.01' : '1'} inputMode={k === 'daily' ? 'decimal' : 'numeric'} placeholder="0"
+                    aria-label={`${title || LINES[n - 1][1]} ${note}, ${i ? 'female' : 'male'}`} value={draft[k][i]}
+                    onChange={(e) => setDraft((d) => ({ ...d, [k]: i ? [d[k][0], e.target.value] : [e.target.value, d[k][1]] }))}
+                    className="mb-1.5 w-full min-w-0 rounded-lg border border-[#a9b8cf] bg-white px-1 py-1.5 text-center text-sm" />
+                </td>
+              ))}
+              <td className="text-center align-middle font-extrabold">{Math.round((num(draft[k][0]) + num(draft[k][1])) * 100) / 100}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-[#eef2f8] font-extrabold">
+            <th scope="row" className="py-2 text-left">Percentage of attendance</th>
+            <td className="text-center text-xs">{pct(0)}</td><td className="text-center text-xs">{pct(1)}</td><td className="text-center text-xs">{pct()}</td>
+          </tr>
+        </tbody>
+      </table>
+      <label className="grid gap-1 text-xs font-bold text-[#0f2748]">
+        Remarks (name and reason of dropped, transferred or NLPA learners)
+        <textarea rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={input} />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={save} className="gp-btn-gold rounded-full px-5 py-2 text-xs font-extrabold">{saved ? 'Update' : 'Save'}</button>
+        {saved && (
+          <button type="button" onClick={() => window.confirm(`Remove the typed figures for ${monthLabel(month)}?`) && setSf4Manual(key, null)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">Remove</button>
+        )}
+        <span className="text-xs text-[#506581]">{saved ? 'Saved. SF4 uses these figures.' : 'Not saved yet.'}</span>
+      </div>
+    </section>
   );
 };

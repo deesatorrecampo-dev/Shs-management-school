@@ -4,7 +4,7 @@ import type { NavItem } from '../components/AppShell';
 // Folds related modules into one expandable item so the sidebar stays short.
 const FOLDERS = [
   { id: 'f-class', label: 'My Class', icon: Users, ids: ['adv-setup', 'adv-pins', 'status', 'parent-confirm'] },
-  { id: 'f-record', label: 'Grading', icon: ClipboardCheck, ids: ['record', 'feedback', 'post', 'adv-summary', 'adv-cmss', 'top'] },
+  { id: 'f-record', label: 'Grading', icon: ClipboardCheck, ids: ['record', 'feedback', 'post', 'adv-sf4', 'adv-summary', 'adv-cmss', 'top'] },
   { id: 'f-monitor', label: 'Learner Monitoring', icon: ShieldAlert, ids: ['adv-anecdotal', 'adv-behavior', 'adv-guidance', 'adv-medical', 'adv-jdvp'] },
   { id: 'f-sched', label: 'Schedule & Program', icon: CalendarDays, ids: ['schedule', 'adv-program'] },
   { id: 'f-chat', label: 'Messages', icon: MessagesSquare, ids: ['messages', 'faculty-chat'] },

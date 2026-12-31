@@ -2,7 +2,7 @@ import { CmssSubjects } from './modules/CmssSubjects';
 import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
-import { Sf4Module } from './modules/Sf4Module';
+import { Sf4Module, Sf4ManualInput } from './modules/Sf4Module';
 import { HomeDashboard } from './HomeDashboard';
 import { FinalGrades } from './FinalGrades';
 import { officialSubject } from '../utils/ecrWeights';
@@ -129,7 +129,8 @@ type TeacherTab =
   | 'lead-sf4'
   | 'lead-dll'
   | 'lead-jdvp'
-  | 'adv-jdvp';
+  | 'adv-jdvp'
+  | 'adv-sf4';
 
 interface TeacherPortalProps {
   teacherId: string;
@@ -692,6 +693,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           { id: 'adv-guidance', label: 'Guidance Reports', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           { id: 'adv-medical', label: 'Medical Requests', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           ...(isG12Adviser && !canViewJdvp ? [{ id: 'adv-jdvp', label: 'JDVP / NC II', icon: Briefcase, group: `My advisory: ${advisorySection.name}` }] : []),
+          { id: 'adv-sf4', label: 'SF4 Input (Term 2)', icon: FileSpreadsheet, group: `My advisory: ${advisorySection.name}` },
           {
             id: 'adv-program',
             label: 'Class Program',
@@ -761,7 +763,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
-    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule']],
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-sf4', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule']],
     ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'adv-cmss', 'f-chat', 'messages', 'faculty-chat']],
     ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
@@ -994,6 +996,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Class Program'
       : tab === 'adv-lis'
       ? 'LIS Requests'
+      : tab === 'adv-sf4'
+      ? 'SF4 Input (Term 2)'
       : tab === 'adv-cmss'
       ? 'CMSS Submission'
       : tab === 'adv-forms'
@@ -1213,6 +1217,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         <AdviserClassProgramModule teacherId={teacherId} />
       )}
       {tab === 'adv-lis' && advisorySection && <LisRequestsModule teacherId={teacherId} />}
+      {tab === 'adv-sf4' && advisorySection && <Sf4ManualInput sectionId={advisorySection.id} />}
       {tab === 'adv-cmss' && advisorySection && <CmssAdviser teacherId={teacherId} section={advisorySection} />}
       {tab === 'adv-forms' && advisorySection && (
         <AdviserSchoolFormsModule teacherId={teacherId} />

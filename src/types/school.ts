@@ -2,6 +2,10 @@ export type Role = 'admin' | 'teacher' | 'adviser' | 'learner';
 
 export type TermId = 'T1' | 'T2' | 'T3';
 
+/** SF4 columns an adviser can type in; each pair is [male, female]. */
+export const SF4_MANUAL_KEYS = ['registered', 'daily', 'nlpaPrev', 'nlpaMonth', 'dropPrev', 'dropMonth', 'outPrev', 'outMonth', 'inPrev', 'inMonth'] as const;
+export type Sf4Manual = Record<(typeof SF4_MANUAL_KEYS)[number], [number, number]> & { remarks: string };
+
 export type ComponentCategory = 'WW' | 'PT' | 'QA';
 
 export type GradingMode = 'deped_transmuted' | 'weighted_raw';
@@ -701,6 +705,8 @@ export interface SchoolState {
   statusConfirmations?: Record<string, { at: string; by: string }>;
   // SF4: transfer-in / NLPA month per learner, personnel details per teacher, report settings
   sf4Moves?: Record<string, { transferIn?: string; nlpa?: string }>;
+  // "<sectionId>|<YYYY-MM>" -> SF4 figures typed by the adviser (Term 2 only)
+  sf4Manual?: Record<string, Sf4Manual>;
   sf4Staff?: Record<string, { position?: string; major?: string; ancillary?: string; residence?: string }>;
   sf4Settings?: { district?: string; deaths?: Record<string, number> };
   // School Archives (Admin only)
