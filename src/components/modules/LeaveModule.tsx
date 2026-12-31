@@ -1,5 +1,5 @@
 import { leaveSigners, principalName } from '../../utils/signatories';
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Printer, Send, Trash2, X } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
 import { LeaveRequest, LeaveStatus } from '../../types/school';
@@ -16,7 +16,7 @@ const shortName = (full: string) => {
   const p = full.trim().split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
   return p[p.length - 1] ?? full;
 };
-const CAL_KEY = [['bg-[#14308f]', 'Selected'], ['bg-[#e8b93a]', 'Reserved'], ['bg-rose-300', 'Holiday']];
+const CAL_KEY = [['bg-[#1d4fc4]', 'Selected'], ['bg-[#e8b93a]', 'Reserved'], ['bg-[#d60000]', 'Holiday / Sunday']];
 const active = (r: LeaveRequest) => r.status !== 'cancelled' && r.status !== 'disapproved';
 
 const STATUS: Record<LeaveStatus, [string, string]> = {
@@ -75,22 +75,6 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
   const [level, setLevel] = useState('');
   const [printing, setPrinting] = useState<LeaveRequest | null>(null);
   const gradeLevel = level || myLevel;
-  // Height left under the calendar's starting point, so the whole month shows on a laptop.
-  const board = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const fit = () => {
-      const el = board.current;
-      if (!el) return;
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.setProperty('--fit', `${Math.max(360, window.innerHeight - top - 12)}px`);
-    };
-    fit();
-    void document.fonts?.ready.then(fit);
-    window.addEventListener('resize', fit);
-    const observer = new ResizeObserver(fit);
-    observer.observe(document.body);
-    return () => { window.removeEventListener('resize', fit); observer.disconnect(); };
-  }, []);
 
   const holidayOn = (day: string) =>
     (state.holidays ?? []).find((h) => h.noClass !== false && day >= h.date && day <= (h.endDate || h.date));
@@ -269,80 +253,77 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     </li>
   );
 
-  const approvals = (
+  const field = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-sm font-semibold text-[#0f2748]';
+
+  return (
+    <div className="gp-scheduler space-y-5">
+      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">Leave Scheduler</h1>
+          <p className="mt-1 text-sm text-[#5a6a86]">Pick dates, see who is already out, file, then print Form 6.</p>
+        </div>
+        <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
+      </header>
+
+      {forAction.length > 0 && (
         <section className="gp-card overflow-hidden border-2 border-amber-400 shadow-[0_0_0_4px_rgba(251,191,36,.25)]">
           <h2 className="flex items-center gap-2 bg-amber-100 px-5 py-3 text-sm font-extrabold uppercase text-amber-900">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-600" /> For your approval · {forAction.length}
           </h2>
           <ul className="divide-y divide-[#eef2f8]">{forAction.map(row)}</ul>
         </section>
-  );
+      )}
 
-  const field = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-sm font-semibold text-[#0f2748]';
-
-  return (
-    <div className="gp-scheduler space-y-5">
-      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7 lg:py-2">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">Leave Scheduler</h1>
-          <p className="mt-1 text-sm text-[#5a6a86] lg:hidden">Pick dates, see who is already out, file, then print Form 6.</p>
-        </div>
-        <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
-      </header>
-
-      {forAction.length > 0 && <div className="lg:hidden">{approvals}</div>}
-
-      <div ref={board} className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-        <section className="gp-card h-fit p-4 sm:p-6 lg:flex lg:h-[var(--fit)] lg:flex-col lg:p-3">
-          <div className="mb-3 flex items-center justify-between lg:mb-1">
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronLeft className="h-4 w-4" /></button>
-            <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#0f2748]">
+      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <section className="gp-card h-fit p-4 sm:p-6">
+          <div className="mb-2 flex items-stretch gap-1.5 font-display font-extrabold text-white">
+            <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronLeft className="h-5 w-5" /></button>
+            <div className="flex min-w-0 flex-1 items-center justify-center bg-[#d60000] py-2">
               <select aria-label="Month" value={month.getMonth()} onChange={(e) => setMonth(new Date(month.getFullYear(), Number(e.target.value), 1))}
-                className="rounded-xl border border-[#cfdceb] bg-white px-3 py-1.5">
-                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i}>{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
+                className="min-w-0 cursor-pointer appearance-none bg-transparent text-center text-2xl uppercase tracking-wide text-white sm:text-4xl">
+                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i} className="text-base text-[#0f2748]">{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
               </select>
-              {month.getFullYear()}
             </div>
-            <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronRight className="h-4 w-4" /></button>
+            <div className="flex items-center bg-[#08348c] px-2 text-lg sm:px-4 sm:text-3xl">{month.getFullYear()}</div>
+            <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronRight className="h-5 w-5" /></button>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5 lg:min-h-0 lg:flex-1 lg:auto-rows-fr lg:grid-rows-[auto] lg:gap-1">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} className="pb-2 lg:pb-0 text-[11px] font-bold uppercase tracking-wider text-[#5a6a86]">{d}</div>
+          <div className="grid grid-cols-7 gap-1 border-2 border-[#08348c] bg-[#08348c] p-1 text-center">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, n) => (
+              <div key={d} className={`rounded-md bg-white py-1 text-xs font-black uppercase sm:text-base ${n === 0 ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{d}</div>
             ))}
             {cells.map((day, i) => {
-              if (!day) return <div key={`e${i}`} />;
+              if (!day) return <div key={`e${i}`} className="rounded-md bg-white" />;
               const out = onDay(day);
-              const weekend = [0, 6].includes(new Date(`${day}T12:00:00`).getDay());
+              const sunday = new Date(`${day}T12:00:00`).getDay() === 0;
               const holiday = holidayOn(day);
               const chosen = picked.includes(day);
               return (
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
-                  className={`flex min-h-12 min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl p-0.5 sm:min-h-16 sm:p-1 lg:min-h-0 text-sm font-bold transition ${
-                    chosen ? 'bg-gradient-to-b from-[#2a5fb5] to-[#14308f] text-white shadow-[0_6px_14px_rgba(20,48,143,.35)]'
-                    : holiday ? 'bg-rose-50 text-rose-500'
-                    : weekend ? 'text-slate-400'
-                    : out.length ? 'bg-[#fdf3d3] text-[#0f2748] hover:bg-[#fbeab0]'
-                    : 'bg-[#f5f8fd] text-[#0f2748] hover:bg-[#e8effb]'
-                  } ${day === today ? 'ring-2 ring-[#d9a21b]' : ''}`}>
-                  <span className="block">{Number(day.slice(8))}</span>
+                  className={`flex min-h-20 min-w-0 flex-col items-center justify-start rounded-md p-0.5 font-bold transition sm:min-h-24 ${
+                    chosen ? 'bg-[#1d4fc4] text-white'
+                    : out.length ? 'bg-[#fdf3d3] hover:bg-[#fbeab0]'
+                    : 'bg-white hover:bg-[#e8effb]'
+                  } ${day === today ? 'ring-4 ring-inset ring-[#e8b93a]' : ''}`}>
+                  <span className={`block text-2xl font-black leading-tight sm:text-4xl ${chosen ? 'text-white' : sunday || holiday ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{Number(day.slice(8))}</span>
+                  {holiday && <span className={`block w-full truncate text-[9px] leading-3 ${chosen ? 'text-white' : 'text-[#d60000]'}`}>{holiday.name}</span>}
                   {out.slice(0, 2).map((r) => (
-                    <span key={r.id} className="mt-0.5 block w-full truncate rounded-md bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
+                    <span key={r.id} className="mt-0.5 block w-full truncate rounded bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
                       {shortName(getTeacherName(r.teacherId))}
                     </span>
                   ))}
-                  {out.length > 2 && <span className="text-[10px] leading-4">+{out.length - 2} more</span>}
+                  {out.length > 2 && <span className={`text-[10px] leading-4 ${chosen ? 'text-white' : 'text-[#0f2748]'}`}>+{out.length - 2} more</span>}
                 </button>
               );
             })}
           </div>
-          <div className="mt-4 flex flex-wrap justify-center gap-4 lg:mt-1 text-[11px] font-semibold text-[#5a6a86]">
+          <div className="mt-4 flex flex-wrap justify-center gap-4 text-[11px] font-semibold text-[#5a6a86]">
             {CAL_KEY.map(([color, label]) => (
               <span key={label} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-full ${color}`} />{label}</span>
             ))}
           </div>
           {viewDay && (
-            <div className="mt-3 rounded-2xl bg-[#f3f8ff] px-4 py-3 lg:mt-1 lg:max-h-16 lg:overflow-y-auto lg:py-1 text-xs text-[#334b6b]">
+            <div className="mt-3 rounded-2xl bg-[#f3f8ff] px-4 py-3 text-xs text-[#334b6b]">
               <strong className="text-[#0f2748]">{nice(viewDay)}</strong>
               {holidayOn(viewDay) && ` · ${holidayOn(viewDay)!.name}`}
               {onDay(viewDay).length === 0 ? ' · No one is on leave.' : (
@@ -356,8 +337,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
           )}
         </section>
 
-        <div className="min-w-0 space-y-5 lg:max-h-[var(--fit)] lg:overflow-y-auto">
-        {forAction.length > 0 && <div className="hidden lg:block">{approvals}</div>}
+        <div className="min-w-0 space-y-5">
         {!isAdmin && (
           <section className="gp-card h-fit space-y-3 p-5">
             <h2 className="font-display text-base font-extrabold text-[#0f2748]">File a leave</h2>

@@ -12,7 +12,7 @@ const encoded = (r: Line) => Boolean(r.skipped) || r.counts.some((n) => n > 0);
 
 /** End-of-term CMSS entry by the class adviser. Subjects come from the section's class records. */
 export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({ teacherId, section }) => {
-  const { state, activeTerm, saveCmss, getSubjectById, notify } = useSchool();
+  const { state, activeTerm, saveCmss, getSubjectById } = useSchool();
   const [term, setTerm] = useState<TermId>(activeTerm);
   const [drafts, setDrafts] = useState<Record<string, Line[]>>({});
   const [message, setMessage] = useState('');
@@ -24,7 +24,8 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   const tagged = state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => getSubjectById(a.subjectId)?.title ?? '');
   const typed = (state.cmssSubjects ?? []).find((x) => x.id === section.id)?.subjects ?? [];
   // Same name typed and tagged counts once; the tagged spelling wins.
-  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()].sort();
+  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()]
+    .sort((a, b) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base', numeric: true }));
   const source = drafts[id] ?? saved?.rows ?? [];
   const rows: Line[] = subjects.map((subject) => source.find((r) => r.subject === subject) ?? { subject, counts: Array(10).fill(0) });
   const done = rows.filter(encoded).length;
@@ -37,27 +38,12 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
     setMessage('');
   };
 
-  // Every offered, encoded subject should have the same number of male and female learners.
-  const sum = (counts: number[], g?: 0 | 1) => counts.reduce((s, n, k) => (g === undefined || k % 2 === g ? s + n : s), 0);
-  const tally = (r: Line) => `M ${sum(r.counts, 0)} · F ${sum(r.counts, 1)} · Total ${sum(r.counts)}`;
-  const offered = rows.filter((r) => !r.skipped && encoded(r));
-  const groups = offered.map(tally);
-  // The figures that most subjects agree on. On a tie, the total that matches the enrolment wins.
-  const score = (t: string) => groups.filter((x) => x === t).length + (t.endsWith(`Total ${enrolled}`) ? 0.5 : 0);
-  const usual = [...groups].sort((x, y) => score(y) - score(x))[0] ?? '';
-  const odd = new Set(offered.filter((r) => tally(r) !== usual).map((r) => r.subject));
-  const offEnrolled = enrolled > 0 && offered.some((r) => sum(r.counts) !== enrolled);
-  const mismatch = [
-    ...(odd.size ? [`Most subjects: ${usual}`, ...offered.filter((r) => odd.has(r.subject)).map((r) => `${r.subject}: ${tally(r)}`)] : []),
-    ...(offEnrolled ? [`Enrolled is ${enrolled}, but these totals differ: ${offered.filter((r) => sum(r.counts) !== enrolled).map((r) => `${r.subject} (${sum(r.counts)})`).join(', ')}`] : []),
-  ].join('\n');
-
   const save = (status: CmssEntry['status']) => {
     if (status === 'Submitted') {
       const missing = rows.filter((r) => !encoded(r));
       if (missing.length) return setMessage(`Still to encode: ${missing.map((r) => r.subject).join(', ')}.`);
       if (rows.every((r) => r.skipped)) return setMessage('Encode at least one subject.');
-      if (!window.confirm(`${mismatch ? `The learner numbers do not match:\n${mismatch}\n\n` : ''}Submit the ${term} CMSS of ${section.name}?`)) return;
+      if (!window.confirm(`Submit the ${term} CMSS of ${section.name}?`)) return;
     }
     saveCmss({
       id, sectionId: section.id, sectionName: section.name, gradeLevel: section.gradeLevel,
@@ -65,7 +51,6 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
       rows, status, updatedAt: new Date().toISOString(),
     });
     setDrafts((d) => { const { [id]: _, ...rest } = d; return rest; });
-    if (mismatch) notify('CMSS check: the number of learners is not consistent. Please review the highlighted figures.', 'warning');
     if (status === 'Submitted') setThanks(true);
     else setMessage('Draft saved. It is not yet submitted.');
   };
@@ -73,12 +58,6 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
       <aside className="space-y-3 lg:sticky lg:top-24 lg:order-2">
-        {mismatch && (
-          <div role="alert" className="whitespace-pre-line break-words rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs text-amber-900">
-            <b className="block">⚠ Number of learners is not consistent</b>
-            {mismatch}
-          </div>
-        )}
         <div className="rounded-xl border border-[#d9e1ec] bg-white p-4">
           <div className="flex items-baseline justify-between text-[#0f2748]">
             <span className="text-xs font-extrabold uppercase tracking-wide">Encoding progress</span>
@@ -123,10 +102,9 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
         {!rows.length && <p className="rounded-xl border border-[#d9e1ec] bg-white p-6 text-center text-sm text-[#5a6a86]">No subjects for this section yet. Please ask the Admin or your Grade Leader.</p>}
 
         {rows.map((r, i) => {
-          const total = sum(r.counts);
-          const flagged = odd.has(r.subject);
+          const total = r.counts.reduce((s, n) => s + n, 0);
           return (
-            <div key={`${id}-${r.subject}`} className={`rounded-xl border bg-white p-3 ${flagged ? 'border-2 border-amber-400' : 'border-[#d9e1ec]'}`}>
+            <div key={`${id}-${r.subject}`} className="rounded-xl border border-[#d9e1ec] bg-white p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[#0f2748]">{encoded(r) ? '✓ ' : ''}{r.subject}</h3>
                 <label className="flex items-center gap-1.5 text-xs font-bold text-[#5a6a86]">
@@ -154,9 +132,8 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
                       </div>
                     ))}
                   </div>
-                  <div className={`mt-2 break-words text-right text-xs font-extrabold ${flagged || (total > enrolled && enrolled) ? 'text-rose-700' : 'text-[#0f2748]'}`}>
-                    {tally(r)}
-                    {encoded(r) && flagged ? ' (not the same as the other subjects, please check)' : encoded(r) && enrolled > 0 && total !== enrolled ? ` (enrolled is ${enrolled})` : ''}
+                  <div className={`mt-2 text-right text-xs font-extrabold ${total > enrolled && enrolled ? 'text-rose-700' : 'text-[#0f2748]'}`}>
+                    Total: {total}{total > enrolled && enrolled ? ` (more than the ${enrolled} enrolled, please check)` : ''}
                   </div>
                 </>
               )}

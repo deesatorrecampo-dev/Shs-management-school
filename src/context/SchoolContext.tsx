@@ -57,8 +57,8 @@ import {
   TrackConfig,
   LeaveRequest,
   LisRequest,
-  Sf4Manual,
   CmssEntry,
+  Sf4Manual,
 } from '../types/school';
 import { createSeedState, STORAGE_KEY } from '../data/seedData';
 import {
@@ -400,8 +400,8 @@ interface SchoolContextValue {
   }) => void;
   reviewDllSubmission: (id: string, remarks?: string) => void;
   setSf4Move: (learnerId: string, key: 'transferIn' | 'nlpa', month: string) => void;
+  setSf4Manual: (key: string, value: Sf4Manual | null) => void;
   setSf4Staff: (teacherId: string, key: 'position' | 'major' | 'ancillary' | 'residence', value: string) => void;
-  setSf4Manual: (key: string, entry: Sf4Manual | null) => void;
   setSf4Settings: (patch: { district?: string; deaths?: Record<string, number> }) => void;
   setDllStatus: (teacherId: string, termId: TermId, weekNumber: number, status: DllSubmission['status'] | 'none') => void;
   notifyMissingDllTeachers: (termId: TermId, weekNumber: number, teacherIds: string[]) => void;
@@ -4683,17 +4683,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const setSf4Move = useCallback((learnerId: string, key: 'transferIn' | 'nlpa', month: string) => {
     setState((prev) => ({ ...prev, sf4Moves: { ...prev.sf4Moves, [learnerId]: { ...prev.sf4Moves?.[learnerId], [key]: month } } }));
   }, []);
-  const setSf4Staff = useCallback((teacherId: string, key: 'position' | 'major' | 'ancillary' | 'residence', value: string) => {
-    setState((prev) => ({ ...prev, sf4Staff: { ...prev.sf4Staff, [teacherId]: { ...prev.sf4Staff?.[teacherId], [key]: value } } }));
-  }, []);
-  const setSf4Manual = useCallback((key: string, entry: Sf4Manual | null) => {
+  const setSf4Manual = useCallback((key: string, value: Sf4Manual | null) => {
     setState((prev) => {
       const next = { ...prev.sf4Manual };
-      if (entry) next[key] = entry; else delete next[key];
+      if (value) next[key] = value;
+      else delete next[key];
       return { ...prev, sf4Manual: next };
     });
   }, []);
-
+  const setSf4Staff = useCallback((teacherId: string, key: 'position' | 'major' | 'ancillary' | 'residence', value: string) => {
+    setState((prev) => ({ ...prev, sf4Staff: { ...prev.sf4Staff, [teacherId]: { ...prev.sf4Staff?.[teacherId], [key]: value } } }));
+  }, []);
   const setSf4Settings = useCallback((patch: { district?: string; deaths?: Record<string, number> }) => {
     setState((prev) => ({ ...prev, sf4Settings: { ...prev.sf4Settings, ...patch, deaths: { ...prev.sf4Settings?.deaths, ...patch.deaths } } }));
   }, []);
@@ -5158,9 +5158,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setLearnerStatus,
         setDllStatus,
         setSf4Move,
+        setSf4Manual,
         setSf4Staff,
         setSf4Settings,
-        setSf4Manual,
         addGradeApprovalComment,
         getLearnerStatusForTerm,
         isLearnerExcludedInTerm,
