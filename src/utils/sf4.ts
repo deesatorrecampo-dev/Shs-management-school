@@ -1,6 +1,6 @@
 import { onePerSection } from './tracks';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { SchoolState, Learner, SF4_MANUAL_KEYS } from '../types/school';
+import { SchoolState, Learner } from '../types/school';
 import { monthAttendance } from './monthAttendance';
 import { principalName } from './signatories';
 
@@ -26,33 +26,11 @@ export interface Sf4Row {
   inPrev: Pair; inMonth: Pair;
   remarks: string;
   warning?: string;
-  manual?: boolean;
 }
 
 const sex = (l: Learner) => (l.gender === 'Male' ? 0 : 1);
 const zero = (): Pair => [0, 0];
 const gradeNo = (g: string) => Number(g.replace(/\D/g, '')) || 99;
-
-/** Months the adviser types in by hand: from the start of Term 2 up to the month before Term 3. */
-export function sf4ManualMonths(state: SchoolState): string[] {
-  const from = state.terms.find((t) => t.id === 'T2')?.startDate.slice(0, 7);
-  const until = state.terms.find((t) => t.id === 'T3')?.startDate.slice(0, 7);
-  if (!from || !until) return [];
-  const months: string[] = [];
-  for (let m = from; m < until && months.length < 12; ) {
-    months.push(m);
-    const [y, n] = m.split('-').map(Number);
-    m = n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`;
-  }
-  return months;
-}
-
-/** Manual months up to this month that still have no typed figures. */
-export function sf4Due(state: SchoolState, sectionId: string): string[] {
-  if (!state.learners.some((l) => l.sectionId === sectionId)) return [];
-  const now = new Date().toLocaleDateString('en-CA').slice(0, 7);
-  return sf4ManualMonths(state).filter((m) => m <= now && !state.sf4Manual?.[`${sectionId}|${m}`]);
-}
 
 export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
   const info = state.sf4Staff ?? {};
@@ -86,18 +64,10 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     const registered = zero();
     const remarks: string[] = [];
     const data = monthAttendance(state, sec.id, month);
-    // The last month the adviser typed before this one. Its totals carry forward.
-    const lastMonth = sf4ManualMonths(state).filter((m) => m < month && state.sf4Manual?.[`${sec.id}|${m}`]).pop();
-    const since = { nlpaPrev: zero(), dropPrev: zero(), outPrev: zero(), inPrev: zero() };
     data.learners.forEach(({ learner: l, left, joined, nlpa, counted }) => {
       const s = sex(l);
       const who = `${l.lastName}, ${l.firstName.charAt(0)}.`;
       if (counted) registered[s] += 1;
-      // Changes recorded in the system after the typed month and before this one.
-      const between = (m?: string) => Boolean(lastMonth && m && m > lastMonth && m < month);
-      if (left && between(left.month)) since[left.kind === 'dropped' ? 'dropPrev' : 'outPrev'][s] += 1;
-      if (between(joined)) since.inPrev[s] += 1;
-      if (between(nlpa)) since.nlpaPrev[s] += 1;
       if (left) {
         const dropped = left.kind === 'dropped';
         (left.month < month ? (dropped ? row.dropPrev : row.outPrev) : dropped ? row.dropMonth : row.outMonth)[s] += 1;
@@ -115,43 +85,16 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     row.registered = registered;
     row.remarks = remarks.join('; ');
 
-    // Up to Term 2 SF4 waits for the adviser's submission. From Term 3 the daily attendance goes straight in.
-    const live = month >= (state.terms.find((t) => t.id === 'T3')?.startDate.slice(0, 7) ?? '9999');
-    if (live && !data.submitted && data.days.length) row.warning = 'Live from daily attendance, not yet submitted';
-    if ((live || data.submitted) && data.days.length) {
+    // SF4 takes a section only after its adviser's attendance was submitted.
+    if (data.submitted && data.days.length) {
       const total = zero();
       data.days.forEach((d) => data.learners.forEach((l) => { if (data.isPresent(l, d)) total[sex(l.learner)] += 1; }));
       row.daily = [Math.round((total[0] / data.days.length) * 100) / 100, Math.round((total[1] / data.days.length) * 100) / 100];
     } else {
       row.warning = !adviserId ? 'No adviser assigned' : data.submitted ? 'Submitted, but no daily marks' : 'Attendance not submitted';
     }
-    // No learners left in the class list: typed and carried figures no longer apply.
-    if (!state.learners.some((l) => l.sectionId === sec.id)) {
-      row.daily = zero();
-      row.warning = 'No learners in the class list';
-      return row;
-    }
-    // Counts saved in Monthly Enrollment are the registered learners here too.
-    const enrolled = state.monthlyEnrollments?.find((m) => m.monthKey === month && m.sectionId === sec.id);
-    if (enrolled) {
-      row.registered = [
-        Math.max(0, enrolled.maleEnrolled + enrolled.maleTransferIn - enrolled.maleTransferOut - enrolled.maleDropped),
-        Math.max(0, enrolled.femaleEnrolled + enrolled.femaleTransferIn - enrolled.femaleTransferOut - enrolled.femaleDropped),
-      ];
-    }
-    // In Term 2, figures typed by the adviser replace the computed ones.
-    const typed = sf4ManualMonths(state).includes(month) ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
-    if (typed) {
-      SF4_MANUAL_KEYS.forEach((k) => { row[k] = typed[k]; });
-      row.remarks = typed.remarks;
-      row.warning = undefined;
-      row.manual = true;
-    } else if (lastMonth) {
-      const last = state.sf4Manual![`${sec.id}|${lastMonth}`];
-      ([['nlpaPrev', 'nlpaMonth'], ['dropPrev', 'dropMonth'], ['outPrev', 'outMonth'], ['inPrev', 'inMonth']] as const).forEach(([prev, cur]) => {
-        row[prev] = [0, 1].map((i) => last[prev][i] + last[cur][i] + since[prev][i]) as Pair;
-      });
-    }
+    const manual = state.sf4Manual?.[`${sec.id}|${month}`];
+    if (manual) Object.assign(row, manual, { warning: undefined, remarks: manual.remarks ?? '' });
     return row;
   });
 
@@ -204,9 +147,9 @@ const BLOCKS: [string, keyof Sf4Row, keyof Sf4Row][] = [
   ['Q', 'nlpaPrev', 'nlpaMonth'], ['Z', 'dropPrev', 'dropMonth'], ['AI', 'outPrev', 'outMonth'], ['AR', 'inPrev', 'inMonth'],
 ];
 
-function dataRow(row: Sf4Row, n: number, tpl: ReturnType<typeof parseRow>, showGrade: boolean) {
+function dataRow(row: Sf4Row, n: number, tpl: ReturnType<typeof parseRow>) {
   const v: Record<string, Val> = {
-    A: showGrade ? row.grade.toUpperCase() : '', B: row.section, C: row.name, D: row.position, E: row.major, F: row.ancillary, G: row.residence, BA: row.remarks,
+    A: row.grade.toUpperCase(), B: row.section, C: row.name, D: row.position, E: row.major, F: row.ancillary, G: row.residence, BA: row.remarks,
   };
   const sum = (a: string, b: string, total: number | '') => ({ f: `${a}${n}+${b}${n}`, v: total });
   if (row.registered) {
@@ -250,7 +193,7 @@ export interface Sf4Header {
 
 export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Header): Uint8Array {
   const files = unzipSync(template);
-  const path = 'xl/worksheets/sheet1.xml';
+  const path = 'xl/worksheets/sheet4.xml';
   let xml = strFromU8(files[path]);
   const rows = buildSf4Rows(state, header.month);
 
@@ -260,25 +203,14 @@ export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Hea
 
   const first = 8;
   const count = Math.max(rows.length, 1);
-  // Column A shows each grade once, merged down its block, as in the official form.
-  const starts = rows.map((r, i) => i === 0 || rows[i - 1].grade !== r.grade);
-  const dataXml = rows.map((r, i) => {
-    const tplNo = i === rows.length - 1 ? 19 : starts[i] ? 8 : starts[i + 1] ? 13 : 9;
-    return dataRow(r, first + i, get(tplNo), starts[i]);
-  });
+  const dataXml = rows.map((r, i) => dataRow(r, first + i, get(i === rows.length - 1 ? 25 : 8)));
   if (!dataXml.length) dataXml.push(tplRows.get(8)!);
-  const gradeMerges: string[] = [];
-  starts.forEach((isStart, i) => {
-    if (!isStart) return;
-    let end = i;
-    while (end + 1 < rows.length && !starts[end + 1]) end += 1;
-    if (end > i) gradeMerges.push(`A${first + i}:A${first + end}`);
-  });
 
   // Summary block: one line per grade level, then non-graded and the grand total.
   const grades = [...new Set(['Grade 11', 'Grade 12', ...state.sections.map((s) => s.gradeLevel)])].sort((a, b) => gradeNo(a) - gradeNo(b));
   const last = first + count - 1;
-  const titleRow = last + 1;
+  const spacer = [26, 27].map((old, i) => openRow(get(old).open, last + 1 + i) + Object.entries(get(old).cells).map(([c, x]) => x.replace(/ r="[A-Z]+\d+"/, ` r="${c}${last + 1 + i}"`)).join('') + '</row>');
+  const titleRow = last + 3;
   const gradeStart = titleRow + 1;
   const nonGraded = gradeStart + grades.length;
   const total = nonGraded + 1;
@@ -325,7 +257,7 @@ export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Hea
     const n = gradeStart + i;
     const idx = rows.map((r, k) => (r.grade === g && r.sectionId ? k : -1)).filter((k) => k >= 0);
     const range = (c: string) => (idx.length ? `${c}${first + idx[0]}:${c}${first + idx[idx.length - 1]}` : '');
-    return summaryRow(i === 0 ? 21 : 22, n, g.toUpperCase(), (c) => {
+    return summaryRow(i === 0 ? 29 : 30, n, g.toUpperCase(), (c) => {
       if (!sumCols.includes(c)) return undefined;
       if (isPct(c)) {
         const { a, b, f } = pctOf(c, n);
@@ -337,8 +269,8 @@ export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Hea
       return { f: idx.length ? `SUM(${range(c)})` : '0', v: value };
     });
   });
-  const zeroRow = summaryRow(23, nonGraded, 'TOTAL FOR  NON-GRADED', (c) => (colNo(c) >= colNo('H') && colNo(c) <= colNo('P') ? 0 : undefined));
-  const grand = summaryRow(24, total, 'TOTAL', (c) => {
+  const zeroRow = summaryRow(31, nonGraded, 'TOTAL FOR  NON-GRADED', (c) => (colNo(c) >= colNo('H') && colNo(c) <= colNo('P') ? 0 : undefined));
+  const grand = summaryRow(32, total, 'TOTAL', (c) => {
     if (!sumCols.includes(c)) return undefined;
     if (isPct(c)) {
       const { a, b, f } = pctOf(c, total);
@@ -351,47 +283,42 @@ export function fillSf4(template: Uint8Array, state: SchoolState, header: Sf4Hea
   });
 
   // Signature / mortality rows move down with the table.
-  const delta = total - 24;
+  const delta = total - 32;
   const monthName = new Date(`${header.month}-15`).toLocaleDateString('en-US', { month: 'long' }).toUpperCase();
   const fixed: Record<string, Val> = {
-    D26: header.deathsPrev, F26: monthName, G26: header.deathsMonth, L26: header.deathsPrev + header.deathsMonth,
-    AF26: principalName(state).toUpperCase(),
+    D34: header.deathsPrev, F34: monthName, G34: header.deathsMonth, L34: header.deathsPrev + header.deathsMonth,
+    AF34: principalName(state).toUpperCase(),
     D3: Number(state.meta.schoolId) || state.meta.schoolId, H3: state.meta.region, U3: state.meta.division.toUpperCase(), AO3: header.district,
     D4: state.meta.name.toUpperCase(), U4: state.meta.schoolYear,
-    AO4: monthName,
+    AO4: Date.parse(`${header.month}-01T00:00:00Z`) / 86400000 + 25569,
   };
   const put = (rowXml: string) => rowXml.replace(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g, (whole, ref: string, attrs: string) => {
-    const old = ref.replace(/\d+/, (d) => String(Number(d) >= 25 + delta ? Number(d) - delta : Number(d)));
+    const old = ref.replace(/\d+/, (d) => String(Number(d) >= 33 + delta ? Number(d) - delta : Number(d)));
     if (!(old in fixed)) return whole;
-    // G26 is formatted as a date in the template; use the number style of D26.
-    const style = / s="(\d+)"/.exec(old === 'G26' ? tplRows.get(26)!.match(/<c r="D26"[^>]*>/)![0] : attrs)?.[1] ?? '';
-    return cell(ref, style, fixed[old]);
+    const style = / s="(\d+)"/.exec(attrs)?.[1] ?? '';
+    // G34 is formatted as a time in the template; use the number style next to it.
+    return cell(ref, old === 'G34' ? / s="(\d+)"/.exec(tplRows.get(34)!.match(/<c r="D34"[^>]*>/)![0])![1] : style, fixed[old]);
   });
-  const tail = [...tplRows.keys()].filter((n) => n >= 25).map((n) =>
+  const tail = [...tplRows.keys()].filter((n) => n >= 33).map((n) =>
     put(tplRows.get(n)!.replace(/(<row r="|<c r="[A-Z]+)(\d+)/g, (_, p: string, d: string) => `${p}${Number(d) + delta}`)));
   const head = [...tplRows.keys()].filter((n) => n < first).map((n) => put(tplRows.get(n)!));
 
-  const body = [...head, ...dataXml, summaryRow(20, titleRow, 'SENIORHIGHSCHOOL', () => undefined), ...summaries, zeroRow, grand, ...tail].join('');
+  const body = [...head, ...dataXml, ...spacer, summaryRow(28, titleRow, 'SENIORHIGHSCHOOL', () => undefined), ...summaries, zeroRow, grand, ...tail].join('');
   xml = xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, () => `<sheetData>${body}</sheetData>`);
 
   // Merged cells: keep the header, move the footer, rebuild the summary labels.
   const merges = [...xml.matchAll(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"\/>/g)].flatMap(([, a, r1, b, r2]) => {
     const n = Number(r1);
     if (n < first) return [`${a}${r1}:${b}${r2}`];
-    if (n >= 25) return [`${a}${n + delta}:${b}${Number(r2) + delta}`];
+    if (n >= 33) return [`${a}${n + delta}:${b}${Number(r2) + delta}`];
     return [];
   });
-  merges.push(...gradeMerges, `A${titleRow}:C${titleRow}`, ...grades.map((_, i) => `A${gradeStart + i}:G${gradeStart + i}`), `A${nonGraded}:G${nonGraded}`, `A${total}:G${total}`);
+  merges.push(`A${titleRow}:C${titleRow}`, ...grades.map((_, i) => `A${gradeStart + i}:G${gradeStart + i}`), `A${nonGraded}:G${nonGraded}`, `A${total}:G${total}`);
   xml = xml.replace(/<mergeCells[\s\S]*<\/mergeCells>/, `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`)
-    .replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:BB${32 + delta}"/>`);
+    .replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:BB${40 + delta}"/>`);
 
   styleXml = styleXml.replace(/<cellXfs[^>]*>[\s\S]*?<\/cellXfs>/, () => `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>`);
   files['xl/styles.xml'] = strToU8(styleXml);
   files[path] = strToU8(xml);
-  // The calculation chain lists the template's old formula cells; Excel rebuilds it.
-  delete files['xl/calcChain.xml'];
-  for (const p of ['[Content_Types].xml', 'xl/_rels/workbook.xml.rels']) {
-    files[p] = strToU8(strFromU8(files[p]).replace(/<(Override|Relationship) [^>]*calcChain[^>]*\/>/g, ''));
-  }
   return zipSync(files);
 }
