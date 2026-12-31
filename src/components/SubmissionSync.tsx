@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Settings } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
-import { sf4Due } from '../utils/sf4';
+import { sf4Due, sf4ManualMonths } from '../utils/sf4';
 
 const ITEMS = [['dll', 'DLL'], ['attendance', 'Attendance'], ['sf4', 'SF4 manual input (Term 2)'], ['cmss', 'CMSS'], ['lis', 'LIS Requests'], ['medical', 'Medical requests']] as const;
 export type SubmissionKey = (typeof ITEMS)[number][0];
@@ -32,6 +32,25 @@ export const SyncedCard: React.FC<{ title: string; detail: string; onOpen: () =>
     <div className="text-sm text-[#506581]">{detail}</div>
   </button>
 );
+
+/** The adviser's SF4 manual input, always listed during the manual months so it never silently disappears. */
+export const Sf4StatusCard: React.FC<{ sectionId: string; onOpen: () => void }> = ({ sectionId, onOpen }) => {
+  const { state, getSectionName } = useSchool();
+  const shown = useSubmissionShown();
+  const months = sf4ManualMonths(state);
+  const due = sf4Due(state, sectionId);
+  const current = months.includes(new Date().toLocaleDateString('en-CA').slice(0, 7));
+  if (!shown('sf4') || !months.length || (!current && !due.length)) return null;
+  const empty = !state.learners.some((l) => l.sectionId === sectionId);
+  const names = due.map((m) => new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })).join(', ');
+  const done = !empty && !due.length;
+  return (
+    <button type="button" onClick={onOpen} className={`gp-card block w-full border-l-4 p-4 text-left ${done ? 'border-l-emerald-600' : 'border-l-amber-500'}`}>
+      <div className="text-base font-extrabold text-[#0f2748]">SF4 manual input · {getSectionName(sectionId)}</div>
+      <div className="text-sm text-[#506581]">{empty ? 'No learners in the class list yet' : done ? '✓ Saved up to this month. Tap to view or update.' : `Not yet typed: ${names}`}</div>
+    </button>
+  );
+};
 
 export const SubmissionSettings: React.FC = () => {
   const { state, updateSchoolMeta } = useSchool();

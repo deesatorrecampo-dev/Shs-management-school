@@ -13,7 +13,7 @@ import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { LisNotices, useLisNotes } from './LisNotices';
-import { SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
+import { Sf4StatusCard, SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { ChatBubble } from './ChatBubble';
 import { DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
@@ -1141,7 +1141,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               </p>
             )}
             {showSubmission('lis') && <LisNotices notes={lisNotes.filter((n) => !n.id.startsWith('sf4-'))} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} />}
-            {synced.sf4.map((s) => <SyncedCard key={s.id} title={`SF4 manual input · ${s.name}`} detail="Term 2 figures not yet typed" onOpen={() => setTab('adv-sf4')} />)}
+            {advisorySection && <Sf4StatusCard sectionId={advisorySection.id} onOpen={() => setTab('adv-sf4')} />}
             {synced.cmss.map((s) => <SyncedCard key={s.id} title={`CMSS · ${s.name}`} detail={`${activeTerm} not yet submitted`} onOpen={() => setTab('adv-cmss')} />)}
             {showSubmission('attendance') && perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
               <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} hideSubmittedInManualMonths />

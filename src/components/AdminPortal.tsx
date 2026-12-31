@@ -419,7 +419,6 @@ export const AdminPortal: React.FC = () => {
               <span aria-hidden="true">📥</span> Submissions
             </h2>
             <SubmissionSettings />
-            {synced.sf4.length > 0 && <SyncedCard title={`${synced.sf4.length} section(s) with no SF4 manual input`} detail={synced.sf4.map((x) => x.name).join(', ')} onOpen={() => setTab('lead-sf4')} />}
             {synced.cmss.length > 0 && <SyncedCard title={`${synced.cmss.length} section(s) with CMSS not submitted`} detail={synced.cmss.map((x) => x.name).join(', ')} onOpen={() => setTab('cmss')} />}
             {synced.lis > 0 && <SyncedCard title="LIS Requests" detail={`${synced.lis} newly submitted`} onOpen={() => setTab('lis-requests')} />}
             {state.advisers
@@ -436,7 +435,7 @@ export const AdminPortal: React.FC = () => {
                 <div className="text-base font-extrabold text-[#0f2748]">{n} pending</div>
               </button>
             ))}
-            {(showSubmission('attendance') ? pendingAttendanceCount : 0) + (showSubmission('dll') ? missingDllCount : 0) + (showSubmission('medical') ? pendingMedicalCount : 0) + synced.total === 0 && (
+            {(showSubmission('attendance') ? pendingAttendanceCount : 0) + (showSubmission('dll') ? missingDllCount : 0) + (showSubmission('medical') ? pendingMedicalCount : 0) + synced.total - synced.sf4.length === 0 && (
               <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-extrabold text-emerald-800">
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />
                 No pending submissions
