@@ -391,7 +391,7 @@
 .gp-chat-panel .overflow-y-auto.flex-1 { max-height: 45dvh; }
 
 /* Design layer taken from the reference index.html (styles only) */
-body { color: #1b2335; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-wrap: break-word; }
+body { color: #1b2335; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 .gp-card { border-radius: 24px; box-shadow: 0 1px 2px rgba(15,39,72,.04), 0 8px 24px rgba(15,39,72,.07); transition: box-shadow .2s; }
 .gp-card:hover { box-shadow: 0 2px 0 rgba(255,255,255,.9) inset, 0 18px 38px rgba(15,39,72,.16), 0 3px 8px rgba(15,39,72,.08); }
 .gp-banner { border-radius: 28px; box-shadow: 0 2px 0 rgba(255,255,255,.12) inset, 0 18px 40px rgba(15,39,72,.28); }
