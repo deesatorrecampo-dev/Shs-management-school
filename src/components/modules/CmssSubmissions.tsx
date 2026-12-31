@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useSchool } from '../../context/SchoolContext';
-import type { TermId } from '../../types/school';
+import type { CmssEntry, TermId } from '../../types/school';
 import { CMSS_BANDS } from './CmssAdviser';
 import { exportCmssPdf } from '../../utils/cmssPdf';
 import { exportCmssXlsx } from '../../utils/cmssXlsx';
 
 /** Admin view of what the advisers submitted. */
 export const CmssSubmissions: React.FC = () => {
-  const { state, activeTerm, getTeacherName, notify } = useSchool();
+  const { state, activeTerm, getTeacherName, notify, saveCmss } = useSchool();
+  const [editId, setEditId] = useState('');
+  const [draft, setDraft] = useState<CmssEntry['rows']>([]);
   const [term, setTerm] = useState<TermId>(activeTerm);
   const done = (state.cmssEntries ?? []).filter((e) => e.termId === term && e.schoolYear === state.meta.schoolYear && e.status === 'Submitted');
   const waiting = state.sections.filter((s) => !done.some((e) => e.sectionId === s.id));
@@ -16,6 +18,11 @@ export const CmssSubmissions: React.FC = () => {
     .sort((a, b) => a.grade.localeCompare(b.grade) || a.section.localeCompare(b.section));
   const totals = Array.from({ length: 10 }, (_, i) => rows.reduce((s, r) => s + (r.counts[i] ?? 0), 0));
   const sum = (list: number[]) => list.reduce((s, n) => s + n, 0);
+  // Admin can open and correct any adviser's saved inputs, drafts included.
+  const entries = (state.cmssEntries ?? [])
+    .filter((e) => e.termId === term && e.schoolYear === state.meta.schoolYear)
+    .sort((a, b) => a.gradeLevel.localeCompare(b.gradeLevel) || a.sectionName.localeCompare(b.sectionName));
+  const editing = entries.find((e) => e.id === editId);
 
   const download = () => {
     const q = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
@@ -52,6 +59,46 @@ export const CmssSubmissions: React.FC = () => {
         </div>
         {waiting.length > 0 && <p className="mt-3 text-xs text-amber-900"><b>Not yet submitted:</b> {waiting.map((s) => s.name).join(', ')}</p>}
       </div>
+      {entries.length > 0 && (
+        <div className="no-print space-y-3 rounded-xl border border-[#d9e1ec] bg-white p-4 text-xs text-[#0f2748]">
+          <label className="grid gap-1 font-bold">View / edit adviser inputs
+            <select value={editing ? editId : ''} className={control}
+              onChange={(e) => { setEditId(e.target.value); setDraft(entries.find((x) => x.id === e.target.value)?.rows.map((r) => ({ ...r, counts: [...r.counts] })) ?? []); }}>
+              <option value="">Select a section</option>
+              {entries.map((e) => <option key={e.id} value={e.id}>{e.gradeLevel} {e.sectionName} · {getTeacherName(e.adviserId)} · {e.status}</option>)}
+            </select>
+          </label>
+          {editing && (
+            <>
+              {draft.map((r, i) => (
+                <fieldset key={r.subject} className="rounded-lg border border-[#d9e1ec] p-2">
+                  <legend className="px-1 font-extrabold">{r.subject}{r.skipped ? ' (not offered this term)' : ''}</legend>
+                  {!r.skipped && (
+                    <div className="grid gap-2 sm:grid-cols-5">
+                      {CMSS_BANDS.map((band, b) => (
+                        <div key={band} className="grid grid-cols-[1fr_1fr] gap-1">
+                          <b className="col-span-2">{band}</b>
+                          {[0, 1].map((g) => (
+                            <label key={g} className="font-bold text-[#5a6a86]">{g ? 'F' : 'M'}
+                              <input type="number" min={0} inputMode="numeric" value={r.counts[b * 2 + g] || ''} placeholder="0" aria-label={`${r.subject} ${band} ${g ? 'female' : 'male'}`}
+                                onChange={(e) => setDraft(draft.map((x, j) => (j === i ? { ...x, counts: x.counts.map((n, k) => (k === b * 2 + g ? Math.max(0, Math.floor(Number(e.target.value) || 0)) : n)) } : x)))}
+                                className="w-full min-w-0 rounded-lg border border-[#cfdceb] px-1 py-1.5 text-center text-sm text-[#0f2748]" />
+                            </label>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
+              ))}
+              <button type="button" className="gp-btn-navy rounded-full px-5 py-2 font-extrabold"
+                onClick={() => { saveCmss({ ...editing, rows: draft, updatedAt: new Date().toISOString() }); notify(`CMSS of ${editing.sectionName} updated.`, 'success'); }}>
+                Save changes
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-[#d9e1ec] bg-white">
           <table className="w-full min-w-[560px] sm:min-w-[860px] border-collapse text-xs text-[#0f2748]">

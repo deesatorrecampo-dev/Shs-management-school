@@ -116,6 +116,12 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     } else {
       row.warning = !adviserId ? 'No adviser assigned' : data.submitted ? 'Submitted, but no daily marks' : 'Attendance not submitted';
     }
+    // No learners left in the class list: typed and carried figures no longer apply.
+    if (!state.learners.some((l) => l.sectionId === sec.id)) {
+      row.daily = zero();
+      row.warning = 'No learners in the class list';
+      return row;
+    }
     // In Term 2, figures typed by the adviser replace the computed ones.
     const typed = sf4ManualMonths(state).includes(month) ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
     if (typed) {

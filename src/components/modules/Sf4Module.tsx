@@ -124,6 +124,9 @@ export const Sf4ManualInput: React.FC<{ sectionId: string }> = ({ sectionId }) =
           ))}
         </div>
       </section>
+      {!state.learners.some((l) => l.sectionId === sectionId) && (
+        <p role="alert" className="gp-card p-4 text-sm font-bold text-rose-700">This section has no learners in the class list, so SF4 shows no figures for it. Add the learners first.</p>
+      )}
       {/* A new key reloads the boxes when the month, or the saved copy, changes. */}
       <ManualForm key={`${sectionId}|${month}|${saved ? JSON.stringify(saved) : ''}`} sectionId={sectionId} month={month} />
     </div>

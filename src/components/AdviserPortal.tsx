@@ -684,7 +684,7 @@ interface AdviserPortalProps {
 export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
   const { state } = useSchool();
   const [tab, setTab] = useState<AdviserTab>('summary');
-  const lisNotes = useLisNotes(teacherId, 'lis');
+  const lisNotes = useLisNotes(teacherId, 'lis', 'sf4');
   const teacher = state.teachers.find((t) => t.id === teacherId);
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
   const section = adviserTag
@@ -721,7 +721,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
       breadcrumbSection={section?.name ?? 'Adviser'}
       breadcrumbPage={tab === 'lis' ? 'LIS Requests' : tab === 'summary' ? 'Grade Summary' : tab === 'leave' ? 'Leave Scheduler' : tab === 'sf4' ? 'SF4 Input (Term 2)' : 'Learner Accounts'}
     >
-      {tab === 'summary' && <div className="mb-4 grid gap-2"><LisNotices notes={lisNotes} onOpen={() => setTab('lis')} /></div>}
+      {tab === 'summary' && <div className="mb-4 grid gap-2"><LisNotices notes={lisNotes} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} /></div>}
       {tab === 'sf4' ? (section ? <Sf4ManualInput sectionId={section.id} /> : <p className="text-sm">No section assigned.</p>) : tab === 'leave' ? <LeaveModule teacherId={teacherId} /> : tab === 'lis' ? <LisRequestsModule teacherId={teacherId} /> : <AdviserSectionView teacherId={teacherId} mode={tab} />}
     </AppShell>
   );
