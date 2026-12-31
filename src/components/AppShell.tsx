@@ -1,7 +1,7 @@
 import { ChangePasswordButton } from './FacultyLoginControls';
 import { MyProfileButton } from './MyProfileButton';
 import { resizeImageFileToDataUrl } from '../utils/image';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   ChevronDown,
@@ -93,7 +93,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   notifications = [],
   children,
 }) => {
-  const { state, activeTerm, setActiveTerm, signOut, notify } = useSchool();
+  const { state, activeTerm, setActiveTerm, signOut } = useSchool();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -119,20 +119,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   const noticeKeys = allNotifications.map((n) => `${n.id}|${n.title}`);
   const unseen = noticeKeys.filter((k) => !seen.includes(k)).length;
   const openBell = () => setBellOpen((v) => !v);
-  // Pop up once when something new reaches the bell. The short wait lets late data arrive first.
-  const announced = useRef(new Set<string>());
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const fresh = allNotifications.filter((n) => {
-        const key = `${n.id}|${n.title}`;
-        return !seen.includes(key) && !announced.current.has(key);
-      });
-      if (!fresh.length) return;
-      fresh.forEach((n) => announced.current.add(`${n.id}|${n.title}`));
-      notify(fresh.length === 1 ? `🔔 ${fresh[0].title}` : `🔔 You have ${fresh.length} new notifications. Tap the bell to view.`, 'info');
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [noticeKeys.join('\n')]);
   // Everything shown while the panel is open counts as read, including items that arrive late.
   useEffect(() => {
     if (!bellOpen || unseen === 0) return;
