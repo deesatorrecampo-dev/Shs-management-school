@@ -24,8 +24,7 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   const tagged = state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => getSubjectById(a.subjectId)?.title ?? '');
   const typed = (state.cmssSubjects ?? []).find((x) => x.id === section.id)?.subjects ?? [];
   // Same name typed and tagged counts once; the tagged spelling wins.
-  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()]
-    .sort((a, b) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base', numeric: true }));
+  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()].sort();
   const source = drafts[id] ?? saved?.rows ?? [];
   const rows: Line[] = subjects.map((subject) => source.find((r) => r.subject === subject) ?? { subject, counts: Array(10).fill(0) });
   const done = rows.filter(encoded).length;
@@ -38,12 +37,16 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
     setMessage('');
   };
 
+  // Every offered, encoded subject should add up to the same number of learners.
+  const totals = rows.filter((r) => !r.skipped && encoded(r)).map((r) => ({ subject: r.subject, total: r.counts.reduce((s, n) => s + n, 0) }));
+  const mismatch = new Set(totals.map((t) => t.total)).size > 1 ? totals.map((t) => `${t.subject}: ${t.total}`).join(' · ') : '';
+
   const save = (status: CmssEntry['status']) => {
     if (status === 'Submitted') {
       const missing = rows.filter((r) => !encoded(r));
       if (missing.length) return setMessage(`Still to encode: ${missing.map((r) => r.subject).join(', ')}.`);
       if (rows.every((r) => r.skipped)) return setMessage('Encode at least one subject.');
-      if (!window.confirm(`Submit the ${term} CMSS of ${section.name}?`)) return;
+      if (!window.confirm(`${mismatch ? `The subject totals do not match:\n${mismatch}\n\n` : ''}Submit the ${term} CMSS of ${section.name}?`)) return;
     }
     saveCmss({
       id, sectionId: section.id, sectionName: section.name, gradeLevel: section.gradeLevel,
@@ -58,6 +61,12 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
       <aside className="space-y-3 lg:sticky lg:top-24 lg:order-2">
+        {mismatch && (
+          <div role="alert" className="break-words rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs text-amber-900">
+            <b className="block">⚠ Learner totals are not the same in all subjects</b>
+            {mismatch}
+          </div>
+        )}
         <div className="rounded-xl border border-[#d9e1ec] bg-white p-4">
           <div className="flex items-baseline justify-between text-[#0f2748]">
             <span className="text-xs font-extrabold uppercase tracking-wide">Encoding progress</span>

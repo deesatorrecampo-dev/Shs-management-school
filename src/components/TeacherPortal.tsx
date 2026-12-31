@@ -2,7 +2,7 @@ import { CmssSubjects } from './modules/CmssSubjects';
 import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
-import { Sf4ManualInput } from './modules/Sf4Module';
+import { Sf4Module } from './modules/Sf4Module';
 import { HomeDashboard } from './HomeDashboard';
 import { FinalGrades } from './FinalGrades';
 import { officialSubject } from '../utils/ecrWeights';
@@ -12,8 +12,8 @@ import { StatusGate, useDueStatusMonth } from './StatusGate';
 import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
+import { Sf4ManualEntry } from './Sf4ManualEntry';
 import { LisNotices, useLisNotes } from './LisNotices';
-import { Sf4StatusCard, SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { ChatBubble } from './ChatBubble';
 import { DllStatusCard, ReceivedGradesCard, useDllPending } from './DashboardCards';
@@ -98,6 +98,7 @@ import {
 
 type TeacherTab =
   | 'adv-lis'
+  | 'adv-sf4'
   | 'leave'
   | 'dashboard'
   | 'record'
@@ -130,8 +131,7 @@ type TeacherTab =
   | 'lead-sf4'
   | 'lead-dll'
   | 'lead-jdvp'
-  | 'adv-jdvp'
-  | 'adv-sf4';
+  | 'adv-jdvp';
 
 interface TeacherPortalProps {
   teacherId: string;
@@ -403,8 +403,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   );
   const unsubmittedAttendanceCount = unsubmittedSections.length;
   const dllPending = useDllPending(teacherId);
-  const synced = useSyncedSubmissions(teacherId);
-  const showSubmission = useSubmissionShown();
   const pendingClassNames = unsubmittedSections.map((a) => `Section ${getSectionName(a.sectionId)}`).join(', ');
   const pendingGradeApprovalsCount = useMemo(() => {
     if (!advisorySection) return 0;
@@ -515,7 +513,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const leaveForAction = (state.leaveRequests ?? []).filter(
     (r) => nextLeaveActions(r, { isAdmin: false, teacherId, gradeLeaderLevel: teacher?.gradeLeaderLevel, isShsCoordinator }).length
   ).length;
-  const lisNotes = useLisNotes(teacherId, 'adv-lis', 'adv-sf4');
+  const lisNotes = useLisNotes(teacherId, 'adv-lis');
   const leaveNotes: HeaderNotification[] = [];
   if (leaveForAction > 0) {
     leaveNotes.push({
@@ -615,7 +613,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     },
     {
       id: 'calendar',
-      label: 'Academic Calendar',
+      label: 'Calendar',
       icon: Calendar,
       group: 'Records and tools',
     },
@@ -674,6 +672,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           ...(isShsCoordinator
             ? [
                 {
+                  id: 'lead-sf4',
+                  label: 'SF4 Monthly Report',
+                  icon: FileSpreadsheet,
+                  group: 'SHS Coordination (All Grades)',
+                },
+                {
                   id: 'lead-dll',
                   label: 'DLL Monitoring',
                   icon: FileSpreadsheet,
@@ -690,7 +694,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           { id: 'adv-guidance', label: 'Guidance Reports', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           { id: 'adv-medical', label: 'Medical Requests', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           ...(isG12Adviser && !canViewJdvp ? [{ id: 'adv-jdvp', label: 'JDVP / NC II', icon: Briefcase, group: `My advisory: ${advisorySection.name}` }] : []),
-          { id: 'adv-sf4', label: 'SF4 Input (Term 2)', icon: FileSpreadsheet, group: `My advisory: ${advisorySection.name}` },
           {
             id: 'adv-program',
             label: 'Class Program',
@@ -712,6 +715,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           {
             id: 'adv-lis',
             label: 'LIS Requests',
+            icon: Send,
+            group: `My advisory: ${advisorySection.name}`,
+          },
+          {
+            id: 'adv-sf4',
+            label: 'SF4 Manual Entry',
             icon: Send,
             group: `My advisory: ${advisorySection.name}`,
           },
@@ -760,10 +769,15 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
-    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-sf4', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule', 'leave']],
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-summary', 'adv-lis', 'adv-sf4', 'top', 'f-sched', 'schedule']],
     ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'adv-cmss', 'f-chat', 'messages', 'faculty-chat']],
-    ['Others', ['f-more', 'dll', 'medical', 'calendar', 'notebook']],
+    ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
+  // Coordinator and grade leaders get Leave Scheduler right below My Schedule.
+  if (isShsCoordinator || isGradeLeader) {
+    NAV_ORDER[2][1] = NAV_ORDER[2][1].filter((id) => id !== 'leave');
+    NAV_ORDER[0][1].push('leave');
+  }
   const order = NAV_ORDER.flatMap(([, ids]) => ids);
   const position = (i: NavItem) => (order.indexOf(i.id) + 1) || order.length + 1;
   const navItems = groupNav(sortedNav)
@@ -959,7 +973,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : tab === 'medical'
       ? 'Medical & Clinic Requests'
       : tab === 'calendar'
-      ? 'Academic Calendar'
+      ? 'Calendar'
       : tab === 'notebook'
       ? 'My Notebook'
       : tab === 'lead-itl'
@@ -986,10 +1000,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       ? 'Medical Requests'
       : tab === 'adv-program'
       ? 'Class Program'
+      : tab === 'adv-sf4'
+      ? 'SF4 Manual Entry'
       : tab === 'adv-lis'
       ? 'LIS Requests'
-      : tab === 'adv-sf4'
-      ? 'SF4 Input (Term 2)'
       : tab === 'adv-cmss'
       ? 'CMSS Submission'
       : tab === 'adv-forms'
@@ -1128,25 +1142,24 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           <>
           <BirthdayBanner />
           {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start [&>*]:min-w-0">
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
 
           <section aria-label="Submissions" className="gp-card space-y-3 p-4 sm:p-6">
             <h2 className="border-l-4 border-[#d9a21b] pl-3 font-display text-xl font-extrabold text-[#0f2748]">
               <span aria-hidden="true">📥</span> Submissions
             </h2>
-            {showSubmission('dll') && dllPending && <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />}
-            {showSubmission('dll') && myDllReminders.length > 0 && (
+            {dllPending && <DllStatusCard teacherId={teacherId} onOpen={() => setTab('dll')} />}
+            {myDllReminders.length > 0 && (
               <p className="text-xs font-bold text-rose-800">
                 DLL hard copy to submit: {myDllReminders.map((r) => `${r.termId} · Week #${r.weekNumber}`).join(', ')}
               </p>
             )}
-            {showSubmission('lis') && <LisNotices notes={lisNotes.filter((n) => !n.id.startsWith('sf4-'))} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} />}
-            {advisorySection && <Sf4StatusCard sectionId={advisorySection.id} onOpen={() => setTab('adv-sf4')} />}
-            {synced.cmss.map((s) => <SyncedCard key={s.id} title={`CMSS · ${s.name}`} detail={`${activeTerm} not yet submitted`} onOpen={() => setTab('adv-cmss')} />)}
-            {showSubmission('attendance') && perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
-              <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} hideSubmittedInManualMonths />
+            <LisNotices notes={lisNotes} onOpen={() => setTab('adv-lis')} />
+            {perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
+              <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} />
             ))}
-            {showSubmission('medical') && pendingMedicalCount > 0 && (
+            {pendingMedicalCount > 0 && (
               <button
                 type="button"
                 onClick={() => setTab('medical')}
@@ -1156,13 +1169,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                 <div className="text-base font-extrabold text-[#0f2748]">{pendingMedicalCount} pending</div>
               </button>
             )}
-            {!(showSubmission('dll') && (dllPending || myDllReminders.length > 0)) && !(showSubmission('attendance') && perms.canEditAttendance && unsubmittedAttendanceCount > 0) && !(showSubmission('medical') && pendingMedicalCount > 0) && synced.total === 0 && (
+            {!dllPending && myDllReminders.length === 0 && !(perms.canEditAttendance && unsubmittedAttendanceCount > 0) && pendingMedicalCount === 0 && (
               <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-extrabold text-emerald-800">
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />
                 No pending submissions
               </p>
             )}
           </section>
+          </div>
           </>
 
           <div className="gp-card grid grid-cols-2 divide-y divide-[#e9eef6] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">
@@ -1210,8 +1224,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'adv-program' && advisorySection && (
         <AdviserClassProgramModule teacherId={teacherId} />
       )}
+      {tab === 'adv-sf4' && advisorySection && <Sf4ManualEntry section={advisorySection} />}
       {tab === 'adv-lis' && advisorySection && <LisRequestsModule teacherId={teacherId} />}
-      {tab === 'adv-sf4' && advisorySection && <Sf4ManualInput sectionId={advisorySection.id} />}
       {tab === 'adv-cmss' && advisorySection && <CmssAdviser teacherId={teacherId} section={advisorySection} />}
       {tab === 'adv-forms' && advisorySection && (
         <AdviserSchoolFormsModule teacherId={teacherId} />
@@ -1270,6 +1284,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'lead-enrollment' && canViewEnrollment && (
         <MonthlyEnrollmentModule scopeGradeLevel={leadershipScopeGrade} />
       )}
+      {tab === 'lead-sf4' && isShsCoordinator && <Sf4Module />}
       {tab === 'lead-dll' && isShsCoordinator && (
         <DllMonitoringModule mode="coordinator" teacherId={teacherId} />
       )}

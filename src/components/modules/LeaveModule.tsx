@@ -16,7 +16,7 @@ const shortName = (full: string) => {
   const p = full.trim().split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
   return p[p.length - 1] ?? full;
 };
-const CAL_KEY = [['bg-[#1d4fc4]', 'Selected'], ['bg-[#e8b93a]', 'Reserved'], ['bg-[#d60000]', 'Holiday / Sunday']];
+const CAL_KEY = [['bg-[#14308f]', 'Selected'], ['bg-[#e8b93a]', 'Reserved'], ['bg-rose-300', 'Holiday']];
 const active = (r: LeaveRequest) => r.status !== 'cancelled' && r.status !== 'disapproved';
 
 const STATUS: Record<LeaveStatus, [string, string]> = {
@@ -276,43 +276,44 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <section className="gp-card h-fit p-4 sm:p-6">
-          <div className="mb-2 flex items-stretch gap-1.5 font-display font-extrabold text-white">
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronLeft className="h-5 w-5" /></button>
-            <div className="flex min-w-0 flex-1 items-center justify-center bg-[#d60000] py-2">
+          <div className="mb-3 flex items-center justify-between">
+            <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronLeft className="h-4 w-4" /></button>
+            <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#0f2748]">
               <select aria-label="Month" value={month.getMonth()} onChange={(e) => setMonth(new Date(month.getFullYear(), Number(e.target.value), 1))}
-                className="min-w-0 cursor-pointer appearance-none bg-transparent text-center text-2xl uppercase tracking-wide text-white sm:text-4xl">
-                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i} className="text-base text-[#0f2748]">{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
+                className="rounded-xl border border-[#cfdceb] bg-white px-3 py-1.5">
+                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i}>{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
               </select>
+              {month.getFullYear()}
             </div>
-            <div className="flex items-center bg-[#08348c] px-2 text-lg sm:px-4 sm:text-3xl">{month.getFullYear()}</div>
-            <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronRight className="h-5 w-5" /></button>
+            <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="gp-btn-line rounded-full p-2.5"><ChevronRight className="h-4 w-4" /></button>
           </div>
-          <div className="grid grid-cols-7 gap-1 border-2 border-[#08348c] bg-[#08348c] p-1 text-center">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, n) => (
-              <div key={d} className={`rounded-md bg-white py-1 text-xs font-black uppercase sm:text-base ${n === 0 ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{d}</div>
+          <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5 lg:gap-1">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} className="pb-2 text-[11px] font-bold uppercase tracking-wider text-[#5a6a86]">{d}</div>
             ))}
             {cells.map((day, i) => {
-              if (!day) return <div key={`e${i}`} className="rounded-md bg-white" />;
+              if (!day) return <div key={`e${i}`} />;
               const out = onDay(day);
-              const sunday = new Date(`${day}T12:00:00`).getDay() === 0;
+              const weekend = [0, 6].includes(new Date(`${day}T12:00:00`).getDay());
               const holiday = holidayOn(day);
               const chosen = picked.includes(day);
               return (
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
-                  className={`flex min-h-20 min-w-0 flex-col items-center justify-start rounded-md p-0.5 font-bold transition sm:min-h-24 ${
-                    chosen ? 'bg-[#1d4fc4] text-white'
-                    : out.length ? 'bg-[#fdf3d3] hover:bg-[#fbeab0]'
-                    : 'bg-white hover:bg-[#e8effb]'
-                  } ${day === today ? 'ring-4 ring-inset ring-[#e8b93a]' : ''}`}>
-                  <span className={`block text-2xl font-black leading-tight sm:text-4xl ${chosen ? 'text-white' : sunday || holiday ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{Number(day.slice(8))}</span>
-                  {holiday && <span className={`block w-full truncate text-[9px] leading-3 ${chosen ? 'text-white' : 'text-[#d60000]'}`}>{holiday.name}</span>}
+                  className={`flex min-h-12 min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl p-0.5 sm:min-h-16 sm:p-1 lg:h-[clamp(2.75rem,calc((100dvh-28rem)/6),5rem)] lg:min-h-0 text-sm font-bold transition ${
+                    chosen ? 'bg-gradient-to-b from-[#2a5fb5] to-[#14308f] text-white shadow-[0_6px_14px_rgba(20,48,143,.35)]'
+                    : holiday ? 'bg-rose-50 text-rose-500'
+                    : weekend ? 'text-slate-400'
+                    : out.length ? 'bg-[#fdf3d3] text-[#0f2748] hover:bg-[#fbeab0]'
+                    : 'bg-[#f5f8fd] text-[#0f2748] hover:bg-[#e8effb]'
+                  } ${day === today ? 'ring-2 ring-[#d9a21b]' : ''}`}>
+                  <span className="block">{Number(day.slice(8))}</span>
                   {out.slice(0, 2).map((r) => (
-                    <span key={r.id} className="mt-0.5 block w-full truncate rounded bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
+                    <span key={r.id} className="mt-0.5 block w-full truncate rounded-md bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
                       {shortName(getTeacherName(r.teacherId))}
                     </span>
                   ))}
-                  {out.length > 2 && <span className={`text-[10px] leading-4 ${chosen ? 'text-white' : 'text-[#0f2748]'}`}>+{out.length - 2} more</span>}
+                  {out.length > 2 && <span className="text-[10px] leading-4">+{out.length - 2} more</span>}
                 </button>
               );
             })}
