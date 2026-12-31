@@ -79,7 +79,7 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [editing, setEditing] = useState<LisRequest | null>(null);
   const [busy, setBusy] = useState(false);
-  const [thanks, setThanks] = useState(false);
+  const [thanks, setThanks] = useState<{ code: string; type: string; count: number } | null>(null);
   const [open, setOpen] = useState('');
   const [filter, setFilter] = useState('');
 
@@ -131,10 +131,11 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
       saved.push(learner);
     }
     const now = new Date().toISOString();
+    const code = editing?.code ?? `LIS-${id.slice(0, 8).toUpperCase()}`;
     saveLisRequest({
       ...editing,
       id,
-      code: editing?.code ?? `LIS-${id.slice(0, 8).toUpperCase()}`,
+      code,
       teacherId,
       adviserName: state.teachers.find((t) => t.id === teacherId)?.name ?? '',
       sectionName: section.name,
@@ -151,7 +152,8 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
     setBusy(false);
     reset();
     form.reset();
-    setThanks(true);
+    setThanks({ code, type, count: saved.length });
+    notify(`Thank you! LIS request ${code} was submitted.`, 'success');
   };
 
   const process = (e: React.FormEvent<HTMLFormElement>, r: LisRequest) => {
@@ -173,12 +175,13 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
 
   return (
     <div className="space-y-5">
-      <Modal open={thanks} onClose={() => setThanks(false)} title="LIS request submitted">
+      <Modal open={thanks !== null} onClose={() => setThanks(null)} title="LIS request submitted">
         <div className="space-y-3 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-3xl font-extrabold text-white">✓</div>
           <p className="text-base font-extrabold text-[#0f2748]">Thank you for submitting your request!</p>
-          <p className="text-sm text-[#5a6a86]">It is now with the LIS Coordinator. You will see a notification in the bell when there is an update.</p>
-          <button type="button" onClick={() => setThanks(false)} className="gp-btn-navy rounded-lg px-6 py-2.5 text-xs font-extrabold">Done</button>
+          <p className="break-words text-sm font-bold text-[#0f2748]">{thanks?.code} · {thanks?.type} · {thanks?.count} learner(s)</p>
+          <p className="text-sm text-[#5a6a86]">We received it, and it is now with the LIS Coordinator for review. You do not need to send it again. Watch the bell for updates.</p>
+          <button type="button" onClick={() => setThanks(null)} className="gp-btn-navy rounded-lg px-6 py-2.5 text-xs font-extrabold">Done</button>
         </div>
       </Modal>
       <div>
