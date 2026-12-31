@@ -3,6 +3,7 @@ import { useSchool } from '../../context/SchoolContext';
 import type { TermId } from '../../types/school';
 import { CMSS_BANDS } from './CmssAdviser';
 import { exportCmssPdf } from '../../utils/cmssPdf';
+import { exportCmssXlsx } from '../../utils/cmssXlsx';
 
 /** Admin view of what the advisers submitted. */
 export const CmssSubmissions: React.FC = () => {
@@ -41,6 +42,10 @@ export const CmssSubmissions: React.FC = () => {
           <button type="button" className={control}
             onClick={() => void exportCmssPdf(state, getTeacherName).then((ok) => { if (!ok) notify('No CMSS results to export yet.', 'warning'); }, () => notify('Could not create the PDF.', 'warning'))}>
             Export all results (PDF)
+          </button>
+          <button type="button" className={control} disabled={!state.sections.length}
+            onClick={() => void exportCmssXlsx(state, term, getTeacherName).catch(() => notify('Could not create the Excel file.', 'warning'))}>
+            Export Excel (per grade)
           </button>
           <button type="button" onClick={download} disabled={!rows.length} className={`${control} disabled:opacity-50`}>Download CSV</button>
           <button type="button" onClick={() => window.print()} disabled={!rows.length} className={`${control} disabled:opacity-50`}>Print</button>
