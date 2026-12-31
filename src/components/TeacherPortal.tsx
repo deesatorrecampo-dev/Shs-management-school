@@ -13,7 +13,6 @@ import { scheduleLabel } from '../utils/scheduleLabel';
 import { BulkLearners, Desc, TopPerformers } from './Extras';
 import { groupNav } from '../utils/groupNav';
 import { Sf4ManualEntry } from './Sf4ManualEntry';
-import { useLeaveUpdates } from './LeaveNotices';
 import { LisNotices, useLisNotes } from './LisNotices';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { ChatBubble } from './ChatBubble';
@@ -515,7 +514,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     (r) => nextLeaveActions(r, { isAdmin: false, teacherId, gradeLeaderLevel: teacher?.gradeLeaderLevel, isShsCoordinator }).length
   ).length;
   const lisNotes = useLisNotes(teacherId, 'adv-lis');
-  const leaveNotes: HeaderNotification[] = useLeaveUpdates(teacherId, 'leave');
+  const leaveNotes: HeaderNotification[] = [];
   if (leaveForAction > 0) {
     leaveNotes.push({
       id: `leave-${leaveForAction}`,
