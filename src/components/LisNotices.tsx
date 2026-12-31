@@ -15,7 +15,7 @@ export function useLisNotes(teacherId: string, targetTab: string, sf4Tab: string
   const due = sectionId ? sf4Due(state, sectionId) : [];
   const sf4: HeaderNotification[] = due.length ? [{
     id: `sf4-${due.join()}-${today}`, // comes back the next day until the figures are saved
-    title: 'SF4 needs your manual input (Term 2)',
+    title: 'SF4 needs your manual input',
     detail: due.map((m) => new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })).join(', '),
     tone: 'alert',
     targetTab: sf4Tab,

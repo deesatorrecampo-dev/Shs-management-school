@@ -697,7 +697,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
 
   const navItems: NavItem[] = [
     { id: 'summary', label: 'Grade Summary', icon: Table2, group: 'Advisory Section' },
-    { id: 'sf4', label: 'SF4 Input (Term 2)', icon: Table2, group: 'Advisory Section' },
+    { id: 'sf4', label: 'SF4 Input', icon: Table2, group: 'Advisory Section' },
     { id: 'lis', label: 'LIS Requests', icon: Table2, group: 'Advisory Section' },
     {
       id: 'pins',
@@ -720,7 +720,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
       activeNav={tab}
       onSelectNav={(id) => setTab(id as AdviserTab)}
       breadcrumbSection={section?.name ?? 'Adviser'}
-      breadcrumbPage={tab === 'lis' ? 'LIS Requests' : tab === 'summary' ? 'Grade Summary' : tab === 'leave' ? 'Leave Scheduler' : tab === 'sf4' ? 'SF4 Input (Term 2)' : 'Learner Accounts'}
+      breadcrumbPage={tab === 'lis' ? 'LIS Requests' : tab === 'summary' ? 'Grade Summary' : tab === 'leave' ? 'Leave Scheduler' : tab === 'sf4' ? 'SF4 Input' : 'Learner Accounts'}
     >
       {tab === 'summary' && <div className="mb-4 grid gap-2">{section && <Sf4StatusCard sectionId={section.id} onOpen={() => setTab('sf4')} />}<LisNotices notes={lisNotes.filter((n) => !n.id.startsWith('sf4-'))} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} /></div>}
       {tab === 'sf4' ? (section ? <Sf4ManualInput sectionId={section.id} /> : <p className="text-sm">No section assigned.</p>) : tab === 'leave' ? <LeaveModule teacherId={teacherId} /> : tab === 'lis' ? <LisRequestsModule teacherId={teacherId} /> : <AdviserSectionView teacherId={teacherId} mode={tab} />}

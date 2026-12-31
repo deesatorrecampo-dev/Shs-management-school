@@ -33,10 +33,12 @@ const sex = (l: Learner) => (l.gender === 'Male' ? 0 : 1);
 const zero = (): Pair => [0, 0];
 const gradeNo = (g: string) => Number(g.replace(/\D/g, '')) || 99;
 
-/** Months the adviser types in by hand: from the start of Term 2 up to the month before Term 3. */
+/** Months the adviser types in by hand: from the start of Term 2 until the admin switches SF4 to automatic. */
 export function sf4ManualMonths(state: SchoolState): string[] {
   const from = state.terms.find((t) => t.id === 'T2')?.startDate.slice(0, 7);
-  const until = state.terms.find((t) => t.id === 'T3')?.startDate.slice(0, 7);
+  const end = state.terms.find((t) => t.id === 'T3')?.endDate.slice(0, 7);
+  // Not switched yet: manual up to and including the last month of Term 3.
+  const until = state.meta.sf4AutoFrom || (end && `${end}~`);
   if (!from || !until) return [];
   const months: string[] = [];
   for (let m = from; m < until && months.length < 12; ) {
@@ -114,8 +116,8 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     row.registered = registered;
     row.remarks = remarks.join('; ');
 
-    // Up to Term 2 SF4 waits for the adviser's submission. From Term 3 the daily attendance goes straight in.
-    const live = month >= (state.terms.find((t) => t.id === 'T3')?.startDate.slice(0, 7) ?? '9999');
+    // Manual months wait for the adviser's submission. Once automatic, the daily attendance goes straight in.
+    const live = month >= (state.meta.sf4AutoFrom || '9999');
     if (live && !data.submitted && data.days.length) row.warning = 'Live from daily attendance, not yet submitted';
     if ((live || data.submitted) && data.days.length) {
       const total = zero();
@@ -138,7 +140,7 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
         Math.max(0, enrolled.femaleEnrolled + enrolled.femaleTransferIn - enrolled.femaleTransferOut - enrolled.femaleDropped),
       ];
     }
-    // In Term 2, figures typed by the adviser replace the computed ones.
+    // In manual months, figures typed by the adviser replace the computed ones.
     const typed = sf4ManualMonths(state).includes(month) ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
     if (typed) {
       SF4_MANUAL_KEYS.forEach((k) => { row[k] = typed[k]; });

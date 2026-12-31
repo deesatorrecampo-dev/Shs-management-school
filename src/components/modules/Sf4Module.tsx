@@ -8,7 +8,9 @@ const FIELDS = [['position', 'Position title'], ['major', 'Major / specializatio
 const input = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
 
 export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff = false }) => {
-  const { state, setSf4Staff, setSf4Settings, notify } = useSchool();
+  const { state, setSf4Staff, setSf4Settings, updateSchoolMeta, notify } = useSchool();
+  const autoFrom = state.meta.sf4AutoFrom;
+  const thisMonth = new Date().toLocaleDateString('en-CA').slice(0, 7);
   const [month, setMonth] = useState(new Date().toLocaleDateString('en-CA').slice(0, 7));
   const [busy, setBusy] = useState(false);
   const rows = useMemo(() => buildSf4Rows(state, month), [state, month]);
@@ -43,7 +45,16 @@ export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff =
     <div className="space-y-4">
       <section className="gp-card space-y-3 p-5">
         <h1 className="text-xl font-extrabold text-[#0f2748]">School Form 4 (SF4)</h1>
-        <p className="text-sm text-[#506581]">Filled automatically from the attendance that advisers submit and from Learner Status.</p>
+        <p className="text-sm text-[#506581]">{autoFrom
+          ? `Automatic since ${monthLabel(autoFrom)}: filled from daily attendance and Learner Status.`
+          : 'Manual: advisers type their SF4 figures.'}</p>
+        {canEditStaff && <button type="button" className="gp-btn-line rounded-full px-4 py-2 text-xs font-extrabold"
+          onClick={() => window.confirm(autoFrom
+            ? 'Go back to manual? Advisers will type the SF4 figures again.'
+            : `Switch SF4 to automatic starting ${monthLabel(thisMonth)}? Earlier months keep the typed figures.`)
+            && updateSchoolMeta({ sf4AutoFrom: autoFrom ? '' : thisMonth })}>
+          {autoFrom ? 'Back to manual input' : 'Switch to automatic sync'}
+        </button>}
         <div className="flex flex-wrap items-end gap-3 text-xs font-bold text-[#0f2748]">
           <label className="grid gap-1">Report month<input type="month" className={input} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
           <label className="grid gap-1">District<input className={input} value={district} onChange={(e) => setSf4Settings({ district: e.target.value })} /></label>
@@ -100,21 +111,21 @@ type Draft = Record<keyof Omit<Sf4Manual, 'remarks'>, [string, string]>;
 const CARRY = [['nlpaPrev', 'nlpaMonth'], ['dropPrev', 'dropMonth'], ['outPrev', 'outMonth'], ['inPrev', 'inMonth']] as const;
 const monthLabel = (m: string) => new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-/** The adviser types the SF4 figures of their own section for the Term 2 months. */
+/** The adviser types the SF4 figures of their own section for the manual months. */
 export const Sf4ManualInput: React.FC<{ sectionId: string }> = ({ sectionId }) => {
   const { state, getSectionName } = useSchool();
-  const months = sf4ManualMonths(state);
   const now = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const months = sf4ManualMonths(state).filter((m) => m <= now);
   const [picked, setPicked] = useState('');
   const month = months.includes(picked) ? picked : months.includes(now) ? now : months[months.length - 1];
-  if (!month) return <p className="gp-card p-5 text-sm">Set the Term 2 and Term 3 dates first.</p>;
+  if (!month) return <p className="gp-card p-5 text-sm">No months to type yet. Check the Term 2 and Term 3 dates.</p>;
   const saved = state.sf4Manual?.[`${sectionId}|${month}`];
 
   return (
     <div className="space-y-4">
       <section className="gp-card space-y-3 p-5">
         <h1 className="text-xl font-extrabold text-[#0f2748]">SF4 Input · {getSectionName(sectionId)}</h1>
-        <p className="text-sm text-[#506581]">For Term 2 only. What you save here goes into School Form 4. From Term 3, the SF4 is filled automatically.</p>
+        <p className="text-sm text-[#506581]">What you save here goes into School Form 4. Type these until the admin switches SF4 to automatic.</p>
         <div className="flex flex-wrap gap-2">
           {months.map((m) => (
             <button key={m} type="button" aria-pressed={m === month} onClick={() => setPicked(m)}

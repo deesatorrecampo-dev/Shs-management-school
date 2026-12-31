@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { sf4Due, sf4ManualMonths } from '../utils/sf4';
 
-const ITEMS = [['dll', 'DLL'], ['attendance', 'Attendance'], ['sf4', 'SF4 manual input (Term 2)'], ['cmss', 'CMSS'], ['lis', 'LIS Requests'], ['medical', 'Medical requests']] as const;
+const ITEMS = [['dll', 'DLL'], ['attendance', 'Attendance'], ['sf4', 'SF4 manual input'], ['cmss', 'CMSS'], ['lis', 'LIS Requests'], ['medical', 'Medical requests']] as const;
 export type SubmissionKey = (typeof ITEMS)[number][0];
 
 /** Which items the admin chose to show under Submissions. Everything is on by default. */

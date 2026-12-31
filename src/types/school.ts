@@ -610,6 +610,7 @@ export interface SchoolMeta {
   signers?: { principal?: string; hrmo?: string; asds?: string };
   formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
   submissionHidden?: string[]; // items the admin switched off under Submissions
+  sf4AutoFrom?: string; // 'YYYY-MM' the admin switched SF4 to automatic; empty = advisers type it
   lisPreparedBy?: string[]; // [name, position] on the LIS enrollment report
   topCutoff?: number; // lowest grade listed in Top Performing Students
   topLimit?: number; // highest rank listed, 0 = everyone
@@ -706,7 +707,7 @@ export interface SchoolState {
   statusConfirmations?: Record<string, { at: string; by: string }>;
   // SF4: transfer-in / NLPA month per learner, personnel details per teacher, report settings
   sf4Moves?: Record<string, { transferIn?: string; nlpa?: string }>;
-  // "<sectionId>|<YYYY-MM>" -> SF4 figures typed by the adviser (Term 2 only)
+  // "<sectionId>|<YYYY-MM>" -> SF4 figures typed by the adviser
   sf4Manual?: Record<string, Sf4Manual>;
   sf4Staff?: Record<string, { position?: string; major?: string; ancillary?: string; residence?: string }>;
   sf4Settings?: { district?: string; deaths?: Record<string, number> };

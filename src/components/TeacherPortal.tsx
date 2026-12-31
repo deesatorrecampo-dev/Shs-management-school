@@ -690,7 +690,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           { id: 'adv-guidance', label: 'Guidance Reports', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           { id: 'adv-medical', label: 'Medical Requests', icon: ShieldAlert, group: `My advisory: ${advisorySection.name}` },
           ...(isG12Adviser && !canViewJdvp ? [{ id: 'adv-jdvp', label: 'JDVP / NC II', icon: Briefcase, group: `My advisory: ${advisorySection.name}` }] : []),
-          { id: 'adv-sf4', label: 'SF4 Input (Term 2)', icon: FileSpreadsheet, group: `My advisory: ${advisorySection.name}` },
+          { id: 'adv-sf4', label: 'SF4 Input', icon: FileSpreadsheet, group: `My advisory: ${advisorySection.name}` },
           {
             id: 'adv-program',
             label: 'Class Program',
@@ -989,7 +989,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       : tab === 'adv-lis'
       ? 'LIS Requests'
       : tab === 'adv-sf4'
-      ? 'SF4 Input (Term 2)'
+      ? 'SF4 Input'
       : tab === 'adv-cmss'
       ? 'CMSS Submission'
       : tab === 'adv-forms'
