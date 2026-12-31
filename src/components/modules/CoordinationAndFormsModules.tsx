@@ -110,8 +110,13 @@ export const DllMonitoringModule: React.FC<DllMonitoringProps> = ({ mode, teache
       `SUBMITTED (${submittedRows.length}):`,
       ...(submittedRows.length > 0
         ? submittedRows.map(
-            (r, i) =>
-              `${i + 1}. ${r.teacher.name} — ${r.submission?.subjectCode ? `[${r.submission.subjectCode}] ` : ''}${r.submission?.topic ?? ''} (${DLL_LABEL[r.submission?.status ?? 'none']})`
+            (r, i) => {
+              // Already listed under SUBMITTED, so "Hard copy" and "(Submitted)" are left out.
+              const sub = r.submission;
+              const what = `${sub?.subjectCode ? `[${sub.subjectCode}] ` : ''}${sub?.topic && sub.topic !== 'Hard copy' ? sub.topic : ''}`.trim();
+              const label = sub && sub.status !== 'submitted' ? ` (${DLL_LABEL[sub.status]})` : '';
+              return `${i + 1}. ${r.teacher.name}${what ? ` — ${what}` : ''}${label}`;
+            }
           )
         : ['(None yet)']),
       '',

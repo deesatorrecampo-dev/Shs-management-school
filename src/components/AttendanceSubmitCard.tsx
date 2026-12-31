@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { CheckCircle2, Send } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { dailyId, sectionSubmission } from '../utils/monthAttendance';
+import { sf4ManualMonths } from '../utils/sf4';
 
 /** Monthly attendance submission of one advisory section, shown on the Dashboard. */
-export const AttendanceSubmitCard: React.FC<{ sectionId: string }> = ({ sectionId }) => {
+export const AttendanceSubmitCard: React.FC<{ sectionId: string; hideSubmittedInManualMonths?: boolean }> = ({ sectionId, hideSubmittedInManualMonths }) => {
   const { state, activeTerm, getSectionName, isLearnerExcludedInTerm, submitAttendanceToLis } = useSchool();
   const today = new Date().toLocaleDateString('en-CA');
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -29,6 +30,9 @@ export const AttendanceSubmitCard: React.FC<{ sectionId: string }> = ({ sectionI
     });
     submitAttendanceToLis({ sectionId, assignmentId: dailyId(sectionId), monthKey: month, termId: activeTerm, summary: n });
   };
+
+  // Term 2 SF4 is typed by hand, so the adviser is not shown a "submitted" notice for those months.
+  if (hideSubmittedInManualMonths && sub && sf4ManualMonths(state).includes(month)) return null;
 
   return (
     <div className="rounded-2xl border border-l-4 border-[#dce6f5] border-l-[#14308f] bg-[#f7faff] p-4">

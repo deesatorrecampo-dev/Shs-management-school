@@ -1,4 +1,5 @@
 import { LisEnrollmentReport } from '../LisEnrollmentReport';
+import { buildSf4Rows } from '../../utils/sf4';
 import { termsInMonth } from '../../utils/terms';
 import { learnerSpec, sectionSpecLabel, sectionSpecs } from '../../utils/tracks';
 import { todayIso } from '../../utils/today';
@@ -1327,6 +1328,7 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
   }, [state.sections, scopeGradeLevel, gradeFilter]);
 
   const sectionRows = useMemo(() => {
+    const sf4 = buildSf4Rows(state, monthKey);
     return scopedSections.map((sec) => {
       const saved = state.monthlyEnrollments.find(
         (m) => m.monthKey === monthKey && m.sectionId === sec.id
@@ -1342,27 +1344,31 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       const toF = saved ? saved.femaleTransferOut : gone('Female', 'transferred');
       const drM = saved ? saved.maleDropped : gone('Male', 'dropped');
       const drF = saved ? saved.femaleDropped : gone('Female', 'dropped');
-      const activeM = Math.max(0, baseM + tiM - toM - drM);
-      const activeF = Math.max(0, baseF + tiF - toF - drF);
+      // Same figures as SF4: the registered learners, plus the adviser's typed totals when there are any.
+      const row = sf4.find((r) => r.sectionId === sec.id)!;
+      const [activeM, activeF] = row.registered!;
+      const total = (a: [number, number], b: [number, number], i: number) => a[i] + b[i];
+      const moves = row.manual
+        ? {
+            tiM: total(row.inPrev, row.inMonth, 0), tiF: total(row.inPrev, row.inMonth, 1),
+            toM: total(row.outPrev, row.outMonth, 0), toF: total(row.outPrev, row.outMonth, 1),
+            drM: total(row.dropPrev, row.dropMonth, 0), drF: total(row.dropPrev, row.dropMonth, 1),
+          }
+        : { tiM, tiF, toM, toF, drM, drF };
       return {
         section: sec,
         track: sec.track || 'Academic',
         specialization: sectionSpecLabel(sec) || 'No specialization',
-        baseM,
-        baseF,
-        tiM,
-        tiF,
-        toM,
-        toF,
-        drM,
-        drF,
+        baseM: Math.max(0, activeM - moves.tiM + moves.toM + moves.drM),
+        baseF: Math.max(0, activeF - moves.tiF + moves.toF + moves.drF),
+        ...moves,
         activeM,
         activeF,
         activeTotal: activeM + activeF,
         isAdjusted: Boolean(saved),
       };
     });
-  }, [scopedSections, state.monthlyEnrollments, state.learners, state.learnerStatuses, monthKey]);
+  }, [scopedSections, state, monthKey]);
 
   // One line per section and strand, for the per track and strand report
   const strandRows = useMemo(() => {

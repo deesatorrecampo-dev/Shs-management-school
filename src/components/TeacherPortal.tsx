@@ -757,15 +757,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   sortedNav.splice(1, 0, { id: 'top', label: 'Top Performing Students', icon: Trophy, group: 'Home' });
   // Most used modules first. Anything not listed (coordination work) keeps its own heading at the end.
   const NAV_ORDER: [string, string[]][] = [
-    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-sf4', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule']],
+    ['Daily work', ['dashboard', 'attendance', 'f-record', 'record', 'post', 'feedback', 'adv-sf4', 'adv-summary', 'adv-lis', 'top', 'f-sched', 'schedule', 'leave']],
     ['My class', ['f-class', 'f-monitor', 'adv-setup', 'adv-pins', 'status', 'parent-confirm', 'adv-forms', 'adv-cmss', 'f-chat', 'messages', 'faculty-chat']],
-    ['Others', ['leave', 'f-more', 'dll', 'medical', 'calendar', 'notebook']],
+    ['Others', ['f-more', 'dll', 'medical', 'calendar', 'notebook']],
   ];
-  // Coordinator and grade leaders get Leave Scheduler right below My Schedule.
-  if (isShsCoordinator || isGradeLeader) {
-    NAV_ORDER[2][1] = NAV_ORDER[2][1].filter((id) => id !== 'leave');
-    NAV_ORDER[0][1].push('leave');
-  }
   const order = NAV_ORDER.flatMap(([, ids]) => ids);
   const position = (i: NavItem) => (order.indexOf(i.id) + 1) || order.length + 1;
   const navItems = groupNav(sortedNav)
@@ -1144,7 +1139,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
             )}
             <LisNotices notes={lisNotes} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} />
             {perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
-              <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} />
+              <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} hideSubmittedInManualMonths />
             ))}
             {pendingMedicalCount > 0 && (
               <button

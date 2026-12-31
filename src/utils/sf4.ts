@@ -122,6 +122,14 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
       row.warning = 'No learners in the class list';
       return row;
     }
+    // Counts saved in Monthly Enrollment are the registered learners here too.
+    const enrolled = state.monthlyEnrollments?.find((m) => m.monthKey === month && m.sectionId === sec.id);
+    if (enrolled) {
+      row.registered = [
+        Math.max(0, enrolled.maleEnrolled + enrolled.maleTransferIn - enrolled.maleTransferOut - enrolled.maleDropped),
+        Math.max(0, enrolled.femaleEnrolled + enrolled.femaleTransferIn - enrolled.femaleTransferOut - enrolled.femaleDropped),
+      ];
+    }
     // In Term 2, figures typed by the adviser replace the computed ones.
     const typed = sf4ManualMonths(state).includes(month) ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
     if (typed) {
