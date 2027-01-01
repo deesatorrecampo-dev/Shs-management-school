@@ -32,19 +32,35 @@ const BREAKS = [
   { from: 720, to: 780, label: 'LUNCH BREAK', pink: true },
 ];
 
+// Same cell colors as the school's Excel class program.
+const FILLS: [RegExp, string][] = [
+  [/^FLAG/, 'bg-[#ffc6c6]'],
+  [/^ARAL/, 'bg-[#f4b183]'],
+  [/^(HRGP|HGP|HOMEROOM)/, 'bg-[#bdd6ee]'],
+  [/^(MIL|MEDIA)/, 'bg-[#cc66ff] text-white'],
+  [/^(FIL|KOMUNIKASYON|PAGBASA)/, 'bg-[#ccff33]'],
+  [/^(PR ?[12]|PRACTICAL RESEARCH)/, 'bg-[#f8cbad]'],
+  [/^(UCSP|UNDERSTANDING CULTURE)/, 'bg-[#fff2cc]'],
+  [/^(BUS|PRIN)/, 'bg-[#a9d08e]'],
+  [/^AUTOMOTIVE/, 'bg-[#b4e0fa]'],
+];
+const fill = (name: string) => FILLS.find(([re]) => re.test(name))?.[1] ?? '';
+
 const cell = 'border border-black px-1 py-0.5 text-center align-middle';
 
 export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
-  const { session, state, getSubjectById, getTeacherName, updateSchoolMeta } = useSchool();
+  const { session, state, activeTerm, getSubjectById, getTeacherName, updateSchoolMeta } = useSchool();
   const [wholeLevel, setWholeLevel] = useState(false);
   const [editing, setEditing] = useState(false);
   const [signers, setSigners] = useState<string[][]>([]);
   const sheet = useRef<HTMLDivElement>(null);
   const sections = wholeLevel ? state.sections.filter((s) => s.gradeLevel === section.gradeLevel) : [section];
   const signatories = classProgramSignatories(state);
+  const leadsLevel = state.teachers.find((t) => t.id === session?.userId)?.gradeLeaderLevel === section.gradeLevel;
+  const term = ({ T1: '1ST', T2: '2ND', T3: '3RD' } as Record<string, string>)[activeTerm] ?? '';
 
   const subjectName = (id: string) => {
-    if (id === 'homeroom') return 'HGP';
+    if (id === 'homeroom') return 'HRGP';
     const s = getSubjectById(id);
     return (s && s.title.length <= 24 ? s.title : s?.code ?? 'SUBJECT').toUpperCase();
   };
@@ -70,6 +86,10 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
       bands.set('720-750', { from: 720, to: 750, label: 'LUNCH BREAK', pink: true });
     }
     const advisers = state.advisers.filter((a) => a.sectionId === sec.id);
+    const asyncSlots = entries.filter((e) => e.room === 'Asynchronous');
+    const asyncNote = asyncSlots.length
+      ? `EVERY ${clock(Math.min(...asyncSlots.map((e) => minutes(e.startTime))))} - ${clock(Math.max(...asyncSlots.map((e) => minutes(e.endTime))))} PM ASYNCHRONOUS SESSION. `
+      : '';
     return (
       <table key={sec.id} className="w-full min-w-[560px] border-collapse self-start text-[11px] font-bold text-black print:min-w-0 print:text-[8px]">
         <thead>
@@ -79,7 +99,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
             </th>
           </tr>
           <tr>
-            <th colSpan={7} className={`${cell} bg-[#ff33cc] text-sm uppercase`}>
+            <th colSpan={7} className={`${cell} text-sm uppercase`}>
               Adviser: {advisers.map((a) => getTeacherName(a.teacherId)).join(' / ')}
             </th>
           </tr>
@@ -95,7 +115,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
               <td className={`${cell} whitespace-nowrap`}>{clock(band.from)} - {clock(band.to)}</td>
               <td className={cell}>{band.label ? `.(${band.to - band.from})` : band.to - band.from}</td>
               {band.label ? (
-                <td colSpan={5} className={`${cell} ${band.pink ? 'bg-[#ff33cc]' : ''}`}>{band.label}</td>
+                <td colSpan={5} className={cell}>{band.label}</td>
               ) : (
                 DAYS.map((day) => {
                   // Co-taught classes show the subject once with every teacher under it.
@@ -108,10 +128,10 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
                     ? day === 'Mon' ? 'FLAG RAISING' : day === 'Tue' || day === 'Wed' ? 'ARAL' : ''
                     : '';
                   return (
-                    <td key={day} className={`${cell} h-9`}>
+                    <td key={day} className={`${cell} h-9 ${routine ? fill(routine) : ''}`}>
                       {routine}
                       {[...groups.values()].map((list) => (
-                        <div key={list[0].id} className={list.some((e) => e.teacherId === session?.userId) ? 'rounded bg-[#ffe45c] ring-2 ring-[#b7791f] print:bg-transparent print:ring-0' : ''}>
+                        <div key={list[0].id} className={`${fill(subjectName(list[0].subjectId))} ${list.some((e) => e.teacherId === session?.userId) ? 'ring-2 ring-inset ring-[#0f2748] print:ring-0' : ''}`}>
                           <div>{subjectName(list[0].subjectId)}{list[0].room === 'Asynchronous' ? ' (ASYNC)' : ''}</div>
                           <div className="font-normal">{list.map((e) => surname(e.teacherId)).join('/')}</div>
                         </div>
@@ -123,6 +143,13 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
             </tr>
           ))}
         </tbody>
+        <tfoot className="table-row-group">
+          <tr>
+            <td colSpan={7} className={`${cell} text-[10px] italic print:text-[7px]`}>
+              NOTE: {asyncNote}7:00 - 7:30 ARAL (TUESDAY &amp; WEDNESDAY), HOMEROOM GUIDANCE PROGRAM (THURSDAY &amp; FRIDAY).
+            </td>
+          </tr>
+        </tfoot>
       </table>
     );
   };
@@ -132,7 +159,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
     <div className="space-y-4">
       <div className="no-print gp-card flex flex-wrap items-center gap-2 px-5 py-4">
         <h1 className="mr-auto font-display text-lg font-extrabold text-[#0f2748]">Class Program</h1>
-        {session?.role === 'admin' && (
+        {(session?.role === 'admin' || leadsLevel) && (
           <button type="button" onClick={() => setWholeLevel(!wholeLevel)} className={btn}>
           {wholeLevel ? 'Show my section only' : `Show all ${section.gradeLevel} sections`}
         </button>
@@ -142,7 +169,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
         </button>
         <button
           type="button"
-          onClick={() => sheet.current && printA4(sheet.current, 'A4 portrait')}
+          onClick={() => sheet.current && printA4(sheet.current, wholeLevel ? 'A4 landscape' : 'A4 portrait')}
           className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold"
         >
           Print
@@ -171,7 +198,7 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
       )}
 
       <div className="gp-card overflow-x-auto bg-white p-4">
-        <div ref={sheet} className="bg-white text-black" style={{ fontFamily: 'Arial, Calibri, sans-serif' }}>
+        <div ref={sheet} className={`bg-white text-black ${wholeLevel ? 'w-max min-w-full print:w-full' : ''}`} style={{ fontFamily: 'Arial, Calibri, sans-serif', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
           <header className="flex items-center justify-center gap-6 text-center">
             <img src="/assets/logos/deped.png" alt="DepEd" className="h-14 w-14 object-contain" />
             <div className="leading-tight">
@@ -185,10 +212,10 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
           </header>
           <div className="my-2 text-center font-black leading-snug">
             <div className="text-base">SY {state.meta.schoolYear}</div>
-            <div className="text-sm">GENERAL CLASS PROGRAM</div>
+            <div className="text-sm">{term} TERM GENERAL CLASS PROGRAM</div>
             <div className="text-lg">{section.gradeLevel.toUpperCase()} LEVEL</div>
           </div>
-          <div className={wholeLevel ? 'grid grid-cols-1 gap-2 xl:grid-cols-2 print:grid-cols-1' : ''}>
+          <div className={wholeLevel ? 'flex items-start [&>table]:flex-1 print:[&>table]:text-[5.5px]' : ''}>
             {sections.map(block)}
           </div>
           <div className="mt-5 flex flex-wrap justify-between gap-x-6 gap-y-4 text-xs">

@@ -6,11 +6,12 @@ export const DEFAULT_PRINCIPAL = 'Ferdinand L. Vinco Jr.';
 export const principalName = (state: SchoolState) => state.meta.signers?.principal?.trim() || DEFAULT_PRINCIPAL;
 
 export const CLASS_PROGRAM_SIGNERS = [
-  ['Prepared by', DEFAULT_PRINCIPAL, 'Secondary School Principal'],
-  ['Reviewed by', 'CYNTHIA V. YAÑEZ', 'East I District, PSDS'],
+  ['Prepared by', DEFAULT_PRINCIPAL, 'Secondary School Principal I'],
+  ['Reviewed by', 'ANGELITO U. FELISILDA', 'East I District, PSDS'],
   ['Verified by', 'ROSALIO R. VITORILLO', 'SGOD Chief'],
   ['Verified by', 'JEAN S. MACASERO', 'CTD Chief'],
-  ['Recommending Approval', 'AUDIE S. BORRES', 'Asst. Schools Division Superintendent'],
+  ['Recommending Approval', 'AUDIE S. BORRES, CESO VI', 'Assistant Schools Division Superintendent'],
+  ['Approved by', 'ROY ANGELO E. GAZO, CESO V', 'Schools Division Superintendent'],
 ];
 
 export const classProgramSignatories = (state: SchoolState) =>
