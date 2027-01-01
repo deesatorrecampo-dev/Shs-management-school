@@ -15,6 +15,7 @@ import {
   Pencil,
   CalendarDays,
 } from 'lucide-react';
+import { MobileDock } from './MobileDock';
 import { useSchool } from '../context/SchoolContext';
 import { SchoolSeals } from './SchoolSeals';
 import { FitText } from './FitText';
@@ -203,6 +204,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, []);
 
   const isTeacherShell = variant === 'teacher';
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const tabSet = navItems.find((i) => i.tabs && i.children?.some((c) => c.id === activeNav));
 
@@ -219,7 +221,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const showDock = variant === 'learner' || hasTeacherDock;
   const dock = variant === 'learner'
     ? navItems.slice(0, 5).map((i) => ({ id: i.id, label: i.label.split(' ')[0], icon: i.icon, badge: i.badge }))
-    : [...teacherDock, { id: 'menu', label: 'Menu', icon: Menu, badge: undefined }];
+    : [...teacherDock, { id: 'profile', label: 'Profile', icon: Menu, badge: undefined }, { id: 'menu', label: 'Menu', icon: Menu, badge: undefined }];
   const sidebarWidthClass = isTeacherShell
     ? mini
       ? 'lg:w-[92px]'
@@ -854,7 +856,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Learner Portal Floating Mobile Bottom Nav (#gpBN style) */}
-      {showDock && (
+      {isTeacherShell && <MyProfileButton sheet={{ open: profileOpen, onClose: () => setProfileOpen(false) }} />}
+      {showDock && (variant === 'learner' ? (
         <nav
           aria-label="Mobile navigation"
           className="no-print fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[22px] border border-white/90 bg-white/95 px-2 py-2 shadow-[0_12px_30px_rgba(15,39,72,0.18)] backdrop-blur-md lg:hidden"
@@ -882,7 +885,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             );
           })}
         </nav>
-      )}
+        ) : (
+        <MobileDock items={dock} activeId={activeNav} onSelect={(id) => (id === 'menu' ? setMobileOpen(true) : id === 'profile' && variant === 'teacher' ? setProfileOpen(true) : handleNavClick(id))} />
+      ))}
     </div>
   );
 };

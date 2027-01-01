@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSchool } from '../context/SchoolContext';
 import { Modal } from './Modal';
 import { LearnerProfileCard } from './LearnerProfileCard';
 
 // Teachers complete their own details after the Admin creates the account.
-export const MyProfileButton: React.FC = () => {
+// With `sheet`, there is no button: the caller opens and closes the profile (mobile bottom bar).
+export const MyProfileButton: React.FC<{ sheet?: { open: boolean; onClose: () => void } }> = ({ sheet }) => {
   const { session, state, updateMyProfile } = useSchool();
   const teacher = state.teachers.find((t) => t.id === session?.userId);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', birthDate: '', department: '' });
+  const isOpen = sheet ? sheet.open : open;
+  const close = sheet ? sheet.onClose : () => setOpen(false);
+  const fill = () => teacher && setForm({ name: teacher.name, birthDate: teacher.birthDate ?? '', department: teacher.department });
+  useEffect(() => { if (sheet?.open) fill(); }, [sheet?.open]);
   const learner = session?.role === 'learner' ? state.learners.find((l) => l.id === session.userId) : undefined;
   if (learner) {
     return (
@@ -26,24 +31,26 @@ export const MyProfileButton: React.FC = () => {
   const input = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]';
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setForm({ name: teacher.name, birthDate: teacher.birthDate ?? '', department: teacher.department });
-          setOpen(true);
-        }}
-        className="gp-btn-line rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap"
-      >
-        My profile
-      </button>
-      <Modal open={open} title="My profile" subtitle="Keep your details up to date." onClose={() => setOpen(false)}>
+      {!sheet && (
+        <button
+          type="button"
+          onClick={() => {
+            fill();
+            setOpen(true);
+          }}
+          className="gp-btn-line rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap"
+        >
+          My profile
+        </button>
+      )}
+      <Modal open={isOpen} title="My profile" subtitle="Keep your details up to date." onClose={close}>
         <form
           className="space-y-3 text-xs font-bold text-[#334b6b]"
           onSubmit={(e) => {
             e.preventDefault();
             if (!form.name.trim()) return;
             updateMyProfile(form);
-            setOpen(false);
+            close();
           }}
         >
           <label className="block">Name (Last name, First name M.I.)
