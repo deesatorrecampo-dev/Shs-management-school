@@ -1,6 +1,6 @@
 import { SubjectRequests } from '../SubjectRequests';
 import { principalName } from '../../utils/signatories';
-import { useSelection } from '../Selection';
+import { SelectionBar, useSelection } from '../Selection';
 import { TrackManager } from '../TrackManager';
 import { SpecPicker, SpecSelect } from '../SpecControls';
 import { learnerSpec, sectionSpecLabel, specChoices, specFields, tracksFor } from '../../utils/tracks';
@@ -109,11 +109,12 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     state,
     addAssignment,
     reassignTeacher,
-    removeAssignment,
+    removeAssignments,
+    purgeSubjects,
+    deleteSection,
     addTeacher,
     addSubject,
     addSubjects,
-    deleteSubjects,
     syncSubjectWeights,
     addSection,
     addSectionAdviser,
@@ -220,6 +221,11 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       );
     });
   }, [state.assignments, search, getTeacherName, getSectionName, getSubjectById]);
+
+  const tagPick = useSelection(filteredAssignments.map((a) => a.id));
+  const secPick = useSelection(state.sections.map((x) => x.id));
+  const advisedIds = state.sections.filter((s) => state.advisers.some((a) => a.sectionId === s.id)).map((s) => s.id);
+  const advPick = useSelection(advisedIds);
 
   const openTagModal = () => {
     const sub = getSubjectById(tagSubjectId || state.subjects[0]?.id || '');
@@ -439,6 +445,10 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               />
             </div>
           </div>
+          <div className="px-5 py-3">
+            <SelectionBar pick={tagPick} total={filteredAssignments.length} onDelete={removeAssignments}
+              confirmText={(n) => `Remove ${n} class tagging(s)? They also disappear from the teachers' accounts and schedules. Saved scores are kept.`} />
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -457,7 +467,11 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                   return (
                     <tr key={asgn.id} className="hover:bg-[#f7faff]">
                       <td className="px-5 py-3 font-bold text-[#0f2748]">
-                        {getSectionName(asgn.sectionId)}
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#14308f]" checked={tagPick.has(asgn.id)} onChange={() => tagPick.toggle(asgn.id)}
+                            aria-label={`Select ${sub?.code} of ${getSectionName(asgn.sectionId)}`} />
+                          {getSectionName(asgn.sectionId)}
+                        </label>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-mono text-xs font-extrabold text-[#14308f]">
@@ -486,7 +500,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button type="button"
-                          onClick={() => window.confirm(`Remove ${sub?.code} from ${getSectionName(asgn.sectionId)}? Saved scores are kept.`) && removeAssignment(asgn.id)}
+                          onClick={() => window.confirm(`Remove ${sub?.code} from ${getSectionName(asgn.sectionId)}? It also leaves the teacher's schedule. Saved scores are kept.`) && removeAssignments([asgn.id])}
                           className="inline-flex items-center gap-1 rounded-full border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">
                           Remove
                         </button>
@@ -503,18 +517,10 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       {/* SUBJECTS CREATION */}
       {subTab === 'subjects' && (
         <section className="gp-card overflow-hidden">
-          {subjectPick.selected.length > 0 && (
-            <div className="flex justify-end p-3">
-              <button type="button" className="rounded-full border border-rose-300 px-4 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-50"
-                onClick={() => {
-                  if (!window.confirm(`Delete ${subjectPick.selected.length} selected subject(s)? This cannot be undone.`)) return;
-                  deleteSubjects(subjectPick.selected);
-                  subjectPick.clear();
-                }}>
-                Delete selected ({subjectPick.selected.length})
-              </button>
-            </div>
-          )}
+          <div className="px-5 py-3">
+            <SelectionBar pick={subjectPick} total={state.subjects.length} onDelete={purgeSubjects}
+              confirmText={(n) => `Delete ${n} subject(s)? Their class taggings and schedule slots are removed from the teachers' accounts. Subjects with saved grades stay in the list. This cannot be undone.`} />
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -575,6 +581,9 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
         <div className="space-y-5">
           <TrackManager />
 
+          <SelectionBar pick={secPick} total={state.sections.length} onDelete={(ids) => ids.forEach(deleteSection)}
+            confirmText={(n) => `Delete ${n} section(s)? Their schedules and class taggings are removed from the teachers' accounts. Sections with records will ask you to type the name first.`} />
+
           {[...new Set(state.sections.map((s) => s.gradeLevel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((level) => {
             const inLevel = state.sections.filter((s) => s.gradeLevel === level).sort((a, b) => a.name.localeCompare(b.name));
             const total = state.learners.filter((l) => inLevel.some((s) => s.id === l.sectionId)).length;
@@ -596,7 +605,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               return (
                 <div key={sec.id} className="gp-card p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#14308f]" checked={secPick.has(sec.id)} onChange={() => secPick.toggle(sec.id)} aria-label={`Select ${sec.name}`} />
+                    <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-bold uppercase tracking-wide text-[#14308f]">
                         {sec.gradeLevel}
                       </div>
@@ -659,6 +669,11 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
           <div className="border-b border-[#e5ecf5] bg-[#f8fbff] px-5 py-3.5 text-xs text-[#334b6b]">
             <strong>Note:</strong> Each section adviser automatically gets access to their advisory section&apos;s consolidated grade summary and <strong>auto-generated learner username/password credentials</strong>. Non-adviser subject teachers cannot view learner login credentials.
           </div>
+          <div className="px-5 py-3">
+            <SelectionBar pick={advPick} total={advisedIds.length}
+              confirmText={(n) => `Remove the adviser(s) of ${n} section(s)? The sections leave those teachers' accounts. Learners are kept.`}
+              onDelete={(ids) => state.advisers.filter((a) => ids.includes(a.sectionId)).forEach((a) => removeSectionAdviser(a.sectionId, a.teacherId))} />
+          </div>
           <div className="divide-y divide-[#eef2f8]">
             {state.sections.map((sec) => {
               const adv = state.advisers.find((a) => a.sectionId === sec.id);
@@ -668,12 +683,16 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                   key={sec.id}
                   className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
                 >
-                  <div>
+                  <div className="flex items-start gap-3">
+                    <input type="checkbox" className="mt-1 h-4 w-4 accent-[#14308f] disabled:opacity-30" disabled={!advisedIds.includes(sec.id)}
+                      checked={advPick.has(sec.id)} onChange={() => advPick.toggle(sec.id)} aria-label={`Select adviser of ${sec.name}`} />
+                    <div>
                     <div className="font-display text-base font-extrabold text-[#0f2748]">
                       {sec.name}
                     </div>
                     <div className="text-xs text-[#5a6a86]">
                       {sec.gradeLevel} · {sec.track} · {learnerCount} learners
+                    </div>
                     </div>
                   </div>
                   <div className="w-full max-w-[280px] space-y-1.5">

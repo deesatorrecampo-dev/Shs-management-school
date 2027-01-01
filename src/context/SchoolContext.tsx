@@ -1,4 +1,5 @@
 import { tagFromSchedules } from '../utils/scheduleTags';
+import { untag } from '../utils/untag';
 import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
 import { gradeOf, tracksFor } from '../utils/tracks';
 import { ensureTracks, onePerSection } from '../utils/tracks';
@@ -135,6 +136,8 @@ interface SchoolContextValue {
   updateSection: (section: Section) => boolean;
   deleteSection: (id: string) => void;
   removeAssignment: (id: string) => void;
+  removeAssignments: (ids: string[]) => void;
+  purgeSubjects: (ids: string[]) => void;
   addAssignment: (payload: {
     sectionId: string;
     subjectId: string;
@@ -1442,6 +1445,31 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setState((prev) => ({ ...prev, assignments: prev.assignments.map((a) => (a.id === id ? { ...a, active: false } : a)) }));
     notify('Teacher tagging removed.');
   }, [notify]);
+
+  // Bulk untag. The same classes leave the teachers' schedules too; saved scores stay.
+  const removeAssignments = useCallback((ids: string[]) => {
+    setState((prev) => untag(prev, new Set(ids)));
+    notify(`Removed ${ids.length} class tagging(s).`);
+  }, [notify]);
+
+  // Deletes subjects with their tags and schedule slots. A subject with saved grades stays listed.
+  const purgeSubjects = useCallback((ids: string[]) => {
+    const picked = new Set(ids);
+    const graded = (s: SchoolState, assignmentId: string) =>
+      s.assessments.some((x) => x.assignmentId === assignmentId) || s.postedGrades.some((x) => x.assignmentId === assignmentId);
+    const keptIds = new Set(state.assignments.filter((a) => picked.has(a.subjectId) && graded(state, a.id)).map((a) => a.subjectId));
+    setState((prev) => {
+      const next = untag(prev, new Set(prev.assignments.filter((a) => picked.has(a.subjectId)).map((a) => a.id)));
+      const free = new Set([...picked].filter((id) => !prev.assignments.some((a) => a.subjectId === id && graded(prev, a.id))));
+      return {
+        ...next,
+        schedules: next.schedules.filter((e) => !picked.has(e.subjectId)),
+        assignments: next.assignments.filter((a) => !free.has(a.subjectId)),
+        subjects: next.subjects.filter((s) => !free.has(s.id)),
+      };
+    });
+    notify(`Deleted ${picked.size - keptIds.size} subject(s).${keptIds.size ? ` ${keptIds.size} kept in the list because they have saved grades.` : ''}`, keptIds.size ? 'warning' : 'success');
+  }, [state, notify]);
 
   const addAssignment = useCallback(
     (payload: {
@@ -5208,6 +5236,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateSection,
         deleteSection,
         removeAssignment,
+        removeAssignments,
+        purgeSubjects,
         addAssignment,
         reassignTeacher,
         addSectionAdviser,
