@@ -1455,14 +1455,21 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Deletes subjects with their tags and schedule slots. A subject with saved grades stays listed.
   const purgeSubjects = useCallback((ids: string[]) => {
     const picked = new Set(ids);
-    const graded = (s: SchoolState, assignmentId: string) =>
-      s.assessments.some((x) => x.assignmentId === assignmentId) || s.postedGrades.some((x) => x.assignmentId === assignmentId);
+    // Only real grades count. Opening a class record creates empty SA1/SA2/TE columns.
+    const graded = (s: SchoolState, assignmentId: string) => {
+      const columns = new Set(s.assessments.filter((x) => x.assignmentId === assignmentId).map((x) => x.id));
+      return s.postedGrades.some((x) => x.assignmentId === assignmentId) || s.scores.some((x) => x.score !== null && columns.has(x.assessmentId));
+    };
     const keptIds = new Set(state.assignments.filter((a) => picked.has(a.subjectId) && graded(state, a.id)).map((a) => a.subjectId));
     setState((prev) => {
       const next = untag(prev, new Set(prev.assignments.filter((a) => picked.has(a.subjectId)).map((a) => a.id)));
       const free = new Set([...picked].filter((id) => !prev.assignments.some((a) => a.subjectId === id && graded(prev, a.id))));
+      const dead = new Set(prev.assignments.filter((a) => free.has(a.subjectId)).map((a) => a.id));
+      const columns = new Set(prev.assessments.filter((x) => dead.has(x.assignmentId)).map((x) => x.id));
       return {
         ...next,
+        assessments: next.assessments.filter((x) => !columns.has(x.id)),
+        scores: next.scores.filter((x) => !columns.has(x.assessmentId)),
         schedules: next.schedules.filter((e) => !picked.has(e.subjectId)),
         assignments: next.assignments.filter((a) => !free.has(a.subjectId)),
         subjects: next.subjects.filter((s) => !free.has(s.id)),

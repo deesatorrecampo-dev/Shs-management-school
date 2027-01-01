@@ -34,12 +34,12 @@ const Label: React.FC<{ text: string; children: React.ReactNode }> = ({ text, ch
 );
 
 export const SubjectActions: React.FC<{ subject: Subject }> = ({ subject }) => {
-  const { updateSubject, deleteSubject } = useSchool();
+  const { updateSubject, purgeSubjects } = useSchool();
   const [draft, setDraft] = useState<Subject | null>(null);
   return (
     <>
       <Buttons name={subject.code} onEdit={() => setDraft(subject)}
-        onDelete={() => window.confirm(`Delete subject ${subject.code}?`) && deleteSubject(subject.id)} />
+        onDelete={() => window.confirm(`Delete subject ${subject.code}? Its class taggings and schedule slots are removed too. It stays if it has saved grades.`) && purgeSubjects([subject.id])} />
       {draft && (
         <Modal title="Edit subject" onClose={() => setDraft(null)} onSave={() => updateSubject(draft) && setDraft(null)}>
           <Label text="Code"><input className={field} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} /></Label>

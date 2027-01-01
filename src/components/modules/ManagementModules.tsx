@@ -526,10 +526,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               <thead>
                 <tr className="border-b border-[#e5ecf5] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
                   <th className="px-5 py-3">
-                    <label className="flex items-center gap-2">
-                      <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={subjectPick.all} onChange={subjectPick.toggleAll} aria-label="Select all subjects" />
-                      Code
-                    </label>
+                    Code
                   </th>
                   <th className="px-4 py-3">Subject Title</th>
                   <th className="px-4 py-3">Category</th>
