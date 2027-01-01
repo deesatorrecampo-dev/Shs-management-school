@@ -277,8 +277,6 @@ export interface ScheduleEntry {
   isOverride?: boolean;
   overrideReason?: string;
   tagged?: boolean; // already copied to Teacher Tagging
-  status?: 'draft' | 'approved'; // undefined treated as 'approved' for existing records
-  schoolYear?: string;
 }
 
 export interface AdminLoadEntry {

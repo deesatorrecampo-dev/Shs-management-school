@@ -27,7 +27,6 @@ import { useSchool } from '../../context/SchoolContext';
 import { Modal } from '../Modal';
 import { SchoolSeals } from '../SchoolSeals';
 import { ClassScheduleModule } from './TeachingModules';
-import { SchedulerDashboard } from './SchedulerDashboard';
 import {
   JdvpProgramType,
   JdvpRecord,
@@ -199,11 +198,7 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
       </div>
 
       {subView === 'builder' ? (
-        <SchedulerDashboard
-          scopeGradeLevel={scopeGradeLevel}
-          actorTeacherId={actorTeacherId}
-          isAdmin={!actorTeacherId}
-        />
+        <ClassScheduleModule mode={actorTeacherId ? 'leader' : 'admin'} teacherId={actorTeacherId} />
       ) : (
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Teacher List */}
