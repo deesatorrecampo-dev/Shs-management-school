@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSchool } from '../../context/SchoolContext';
 import { Modal } from '../Modal';
+import { cmssSubjectsOf, subjectKey } from '../../utils/cmssList';
 import type { CmssEntry, Section, TermId } from '../../types/school';
 
 export const CMSS_BANDS = ['90–100', '85–89', '80–84', '75–79', 'Below 75'];
@@ -12,7 +13,7 @@ const encoded = (r: Line) => Boolean(r.skipped) || r.counts.some((n) => n > 0);
 
 /** End-of-term CMSS entry by the class adviser. Subjects come from the section's class records. */
 export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({ teacherId, section }) => {
-  const { state, activeTerm, saveCmss, getSubjectById } = useSchool();
+  const { state, activeTerm, saveCmss } = useSchool();
   const [term, setTerm] = useState<TermId>(activeTerm);
   const [drafts, setDrafts] = useState<Record<string, Line[]>>({});
   const [message, setMessage] = useState('');
@@ -21,13 +22,14 @@ export const CmssAdviser: React.FC<{ teacherId: string; section: Section }> = ({
   const id = `${section.id}|${term}|${state.meta.schoolYear}`;
   const saved = (state.cmssEntries ?? []).find((e) => e.id === id);
   // Only the Admin and Grade Leaders manage this list, through class setup.
-  const tagged = state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => getSubjectById(a.subjectId)?.title ?? '');
-  const typed = (state.cmssSubjects ?? []).find((x) => x.id === section.id)?.subjects ?? [];
-  // Same name typed and tagged counts once; the tagged spelling wins.
-  const subjects = [...new Map([...typed, ...tagged].filter(Boolean).map((t) => [t.trim().toLowerCase(), t])).values()]
-    .sort((a, b) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base', numeric: true }));
+  const subjects = cmssSubjectsOf(state, section);
   const source = drafts[id] ?? saved?.rows ?? [];
-  const rows: Line[] = subjects.map((subject) => source.find((r) => r.subject === subject) ?? { subject, counts: Array(10).fill(0) });
+  // Rows saved under another spelling of the subject still count; an encoded one comes first.
+  const rows: Line[] = subjects.map((subject) => {
+    const same = source.filter((r) => subjectKey(state, r.subject) === subjectKey(state, subject));
+    const found = same.find(encoded) ?? same[0];
+    return found ? { ...found, subject } : { subject, counts: Array(10).fill(0) };
+  });
   const done = rows.filter(encoded).length;
   const percent = rows.length ? Math.round((done / rows.length) * 100) : 0;
   const enrolled = state.learners.filter((l) => l.sectionId === section.id).length;

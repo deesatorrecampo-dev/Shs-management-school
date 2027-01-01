@@ -1,4 +1,5 @@
 import type { SchoolState, TermId } from '../types/school';
+import { cmssSubjectsOf, subjectKey, uniqueSubjects } from './cmssList';
 
 const BANDS = ['90–100', '85–89', '80–84', '75–79', '74 & below'];
 const NAVY = 'FF17365D';
@@ -19,9 +20,8 @@ export async function buildCmssXlsx(state: SchoolState, term: TermId, teacher: (
     const sections = state.sections.filter((s) => s.gradeLevel === grade).sort((a, b) => az(a.name, b.name)).map((s) => {
       const entry = entries.find((e) => e.sectionId === s.id);
       const names = [
-        ...(state.cmssSubjects?.find((x) => x.id === s.id)?.subjects ?? []),
-        ...state.assignments.filter((a) => a.sectionId === s.id && a.active !== false).map((a) => state.subjects.find((x) => x.id === a.subjectId)?.title ?? ''),
         ...(entry?.rows.map((r) => r.subject) ?? []),
+        ...cmssSubjectsOf(state, s),
       ].filter(Boolean);
       const majors = s.specializations?.length ? s.specializations : s.specialization ? [s.specialization] : [];
       // No major set on the section: list its specialized (elective) subjects instead.
@@ -29,7 +29,7 @@ export async function buildCmssXlsx(state: SchoolState, term: TermId, teacher: (
       const adviser = state.advisers.find((a) => a.sectionId === s.id)?.teacherId ?? entry?.adviserId;
       return { s, entry, names, major: (majors.length ? majors : electives).sort(az).join(', '), adviser: adviser ? teacher(adviser) : '' };
     });
-    const subjects = [...new Map(sections.flatMap((x) => x.names).map((n) => [key(n), n.trim()])).values()].sort(az);
+    const subjects = uniqueSubjects(state, sections.flatMap((x) => x.names));
     const sheet = book.addWorksheet(grade.replace(/[\\/?*:[\]]/g, ''), { views: [{ state: 'frozen', xSplit: 4, ySplit: 9 }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '7:9' } });
     [16, 26, 34, 30, 34].forEach((w, i) => { sheet.getColumn(i + 1).width = w; });
     const LEFT = 5;
@@ -67,7 +67,7 @@ export async function buildCmssXlsx(state: SchoolState, term: TermId, teacher: (
       const r = 10 + i;
       const values: (string | number | { formula: string; result: number })[] = [grade, s.name, s.track, adviser, major];
       subjects.forEach((subject, n) => {
-        const found = entry?.rows.find((x) => key(x.subject) === key(subject) && !x.skipped);
+        const found = entry?.rows.find((x) => subjectKey(state, x.subject) === subjectKey(state, subject) && !x.skipped);
         if (!found) { values.push(...Array<string>(18).fill('')); return; }
         const at = (offset: number) => sheet.getColumn(LEFT + 1 + n * 18 + offset).letter + r;
         BANDS.forEach((_, b) => {
