@@ -2112,7 +2112,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const asgn = state.assignments.find((a) => a.id === assignmentId);
       if (!asgn) return { ok: false, error: 'Assignment not found.' };
 
+      // Only the Admin sets weights freely; a teacher can only apply the DepEd weights of the subject.
       const actor = getActorInfo();
+      const official = officialSubject(state.subjects.find((s) => s.id === asgn.subjectId)?.title ?? '')?.weights;
+      if (actor.actorRole !== 'admin' && !(official && official.WW === weights.WW && official.PT === weights.PT && official.QA === weights.QA)) {
+        return { ok: false, error: 'Weights are locked. Ask the Admin to change them.' };
+      }
       setState((prev) => ({
         ...prev,
         assignments: prev.assignments.map((a) => (a.id === assignmentId ? { ...a, weights } : a)),
@@ -2128,7 +2133,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       notify('Component weights saved.');
       return { ok: true };
     },
-    [state.assignments, getActorInfo, notify]
+    [state.assignments, state.subjects, getActorInfo, notify]
   );
 
   const addAssessment = useCallback(

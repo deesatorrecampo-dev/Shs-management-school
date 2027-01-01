@@ -60,7 +60,7 @@ interface SpreadsheetClassRecordProps {
     updates: Array<{ assessmentId: string; learnerId: string; score: number | null }>
   ) => void;
   onSetPlusPoints: (learnerId: string, points: number) => void;
-  onOpenWeights: () => void;
+  onOpenWeights?: () => void; // admin only: weights are locked for teachers
   onOpenExcel: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
@@ -1099,6 +1099,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                   Select columns to delete
                 </button>
                 <div className="my-1 border-t border-[#eef2f8]" />
+                {onOpenWeights && (
                 <button
                   type="button"
                   disabled={locked}
@@ -1111,6 +1112,7 @@ export const SpreadsheetClassRecord: React.FC<SpreadsheetClassRecordProps> = ({
                   <SlidersHorizontal className="h-4 w-4 text-[#14308f]" />
                   Set component weights
                 </button>
+                )}
                 <button
                   type="button"
                   disabled={locked}

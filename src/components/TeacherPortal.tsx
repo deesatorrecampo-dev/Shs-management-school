@@ -185,8 +185,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>(myAssignments[0]?.id ?? '');
   const [tab, setTab] = useStoredTab<TeacherTab>(`teacher:${teacherId}`, 'dashboard');
   const [fullscreenRecord, setFullscreenRecord] = useState(false);
-  // Class Record always opens in fullscreen (Esc exits)
-  useEffect(() => setFullscreenRecord(tab === 'record'), [tab]);
+  // Class Record opens in the normal view; leaving the tab also leaves the expanded view
+  useEffect(() => setFullscreenRecord(false), [tab]);
   const [showFinal, setShowFinal] = useState(false);
   useEffect(() => setShowFinal(false), [tab]);
   const [approvalReplyDraft, setApprovalReplyDraft] = useState('');
@@ -1418,7 +1418,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               {scheduleLabel(state.schedules, activeAssignment)} ·{' '}
               <span className="font-mono font-bold text-[#f6dc82]">
                 WW {activeAssignment.weights.WW}% · PT {activeAssignment.weights.PT}% · QA{' '}
-                {activeAssignment.weights.QA}%
+                {activeAssignment.weights.QA}% 🔒
               </span>
             </div>
 
@@ -1449,15 +1449,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
                       <span className="hidden sm:inline">Sync Lacking</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={handleOpenWeights}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20 disabled:opacity-45"
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    Weights
-                  </button>
                   <button
                     type="button"
                     onClick={handleExportClassCsv}
@@ -1558,7 +1549,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               onSetPlusPoints={(learnerId, points) => {
                 setPlusPoints(activeAssignment.id, activeTerm, learnerId, points);
               }}
-              onOpenWeights={handleOpenWeights}
               onOpenExcel={() => setShowExcelModal(true)}
               onNotify={notify}
             />
