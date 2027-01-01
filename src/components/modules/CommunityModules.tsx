@@ -1276,6 +1276,11 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   }
 
   const sectionAssignments = state.assignments.filter((a) => a.sectionId === section.id && a.active);
+  // Co-teachers share one row, so a subject is listed only once.
+  const subjectGroups = [...sectionAssignments.reduce(
+    (map, a) => map.set(a.subjectId, [...(map.get(a.subjectId) ?? []), a]),
+    new Map<string, typeof sectionAssignments>()
+  )];
   const learnerGroups = groupLearners(state.learners.filter((l) => l.sectionId === section.id), [section]);
   const sectionLearners = learnerGroups.flatMap((g) => g.learners);
   const groupHeading = new Map(learnerGroups.map((g) => [g.learners[0].id, `${g.label} (${g.learners.length})`]));
@@ -1337,7 +1342,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
         {/* Tag Subject & Subject Teacher */}
         <section className="gp-card space-y-4 p-5">
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-            Subjects &amp; Subject Teachers ({sectionAssignments.length})
+            Subjects &amp; Subject Teachers ({subjectGroups.length})
           </h2>
 
           <form onSubmit={handleTagTeacher} className="space-y-2.5 rounded-2xl border border-[#dce6f5] bg-[#f7faff] p-3.5">
@@ -1374,26 +1379,31 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
           </form>
 
           <div className="divide-y divide-[#eef2f8]">
-            {sectionAssignments.map((asgn) => {
-              const sub = getSubjectById(asgn.subjectId);
+            {subjectGroups.map(([subjectId, list]) => {
+              const sub = getSubjectById(subjectId);
               return (
-                <div key={asgn.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                  <div className="min-w-0">
-                    <div className="font-extrabold text-[#0f2748]">
-                      {sub?.code} — {sub?.title}
-                    </div>
-                    <div className="text-[11px] text-[#5a6a86]">
-                      {getTeacherName(asgn.teacherId)} · {scheduleLabel(state.schedules, asgn)}
-                    </div>
+                <div key={subjectId} className="space-y-1.5 py-2.5 text-xs">
+                  <div className="font-extrabold text-[#0f2748]">
+                    {sub?.code} — {sub?.title}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteAssignment(asgn.id)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                    title="Remove from section"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="text-[11px] text-[#5a6a86]">
+                    {[...new Set(list.map((asgn) => scheduleLabel(state.schedules, asgn)))].join('; ')}
+                  </div>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {list.map((asgn) => (
+                      <li key={asgn.id} className="inline-flex items-center gap-1 rounded-full bg-[#eef4ff] py-1 pl-3 pr-1 text-[11px] font-bold text-[#0f2748]">
+                        {getTeacherName(asgn.teacherId)}
+                        <button
+                          type="button"
+                          onClick={() => window.confirm(`Remove ${getTeacherName(asgn.teacherId)} from ${sub?.title}?`) && deleteAssignment(asgn.id)}
+                          className="rounded-full p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                          aria-label={`Remove ${getTeacherName(asgn.teacherId)} from ${sub?.title}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               );
             })}
