@@ -1,5 +1,5 @@
 import type { SchoolState, TermId } from '../types/school';
-import { cmssSubjectsOf, subjectKey, uniqueSubjects } from './cmssList';
+import { cmssSubjectsOf, isRemoved, subjectKey, uniqueSubjects } from './cmssList';
 
 const BANDS = ['90–100', '85–89', '80–84', '75–79', '74 & below'];
 const NAVY = 'FF17365D';
@@ -20,7 +20,7 @@ export async function buildCmssXlsx(state: SchoolState, term: TermId, teacher: (
     const sections = state.sections.filter((s) => s.gradeLevel === grade).sort((a, b) => az(a.name, b.name)).map((s) => {
       const entry = entries.find((e) => e.sectionId === s.id);
       const names = [
-        ...(entry?.rows.map((r) => r.subject) ?? []),
+        ...(entry?.rows.map((r) => r.subject) ?? []).filter((n) => !isRemoved(state, s.id, n)),
         ...cmssSubjectsOf(state, s),
       ].filter(Boolean);
       const majors = s.specializations?.length ? s.specializations : s.specialization ? [s.specialization] : [];

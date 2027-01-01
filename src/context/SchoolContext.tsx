@@ -152,7 +152,7 @@ interface SchoolContextValue {
   deleteLeaveRequest: (id: string) => void;
   saveLisRequest: (request: LisRequest) => void;
   saveCmss: (entry: CmssEntry) => void;
-  saveCmssSubjects: (lists: { id: string; subjects: string[] }[]) => void;
+  saveCmssSubjects: (lists: { id: string; subjects: string[]; removed?: string[] }[]) => void;
   deleteLisRequest: (id: string) => void;
   updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
@@ -1603,7 +1603,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setState((prev) => ({ ...prev, cmssEntries: [...(prev.cmssEntries ?? []).filter((e) => e.id !== entry.id), entry] }));
   }, []);
 
-  const saveCmssSubjects = useCallback((lists: { id: string; subjects: string[] }[]) => {
+  const saveCmssSubjects = useCallback((lists: { id: string; subjects: string[]; removed?: string[] }[]) => {
     setState((prev) => ({ ...prev, cmssSubjects: [...(prev.cmssSubjects ?? []).filter((x) => !lists.some((l) => l.id === x.id)), ...lists] }));
   }, []);
 

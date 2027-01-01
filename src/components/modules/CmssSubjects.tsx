@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSchool } from '../../context/SchoolContext';
 import { officialTitles } from '../../utils/ecrWeights';
 import { sectionSpecs, sectionSpecLabel } from '../../utils/tracks';
+import { cmssSubjectsOf, subjectKey, uniqueSubjects } from '../../utils/cmssList';
 
 const unique = (list: string[]) => [...new Map(list.map((t) => t.trim()).filter(Boolean).map((t) => [t.toLowerCase(), t])).values()];
 
@@ -28,20 +29,47 @@ export const CmssSubjects: React.FC<{ gradeLevel?: string }> = ({ gradeLevel }) 
     .sort((a, b) => a.gradeLevel.localeCompare(b.gradeLevel) || a.name.localeCompare(b.name));
   const targets = shown.filter((s) => !off.has(s.id));
   const listOf = (id: string) => (state.cmssSubjects ?? []).find((x) => x.id === id)?.subjects ?? [];
-  const catalog = unique([...state.subjects.map((s) => s.title), ...officialTitles()]).sort();
+  const catalog = uniqueSubjects(state, [...officialTitles(), ...state.subjects.map((s) => s.title)]);
   const visible = catalog.filter((t) => t.toLowerCase().includes(search.toLowerCase()));
   const chosen = unique([...picked, ...extra.split('\n')]);
 
   const flip = (set: Set<string>, value: string) => { const next = new Set(set); if (!next.delete(value)) next.add(value); return next; };
+  const entryOf = (id: string) => (state.cmssSubjects ?? []).find((x) => x.id === id);
+  // What the advisers of the ticked sections see right now, with the number of sections for each.
+  const current = uniqueSubjects(state, targets.flatMap((s) => cmssSubjectsOf(state, s)))
+    .map((name) => ({ name, count: targets.filter((s) => cmssSubjectsOf(state, s).some((n) => subjectKey(state, n) === subjectKey(state, name))).length }));
+  const deleted = uniqueSubjects(state, targets.flatMap((s) => entryOf(s.id)?.removed ?? []));
+
+  /** Deletes (or brings back) subjects in every ticked section. */
+  const change = (names: string[], remove: boolean) => {
+    const keys = new Set(names.map((n) => subjectKey(state, n)));
+    const other = (list: string[]) => list.filter((n) => !keys.has(subjectKey(state, n)));
+    saveCmssSubjects(targets.map((s) => ({
+      id: s.id,
+      subjects: remove ? other(listOf(s.id)) : listOf(s.id),
+      removed: remove ? [...other(entryOf(s.id)?.removed ?? []), ...names] : other(entryOf(s.id)?.removed ?? []),
+    })));
+  };
+
+  const deleteOne = (name: string) => {
+    if (!window.confirm(`Delete "${name}" from the CMSS of ${targets.length} ticked section(s)?`)) return;
+    change([name], true);
+    setMessage(`Deleted: ${name}. You can bring it back below.`);
+  };
+
   const apply = (remove: boolean) => {
     if (!targets.length) return setMessage('Tick at least one section.');
     if (!chosen.length) return setMessage('Tick at least one subject.');
     if (!window.confirm(`${remove ? 'Remove' : 'Add'} ${chosen.length} subject(s) ${remove ? 'from' : 'to'} ${targets.length} section(s)?`)) return;
-    const keys = new Set(chosen.map((t) => t.toLowerCase()));
-    saveCmssSubjects(targets.map((s) => ({
-      id: s.id,
-      subjects: remove ? listOf(s.id).filter((t) => !keys.has(t.toLowerCase())) : unique([...listOf(s.id), ...chosen]),
-    })));
+    if (remove) change(chosen, true);
+    else {
+      const keys = new Set(chosen.map((t) => subjectKey(state, t)));
+      saveCmssSubjects(targets.map((s) => ({
+        id: s.id,
+        subjects: unique([...listOf(s.id), ...chosen]),
+        removed: (entryOf(s.id)?.removed ?? []).filter((t) => !keys.has(subjectKey(state, t))),
+      })));
+    }
     setPicked(new Set());
     setExtra('');
     setMessage(`Done: ${targets.length} section(s) updated.`);
@@ -59,7 +87,7 @@ export const CmssSubjects: React.FC<{ gradeLevel?: string }> = ({ gradeLevel }) 
   );
   return (
     <details className="no-print rounded-xl border border-[#d9e1ec] bg-white p-4">
-      <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">CMSS subjects (bulk add)</summary>
+      <summary className="cursor-pointer text-sm font-extrabold text-[#0f2748]">CMSS subjects (add or delete)</summary>
       <div className="mt-3 space-y-4">
         <div className="grid gap-2 sm:grid-cols-3">
           {select('Grade level', grade, (v) => { setGrade(v); setTrack('All'); setSpec('All'); }, grades)}
@@ -94,6 +122,26 @@ export const CmssSubjects: React.FC<{ gradeLevel?: string }> = ({ gradeLevel }) 
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => apply(false)} className="gp-btn-navy rounded-lg px-5 py-2.5 text-xs font-extrabold">Add to ticked sections</button>
           <button type="button" onClick={() => apply(true)} className="gp-btn-line rounded-lg px-4 py-2.5 text-xs font-extrabold">Remove from ticked sections</button>
+        </div>
+        <div className="space-y-2">
+          <div className="text-xs font-extrabold text-[#0f2748]">3. Subjects now in the ticked sections ({current.length}) · tap Delete to remove a double</div>
+          <ul className="max-h-72 divide-y divide-[#eef2f8] overflow-y-auto rounded-lg border border-[#e5ecf5]">
+            {current.map(({ name, count }) => (
+              <li key={name} className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="min-w-0 break-words text-xs font-bold text-[#0f2748]">{name} <span className="font-semibold text-[#5a6a86]">· {count} section(s)</span></span>
+                <button type="button" aria-label={`Delete ${name}`} onClick={() => deleteOne(name)} className="shrink-0 rounded-full bg-rose-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-700">Delete</button>
+              </li>
+            ))}
+            {!current.length && <li className="px-3 py-3 text-xs text-[#5a6a86]">No subjects yet.</li>}
+          </ul>
+          {deleted.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-[#5a6a86]">Deleted:</span>
+              {deleted.map((name) => (
+                <button key={name} type="button" onClick={() => { change([name], false); setMessage(`Restored: ${name}.`); }} className="gp-btn-line rounded-full px-3 py-1 text-[11px] font-bold">↺ {name}</button>
+              ))}
+            </div>
+          )}
         </div>
         {message && <p role="status" className="text-sm font-bold text-[#14305a]">{message}</p>}
       </div>

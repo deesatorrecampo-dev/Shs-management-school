@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { SchoolState, TermId } from '../types/school';
+import { isRemoved } from './cmssList';
 
 const BANDS = ['90–100', '85–89', '80–84', '75–79', 'Below 75'];
 const MINS = [90, 85, 80, 75, 0];
@@ -16,7 +17,7 @@ const image = (src: string) => fetch(src).then(async (r) => {
 const submitted = (state: SchoolState, term: TermId, teacher: (id: string) => string): Row[] =>
   (state.cmssEntries ?? [])
     .filter((e) => e.termId === term && e.schoolYear === state.meta.schoolYear && e.status === 'Submitted')
-    .flatMap((e) => e.rows.filter((r) => !r.skipped).map((r) => ({ name: `${e.gradeLevel} ${e.sectionName} · ${r.subject} · ${teacher(e.adviserId)}`, counts: r.counts })));
+    .flatMap((e) => e.rows.filter((r) => !r.skipped && !isRemoved(state, e.sectionId, r.subject)).map((r) => ({ name: `${e.gradeLevel} ${e.sectionName} · ${r.subject} · ${teacher(e.adviserId)}`, counts: r.counts })));
 
 /** Counts from the final grades that subject teachers posted for one term. */
 const posted = (state: SchoolState, term: TermId, teacher: (id: string) => string): Row[] => {

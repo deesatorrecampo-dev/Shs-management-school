@@ -28,10 +28,14 @@ export const uniqueSubjects = (state: SchoolState, names: string[]) =>
   [...new Map(names.map((n) => n.trim()).filter(Boolean).map((n) => [subjectKey(state, n), n])).values()]
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
 
-/** Subjects of a section's CMSS: Grade 11 core, typed list, then tagged classes. */
+/** True when the subject was deleted from this section's CMSS. Class records are not touched. */
+export const isRemoved = (state: SchoolState, sectionId: string, name: string) =>
+  (state.cmssSubjects?.find((x) => x.id === sectionId)?.removed ?? []).some((r) => subjectKey(state, r) === subjectKey(state, name));
+
+/** Subjects of a section's CMSS: Grade 11 core, typed list, then tagged classes, less the deleted ones. */
 export const cmssSubjectsOf = (state: SchoolState, section: Section) =>
   uniqueSubjects(state, [
     ...(/11/.test(section.gradeLevel) ? G11_CORE : []),
     ...(state.cmssSubjects?.find((x) => x.id === section.id)?.subjects ?? []),
     ...state.assignments.filter((a) => a.sectionId === section.id && a.active !== false).map((a) => state.subjects.find((x) => x.id === a.subjectId)?.title ?? ''),
-  ]);
+  ]).filter((n) => !isRemoved(state, section.id, n));

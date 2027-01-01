@@ -652,7 +652,7 @@ export interface CmssEntry {
 
 export interface SchoolState {
   cmssEntries?: CmssEntry[];
-  cmssSubjects?: { id: string; subjects: string[] }[]; // id is the section
+  cmssSubjects?: { id: string; subjects: string[]; removed?: string[] }[]; // id is the section
   lisRequests?: LisRequest[];
   leaveRequests?: LeaveRequest[];
   meta: SchoolMeta;
