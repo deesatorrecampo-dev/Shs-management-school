@@ -504,8 +504,20 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
         <div className="space-y-5">
           <TrackManager />
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {state.sections.map((sec) => {
+          {[...new Set(state.sections.map((s) => s.gradeLevel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((level) => {
+            const inLevel = state.sections.filter((s) => s.gradeLevel === level).sort((a, b) => a.name.localeCompare(b.name));
+            const total = state.learners.filter((l) => inLevel.some((s) => s.id === l.sectionId)).length;
+            return (
+          <details key={level} className="gp-card group overflow-hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+              <span className="font-display text-base font-extrabold text-[#0f2748]">{level}</span>
+              <span className="flex items-center gap-2 text-xs font-bold text-[#5a6a86]">
+                {inLevel.length} section{inLevel.length === 1 ? '' : 's'} · {total} learners
+                <span aria-hidden="true" className="text-base transition-transform group-open:rotate-180">▾</span>
+              </span>
+            </summary>
+          <div className="grid gap-4 border-t border-[#eef2f8] p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
+            {inLevel.map((sec) => {
               const count = state.learners.filter((l) => l.sectionId === sec.id).length;
               const subjCount = state.assignments.filter(
                 (a) => a.sectionId === sec.id && a.active
@@ -564,6 +576,9 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               );
             })}
           </div>
+          </details>
+            );
+          })}
         </div>
       )}
 
