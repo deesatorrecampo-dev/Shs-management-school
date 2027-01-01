@@ -119,7 +119,7 @@ export const SchedulerDashboard: React.FC<SchedulerDashboardProps> = ({
       }
       if (!q) return true;
       return (
-        (t.fullName || getTeacherName(t.id) || '').toLowerCase().includes(q) ||
+        t.fullName.toLowerCase().includes(q) ||
         (t.employeeId || '').toLowerCase().includes(q)
       );
     });
@@ -338,7 +338,7 @@ export const SchedulerDashboard: React.FC<SchedulerDashboardProps> = ({
   const filteredTimetableTeachers = useMemo(() => {
     const q = ttTeacherQuery.trim().toLowerCase();
     return state.teachers.filter((t) => {
-      if (q && !(t.fullName || getTeacherName(t.id) || '').toLowerCase().includes(q) && !(t.employeeId || '').toLowerCase().includes(q)) return false;
+      if (q && !t.fullName.toLowerCase().includes(q) && !(t.employeeId || '').toLowerCase().includes(q)) return false;
       if (ttGradeFilter !== 'all' || ttSectionFilter !== 'all' || ttYearFilter !== 'all') {
         const hasMatch = state.schedules.some((sc) => {
           if (sc.teacherId !== t.id) return false;
