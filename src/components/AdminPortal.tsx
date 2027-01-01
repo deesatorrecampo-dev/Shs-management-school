@@ -158,7 +158,9 @@ export const AdminPortal: React.FC = () => {
   const facultyChatCount = (state.facultyChatMessages ?? []).length;
 
   const adminNotifications = useMemo<HeaderNotification[]>(() => {
-    const list: HeaderNotification[] = [];
+    const list: HeaderNotification[] = (state.subjectRequests ?? []).map((r) => ({
+      id: r.id, title: `Subject request: ${r.title}`, detail: `${r.requestedBy} · ${r.gradeLevel}`, tone: 'alert', targetTab: 'cs-subjects',
+    }));
     if (pendingMedicalCount > 0) {
       list.push({
         id: 'adm-med',
@@ -198,7 +200,7 @@ export const AdminPortal: React.FC = () => {
       });
     }
     return list;
-  }, [tab, pendingMedicalCount, missingDllCount, pendingAttendanceCount, activeTerm, activeWeek]);
+  }, [tab, pendingMedicalCount, missingDllCount, pendingAttendanceCount, activeTerm, activeWeek, state.subjectRequests]);
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: Home, group: 'Home' },

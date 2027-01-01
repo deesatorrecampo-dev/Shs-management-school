@@ -126,6 +126,8 @@ interface SchoolContextValue {
 
   // Class Setup (Sections, Subjects, Tagging, Advisers, Grade Leaders)
   addSection: (payload: Omit<Section, 'id'>) => { ok: boolean; error?: string };
+  requestSubject: (title: string, gradeLevel: string, requestedBy: string) => void;
+  resolveSubjectRequest: (id: string) => void;
   addSubject: (payload: Omit<Subject, 'id'>) => { ok: boolean; error?: string };
   updateSubject: (subject: Subject) => boolean;
   deleteSubject: (id: string) => void;
@@ -1250,6 +1252,18 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [getActorInfo, notify]
   );
+
+  const requestSubject = useCallback((title: string, gradeLevel: string, requestedBy: string) => {
+    setState((prev) => ({
+      ...prev,
+      subjectRequests: [...(prev.subjectRequests ?? []), { id: `sreq-${Date.now()}`, title, gradeLevel, requestedBy, at: new Date().toISOString() }],
+    }));
+    notify(`Request for "${title}" sent to the LIS Coordinator.`, 'success');
+  }, [notify]);
+
+  const resolveSubjectRequest = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, subjectRequests: (prev.subjectRequests ?? []).filter((r) => r.id !== id) }));
+  }, []);
 
   const addSubject = useCallback(
     (payload: Omit<Subject, 'id'>) => {
@@ -5101,6 +5115,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateTermConfig,
         addSection,
         addSubject,
+        requestSubject,
+        resolveSubjectRequest,
         updateSubject,
         deleteSubject,
         updateSection,

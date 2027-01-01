@@ -1,3 +1,4 @@
+import { SubjectRequests } from '../SubjectRequests';
 import { principalName } from '../../utils/signatories';
 import { useSelection } from '../Selection';
 import { TrackManager } from '../TrackManager';
@@ -324,6 +325,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               </button>
             </>
           )}
+          {subTab === 'subjects' && <SubjectRequests />}
           {subTab === 'subjects' && (
             <button
               type="button"

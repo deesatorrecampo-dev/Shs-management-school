@@ -651,6 +651,7 @@ export interface CmssEntry {
 }
 
 export interface SchoolState {
+  subjectRequests?: { id: string; title: string; gradeLevel: string; requestedBy: string; at: string }[];
   cmssEntries?: CmssEntry[];
   cmssSubjects?: { id: string; subjects: string[]; removed?: string[] }[]; // id is the section
   lisRequests?: LisRequest[];

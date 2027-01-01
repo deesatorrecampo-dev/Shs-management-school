@@ -1,3 +1,5 @@
+import type { Section } from '../../types/school';
+import { officialSubject } from '../../utils/ecrWeights';
 import { scheduleConflicts } from '../../utils/scheduleTags';
 import { principalName } from '../../utils/signatories';
 import { onePerSection } from '../../utils/tracks';
@@ -416,7 +418,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     postTeacherItl,
     recordGeneratedForm,
     notify,
-    addSubject,
+    requestSubject,
   } = useSchool();
 
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(
@@ -459,17 +461,20 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   const [overrideConflict, setOverrideConflict] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
 
-  // Grade leaders add missing subjects right where they plot the schedule.
-  const [newSubject, setNewSubject] = useState<{ code: string; title: string; category: 'Core' | 'Applied' | 'Specialized' }>({ code: '', title: '', category: 'Core' });
-  const handleAddSubject = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = addSubject({ ...newSubject, defaultWeights: { WW: 25, PT: 50, QA: 25 } });
-    if (!res.ok) {
-      notify(res.error ?? 'Could not add subject.', 'warning');
-      return;
-    }
-    setNewSubject({ code: '', title: '', category: newSubject.category });
+  // A grade leader sees only the subjects of their own grade level and asks the LIS Coordinator for missing ones.
+  const leaderGrade = mode !== 'admin' && !isShsCoordinator ? actorTeacher?.gradeLeaderLevel : undefined;
+  const [subjectSearch, setSubjectSearch] = useState('');
+  const gradesOf = (s: (typeof state.subjects)[number]): string[] => {
+    const used = state.assignments.filter((a) => a.subjectId === s.id && a.active)
+      .map((a) => state.sections.find((x) => x.id === a.sectionId)?.gradeLevel).filter((g): g is Section['gradeLevel'] => !!g);
+    if (used.length) return used;
+    const suffix = /(11|12)\s*$/.exec(s.code)?.[1];
+    if (suffix) return [`Grade ${suffix}`];
+    return officialSubject(s.title) ? ['Grade 11'] : ['Grade 11', 'Grade 12'];
   };
+  const needle = subjectSearch.trim().toLowerCase();
+  const gradeSubjects = state.subjects.filter((s) => !leaderGrade || gradesOf(s).includes(leaderGrade));
+  const foundSubjects = needle ? gradeSubjects.filter((s) => `${s.code} ${s.title}`.toLowerCase().includes(needle)) : gradeSubjects;
 
   // Schedule and designation share one builder card, so nobody has to scroll down to add either.
   const designHere = canUpload && canEditLoads;
@@ -629,7 +634,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       const lines = detectedConflicts.map(({ kind, entry, overlapDays }) => {
         const who = state.teachers.find((x) => x.id === entry.teacherId)?.name ?? 'another teacher';
         const where = state.sections.find((x) => x.id === entry.sectionId)?.name ?? 'a section';
-        return `• ${kind === 'teacher' ? 'Teacher already has a class' : 'Section is taken'}: ${who}, ${where}, ${overlapDays.join(', ')} ${entry.startTime}-${entry.endTime}`;
+        return `• ${kind === 'teacher' ? 'Teacher already has a class' : 'Section is taken'}\n  Teacher: ${who}\n  Subject: ${getSubjectById(entry.subjectId)?.title ?? 'Daily / Homeroom'}\n  Section: ${where}\n  Day: ${overlapDays.join(', ')}\n  Time: ${entry.startTime}-${entry.endTime}`;
       });
       window.alert(`SCHEDULE CONFLICT\n\n${lines.join('\n')}\n\nTo resolve: change the time or day, or tick Override (leaders/admin only).`);
       notify('Schedule not saved because of a conflict.', 'warning');
@@ -1089,20 +1094,6 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           )}
         </div>
 
-        {isGradeLeader && (
-          <form onSubmit={handleAddSubject} className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[#e5ecf5] p-3">
-            <span className="w-full text-[11px] font-bold text-[#334b6b]">Subject not in the list? Add it here, then pick it below.</span>
-            <input required aria-label="Subject code" value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value })} placeholder="Code (e.g. PR2)" className="w-28 rounded-lg border border-[#cfdceb] px-2.5 py-1.5 text-xs" />
-            <input required aria-label="Subject title" value={newSubject.title} onChange={(e) => setNewSubject({ ...newSubject, title: e.target.value })} placeholder="Subject title" className="min-w-[140px] flex-1 rounded-lg border border-[#cfdceb] px-2.5 py-1.5 text-xs" />
-            <select aria-label="Subject category" value={newSubject.category} onChange={(e) => setNewSubject({ ...newSubject, category: e.target.value as 'Core' | 'Applied' | 'Specialized' })} className="rounded-lg border border-[#cfdceb] bg-white px-2.5 py-1.5 text-xs">
-              <option value="Core">Core</option>
-              <option value="Applied">Applied</option>
-              <option value="Specialized">Specialized</option>
-            </select>
-            <button type="submit" className="gp-btn-line rounded-full px-3 py-1.5 text-xs font-bold">+ Subject</button>
-          </form>
-        )}
-
         <form onSubmit={handleSaveSchedule} className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">
             <div>
@@ -1121,14 +1112,36 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-bold text-[#334b6b]">Subject</label>
+              <input
+                type="search"
+                aria-label="Search subject"
+                placeholder="Search subject code or title"
+                value={subjectSearch}
+                onChange={(e) => {
+                  setSubjectSearch(e.target.value);
+                  const k = e.target.value.trim().toLowerCase();
+                  const first = k && gradeSubjects.find((x) => `${x.code} ${x.title}`.toLowerCase().includes(k));
+                  if (first) setSubId(first.id);
+                }}
+                className="mb-1 w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs text-[#0f2748]"
+              />
               <select
                 value={subId}
                 onChange={(e) => setSubId(e.target.value)}
                 className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]"
               >
                 <option value="homeroom">Daily / Homeroom (no subject)</option>
-                <SubjectOptions subjects={state.subjects} />
+                <SubjectOptions subjects={foundSubjects.some((x) => x.id === subId) || !state.subjects.some((x) => x.id === subId) ? foundSubjects : [...foundSubjects, state.subjects.find((x) => x.id === subId)!]} />
               </select>
+              {needle !== '' && !foundSubjects.length && (
+                <button type="button" className="gp-btn-line mt-1 rounded-full px-3 py-1.5 text-xs font-bold"
+                  onClick={() => {
+                    requestSubject(subjectSearch.trim(), leaderGrade ?? state.sections.find((x) => x.id === secId)?.gradeLevel ?? '', actorTeacher?.name ?? 'Admin');
+                    setSubjectSearch('');
+                  }}>
+                  Request “{subjectSearch.trim()}” from LIS Coordinator
+                </button>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-bold text-[#334b6b]">
@@ -1231,9 +1244,9 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                     <strong>
                       {c.kind === 'teacher' ? 'Teacher double-booked' : 'Section double-booked'}
                     </strong>{' '}
-                    on <strong>{c.overlapDays.join(', ')}</strong> ({c.entry.startTime}–{c.entry.endTime}):{' '}
-                    {c.entry.gradeLevel} · {getSectionName(c.entry.sectionId)} ·{' '}
-                    {getSubjectShort(c.entry.subjectId)} ({getTeacherName(c.entry.teacherId)})
+                    <span className="block break-words">Teacher: {getTeacherName(c.entry.teacherId)}</span>
+                    <span className="block break-words">Subject: {getSubjectById(c.entry.subjectId)?.title ?? 'Daily / Homeroom'} · {c.entry.gradeLevel} {getSectionName(c.entry.sectionId)}</span>
+                    <span className="block">Day and time: {c.overlapDays.join(', ')} · {c.entry.startTime}–{c.entry.endTime}</span>
                   </li>
                 ))}
               </ul>
@@ -1329,7 +1342,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                     </td>
                   ) : (
                     ITL_DAYS.map((day) => {
-                      const matches = teacherSchedules.filter((en) => slotMatchesEntry(slot, day, en));
+                      const matches = teacherSchedules.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
                       return (
                         <td
                           key={day}
@@ -1955,7 +1968,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                     </td>
                   ) : (
                     ITL_DAYS.map((day) => {
-                      const matches = teacherSchedules.filter((en) => slotMatchesEntry(slot, day, en));
+                      const matches = teacherSchedules.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
                       return (
                         <td
                           key={day}
