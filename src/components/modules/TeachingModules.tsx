@@ -1,3 +1,4 @@
+import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import type { Section } from '../../types/school';
 import { officialSubject } from '../../utils/ecrWeights';
 import { scheduleConflicts } from '../../utils/scheduleTags';
@@ -1476,6 +1477,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           <span className="ml-auto text-xs font-semibold text-[#5a6a86]">
             {teacher?.name}
           </span>
+          {canEditLoads && currentTeacherId && <DeleteScheduleButton teacherId={currentTeacherId} actorTeacherId={mode === 'admin' ? undefined : teacherId} />}
         </div>
 
         {/* Formula boxes: A + B = GRAND TOTAL */}

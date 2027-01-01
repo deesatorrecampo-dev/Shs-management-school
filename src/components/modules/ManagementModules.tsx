@@ -112,6 +112,8 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     removeAssignment,
     addTeacher,
     addSubject,
+    addSubjects,
+    syncSubjectWeights,
     addSection,
     addSectionAdviser,
     removeSectionAdviser,
@@ -152,6 +154,24 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
   const [tEmail, setTEmail] = useState('');
   const [tLeader, setTLeader] = useState('');
   const [tErr, setTErr] = useState('');
+
+  // Bulk add: one category and weight group for many subjects
+  const [showBulk, setShowBulk] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [bulkCat, setBulkCat] = useState<Subject['category']>('Core');
+  const [bulkGroup, setBulkGroup] = useState('G11 Core subject');
+  const [bulkSkipped, setBulkSkipped] = useState<string[]>([]);
+
+  const saveBulk = () => {
+    const [, , WW, PT, QA] = WEIGHT_GROUPS.find((g) => g[0] === bulkCat && g[1] === bulkGroup)!;
+    const items = bulkText.split('\n').map((line) => {
+      const cut = line.indexOf('|');
+      return { code: cut < 0 ? '' : line.slice(0, cut), title: line.slice(cut + 1), category: bulkCat, defaultWeights: { WW, PT, QA } };
+    }).filter((x) => x.title.trim());
+    const res = addSubjects(items);
+    setBulkSkipped(res.skipped);
+    if (!res.skipped.length && res.added) { setBulkText(''); setShowBulk(false); }
+  };
 
   // Add Subject modal
   const [showSubModal, setShowSubModal] = useState(false);
@@ -326,6 +346,21 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
             </>
           )}
           {subTab === 'subjects' && <SubjectRequests />}
+          {subTab === 'subjects' && (
+            <>
+              <button type="button" onClick={() => { setBulkSkipped([]); setShowBulk(true); }} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap">
+                Bulk Add Subjects
+              </button>
+              <button type="button" className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap"
+                onClick={() => {
+                  if (!window.confirm('Set every active class record to its subject\'s weights? Custom weights are replaced and computed grades can change. Posted grades stay.')) return;
+                  const n = syncSubjectWeights();
+                  notify(n ? `Updated the weights of ${n} class record(s).` : 'All class records already match.', 'success');
+                }}>
+                Sync weights to class records
+              </button>
+            </>
+          )}
           {subTab === 'subjects' && (
             <button
               type="button"
@@ -986,6 +1021,31 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={showBulk} title="Bulk add subjects" onClose={() => setShowBulk(false)}>
+        <div className="space-y-3 text-sm text-[#0f2748]">
+          <label className="block text-xs font-bold">Category
+            <select value={bulkCat} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm"
+              onChange={(e) => { const c = e.target.value as Subject['category']; setBulkCat(c); setBulkGroup(WEIGHT_GROUPS.find((g) => g[0] === c)![1]); }}>
+              <option value="Core">Core</option><option value="Applied">Applied</option><option value="Specialized">Specialized</option>
+            </select>
+          </label>
+          <label className="block text-xs font-bold">DepEd weight group (WW/PT/TA)
+            <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm">
+              {WEIGHT_GROUPS.filter((g) => g[0] === bulkCat).map(([, name, ww, pt, qa]) => <option key={name} value={name}>{`${name} (${ww}/${pt}/${qa})`}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs font-bold">One subject per line. Add a code with CODE | Title, or type the title only.
+            <textarea rows={8} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder={'STAT-11 | Statistics and Probability\nEarth Science'} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm" />
+          </label>
+          <p className="text-xs text-[#5a6a86]">A title on the official DepEd list always takes its DepEd weights.</p>
+          {bulkSkipped.length > 0 && <p role="alert" className="text-xs font-bold text-amber-800">Skipped: {bulkSkipped.join('; ')}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowBulk(false)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">Close</button>
+            <button type="button" onClick={saveBulk} className="gp-btn-navy rounded-full px-5 py-2 text-xs font-extrabold">Add subjects</button>
+          </div>
+        </div>
       </Modal>
 
       {/* Add Subject Modal */}

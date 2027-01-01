@@ -314,6 +314,9 @@ interface SchoolContextValue {
     patch: Partial<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>>
   ) => void;
   deleteScheduleEntry: (id: string) => void;
+  deleteTeacherSchedule: (teacherId: string, gradeLevel?: string) => void;
+  addSubjects: (items: Omit<Subject, 'id'>[]) => { added: number; skipped: string[] };
+  syncSubjectWeights: () => number;
   importScheduleEntries: (entries: Array<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>>) => number;
   addAdminLoad: (payload: Omit<AdminLoadEntry, 'id'>) => void;
   updateAdminLoad: (id: string, patch: Partial<Omit<AdminLoadEntry, 'id'>>) => void;
@@ -1309,6 +1312,51 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [state.subjects, getActorInfo, notify]
   );
 
+  const addSubjects = useCallback((items: Omit<Subject, 'id'>[]) => {
+    const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const titles = new Set(state.subjects.map((s) => titleKey(s.title)));
+    const codes = new Set(state.subjects.map((s) => s.code.toUpperCase()));
+    const created: Subject[] = [];
+    const skipped: string[] = [];
+    items.forEach((item, i) => {
+      const title = item.title.trim();
+      if (!title) return;
+      if (titles.has(titleKey(title))) { skipped.push(`${title} (already in the list)`); return; }
+      let code = item.code.trim().toUpperCase();
+      if (code && codes.has(code)) { skipped.push(`${title} (code ${code} is taken)`); return; }
+      if (!code) {
+        const base = title.split(/\s+/).map((w) => w[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SUB';
+        code = base;
+        for (let n = 2; codes.has(code); n += 1) code = `${base}${n}`;
+      }
+      titles.add(titleKey(title));
+      codes.add(code);
+      created.push({ ...item, id: `sub-${Date.now()}-${i}`, code, title, defaultWeights: officialSubject(title)?.weights ?? item.defaultWeights });
+    });
+    if (created.length) {
+      const actor = getActorInfo();
+      setState((prev) => ({
+        ...prev,
+        subjects: [...prev.subjects, ...created],
+        activityLogs: appendLog(prev, { ...actor, action: 'Created Subject', category: 'assignment', details: `Added ${created.length} subjects: ${created.map((s) => s.code).join(', ')}.` }),
+      }));
+      notify(`Added ${created.length} subject(s).`, 'success');
+    }
+    return { added: created.length, skipped };
+  }, [state.subjects, getActorInfo, notify]);
+
+  // Class records hold their own copy of the weights. This brings them back to the subject's weights.
+  const syncSubjectWeights = useCallback(() => {
+    const weightsOf = (a: Assignment) => {
+      const subject = state.subjects.find((s) => s.id === a.subjectId);
+      return subject ? officialSubject(subject.title)?.weights ?? subject.defaultWeights : a.weights;
+    };
+    const differs = (a: Assignment) => a.active && (['WW', 'PT', 'QA'] as const).some((c) => weightsOf(a)[c] !== a.weights[c]);
+    const count = state.assignments.filter(differs).length;
+    if (count) setState((prev) => ({ ...prev, assignments: prev.assignments.map((a) => (differs(a) ? { ...a, weights: weightsOf(a) } : a)) }));
+    return count;
+  }, [state.assignments, state.subjects]);
+
   const updateSubject = useCallback((subject: Subject) => {
     const code = subject.code.trim().toUpperCase();
     const title = subject.title.trim();
@@ -1318,7 +1366,15 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       : state.subjects.some((s) => s.id !== subject.id && s.code.toUpperCase() === code) ? 'A subject with that code already exists.'
       : '';
     if (error) { notify(error, 'warning'); return false; }
-    setState((prev) => ({ ...prev, subjects: prev.subjects.map((s) => (s.id === subject.id ? { ...subject, code, title } : s)) }));
+    const weights = officialSubject(title)?.weights ?? subject.defaultWeights;
+    const before = state.subjects.find((s) => s.id === subject.id)?.defaultWeights;
+    const changed = !before || before.WW !== weights.WW || before.PT !== weights.PT || before.QA !== weights.QA;
+    setState((prev) => ({
+      ...prev,
+      subjects: prev.subjects.map((s) => (s.id === subject.id ? { ...subject, code, title } : s)),
+      // Class records of this subject follow the new weights.
+      assignments: changed ? prev.assignments.map((a) => (a.subjectId === subject.id && a.active ? { ...a, weights } : a)) : prev.assignments,
+    }));
     notify(`Updated subject ${code}.`);
     return true;
   }, [state.subjects, notify]);
@@ -2596,6 +2652,15 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [notify]
   );
+
+  const deleteTeacherSchedule = useCallback((teacherId: string, gradeLevel?: string) => {
+    setState((prev) => {
+      const schedules = prev.schedules.filter((s) => !(s.teacherId === teacherId && (!gradeLevel || s.gradeLevel === gradeLevel)));
+      const left = schedules.some((s) => s.teacherId === teacherId);
+      return { ...prev, schedules, itlPosts: left ? prev.itlPosts : prev.itlPosts.filter((p) => p.teacherId !== teacherId) };
+    });
+    notify('Schedule deleted.', 'info');
+  }, [notify]);
 
   const importScheduleEntries = useCallback(
     (entries: Array<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>>) => {
@@ -5204,6 +5269,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addScheduleEntry,
         updateScheduleEntry,
         deleteScheduleEntry,
+        deleteTeacherSchedule,
+        addSubjects,
+        syncSubjectWeights,
         importScheduleEntries,
         addAdminLoad,
         updateAdminLoad,

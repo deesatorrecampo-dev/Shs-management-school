@@ -1,3 +1,4 @@
+import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import { LisEnrollmentReport } from '../LisEnrollmentReport';
 import { buildSf4Rows } from '../../utils/sf4';
 import { termsInMonth } from '../../utils/terms';
@@ -344,6 +345,7 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <DeleteScheduleButton teacherId={activeTeacher.id} actorTeacherId={actorTeacherId} />
                   {activeSummary.post?.status === 'posted' && (
                     <button
                       type="button"
