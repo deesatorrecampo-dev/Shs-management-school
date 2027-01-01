@@ -176,6 +176,7 @@ interface LnhsSlotDef {
   endParts: { h: string; m: string; ap: string };
   fixedBanner?: string;
   isPink?: boolean;
+  exact?: boolean; // built from the plotted times, so only those exact times belong here
 }
 
 const ITL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
@@ -325,7 +326,37 @@ function slotMatchesEntry(slot: LnhsSlotDef, day: string, entry: ScheduleEntry):
   const s = parseTimeToMinutes(entry.startTime);
   const e = parseTimeToMinutes(entry.endTime);
   if (s === null || e === null || e <= s) return false;
-  return s < slot.endMin && e > slot.startMin;
+  return slot.exact ? s === slot.startMin && e === slot.endMin : s < slot.endMin && e > slot.startMin;
+}
+
+/** The default LNHS blocks, or rows taken from the teacher's own times when they do not fit those blocks. */
+function itlSlotsFor(scheds: ScheduleEntry[]): LnhsSlotDef[] {
+  const times = scheds
+    .map((x) => [parseTimeToMinutes(x.startTime), parseTimeToMinutes(x.endTime)])
+    .filter((t): t is [number, number] => t[0] !== null && t[1] !== null && t[1] > t[0]);
+  const classSlots = LNHS_ITL_SLOTS.filter((s) => !s.fixedBanner);
+  const fits = times.every(([from, to]) =>
+    classSlots.some((s) => s.startMin === from) && classSlots.some((s) => s.endMin === to)
+    && !LNHS_ITL_SLOTS.some((s) => s.fixedBanner && from < s.endMin && to > s.startMin));
+  if (fits) return LNHS_ITL_SLOTS;
+  const parts = (n: number) => ({ h: String(Math.floor(n / 60) % 12 || 12).padStart(2, '0'), m: String(n % 60).padStart(2, '0'), ap: n >= 720 ? 'PM' : 'AM' });
+  const make = (startMin: number, endMin: number, extra: Partial<LnhsSlotDef>): LnhsSlotDef => {
+    const a = parts(startMin);
+    const b = parts(endMin);
+    return {
+      id: `${startMin}-${endMin}`, label: `${Number(a.h)}:${a.m} - ${Number(b.h)}:${b.m}`, minLabel: String(endMin - startMin),
+      minutes: endMin - startMin, startMin, endMin, startParts: a, endParts: b, ...extra,
+    };
+  };
+  const free = (from: number, to: number) => !times.some(([a, b]) => a < to && b > from);
+  const slots = [...new Set(times.map(([a, b]) => `${a}-${b}`))].map((k) => {
+    const [a, b] = k.split('-').map(Number);
+    return make(a, b, { exact: true });
+  });
+  if (free(570, 600)) slots.push(make(570, 600, { id: 'health', fixedBanner: 'HEALTH BREAK', isPink: true }));
+  if (free(720, 780)) slots.push(make(720, 780, { id: 'lunch', fixedBanner: 'LUNCH BREAK', isPink: true }));
+  else if (free(720, 750)) slots.push(make(720, 750, { id: 'lunch', fixedBanner: 'LUNCH BREAK', isPink: true }));
+  return slots.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
 }
 
 function timesOverlap(s1: number, e1: number, s2: number, e2: number): boolean {
@@ -765,7 +796,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   // Compute ITL grid grade levels & total weekly minutes for any teacher
   const computeTeacherItlMinutes = (scheds: ScheduleEntry[]) => {
     let grand = 0;
-    const perSlot = LNHS_ITL_SLOTS.map((slot) => {
+    const slots = itlSlotsFor(scheds);
+    const perSlot = slots.map((slot) => {
       if (slot.fixedBanner) return slot.id === 'health' || slot.id === 'lunch' ? 0 : slot.minutes * 5;
       let count = 0;
       ITL_DAYS.forEach((d) => {
@@ -776,8 +808,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       return totalMin;
     });
     // Include fixed non-break routine minutes (Flag + RAEG/NMP) in displayed total
-    const fixedRoutineMin = (15 + 30) * 5;
-    return { perSlot, teachingMin: grand, grandTotalMin: grand + fixedRoutineMin };
+    const fixedRoutineMin = slots === LNHS_ITL_SLOTS ? (15 + 30) * 5 : 0;
+    return { slots, perSlot, teachingMin: grand, grandTotalMin: grand + fixedRoutineMin };
   };
 
   const currentItlMins = useMemo(
@@ -1262,7 +1294,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
               </tr>
             </thead>
             <tbody>
-              {LNHS_ITL_SLOTS.map((slot, idx) => (
+              {currentItlMins.slots.map((slot, idx) => (
                 <tr key={slot.id}>
                   <td className="border border-slate-700 bg-white px-2 py-1.5 text-center font-mono font-bold text-black whitespace-nowrap">
                     {slot.label}
@@ -1827,7 +1859,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
               </tr>
             </thead>
             <tbody>
-              {LNHS_ITL_SLOTS.map((slot, idx) => (
+              {currentItlMins.slots.map((slot, idx) => (
                 <tr key={slot.id}>
                   <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap">
                     {slot.label}

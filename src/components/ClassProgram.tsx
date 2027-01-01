@@ -65,6 +65,10 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
     BREAKS.filter((b) => !entries.some((e) => minutes(e.startTime) < b.to && minutes(e.endTime) > b.from)).forEach((b) =>
       bands.set(`${b.from}-${b.to}`, b)
     );
+    const lunchShown = [...bands.values()].some((b) => b.label === 'LUNCH BREAK');
+    if (!lunchShown && !entries.some((e) => minutes(e.startTime) < 750 && minutes(e.endTime) > 720)) {
+      bands.set('720-750', { from: 720, to: 750, label: 'LUNCH BREAK', pink: true });
+    }
     const advisers = state.advisers.filter((a) => a.sectionId === sec.id);
     return (
       <table key={sec.id} className="w-full min-w-[560px] border-collapse self-start text-[11px] font-bold text-black print:min-w-0 print:text-[8px]">
@@ -93,18 +97,28 @@ export const ClassProgram: React.FC<{ section: Section }> = ({ section }) => {
               {band.label ? (
                 <td colSpan={5} className={`${cell} ${band.pink ? 'bg-[#ff33cc]' : ''}`}>{band.label}</td>
               ) : (
-                DAYS.map((day) => (
-                  <td key={day} className={`${cell} h-9`}>
-                    {entries
-                      .filter((e) => minutes(e.startTime) === band.from && minutes(e.endTime) === band.to && daysOf(e).includes(day))
-                      .map((e) => (
-                        <div key={e.id} className={e.teacherId === session?.userId ? 'rounded bg-[#ffe45c] ring-2 ring-[#b7791f] print:bg-transparent print:ring-0' : ''}>
-                          <div>{subjectName(e.subjectId)}</div>
-                          <div className="font-normal">{surname(e.teacherId)}</div>
+                DAYS.map((day) => {
+                  // Co-taught classes show the subject once with every teacher under it.
+                  const groups = new Map<string, ScheduleEntry[]>();
+                  entries
+                    .filter((e) => minutes(e.startTime) === band.from && minutes(e.endTime) === band.to && daysOf(e).includes(day))
+                    .forEach((e) => groups.set(e.subjectId, [...(groups.get(e.subjectId) ?? []), e]));
+                  // 7:00 routine days that have no homeroom class of their own.
+                  const routine = band.from === 420 && !groups.size && entries.some((e) => e.subjectId === 'homeroom' && minutes(e.startTime) === 420)
+                    ? day === 'Mon' ? 'FLAG RAISING' : day === 'Tue' || day === 'Wed' ? 'ARAL' : ''
+                    : '';
+                  return (
+                    <td key={day} className={`${cell} h-9`}>
+                      {routine}
+                      {[...groups.values()].map((list) => (
+                        <div key={list[0].id} className={list.some((e) => e.teacherId === session?.userId) ? 'rounded bg-[#ffe45c] ring-2 ring-[#b7791f] print:bg-transparent print:ring-0' : ''}>
+                          <div>{subjectName(list[0].subjectId)}{list[0].room === 'Asynchronous' ? ' (ASYNC)' : ''}</div>
+                          <div className="font-normal">{list.map((e) => surname(e.teacherId)).join('/')}</div>
                         </div>
                       ))}
-                  </td>
-                ))
+                    </td>
+                  );
+                })
               )}
             </tr>
           ))}
