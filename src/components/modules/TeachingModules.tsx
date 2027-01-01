@@ -598,13 +598,25 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   // Cross-grade conflict check (checks BOTH Grade 11 and Grade 12!)
   const draftStartLabel = buildTimeLabel(startH, startM, startAp) || '08:00 AM';
   const draftEndLabel = buildTimeLabel(endH, endM, endAp) || '08:45 AM';
+  // The form keeps its values after saving, so the slot just saved must not count as a conflict with itself.
+  const alreadySaved = !editingId
+    ? state.schedules.find(
+        (x) =>
+          x.teacherId === currentTeacherId &&
+          x.sectionId === secId &&
+          x.subjectId === subId &&
+          parseTimeToMinutes(x.startTime) === parseTimeToMinutes(draftStartLabel) &&
+          parseTimeToMinutes(x.endTime) === parseTimeToMinutes(draftEndLabel) &&
+          [...expandScheduleDays(x)].sort().join() === [...selectedDays].sort().join()
+      )
+    : undefined;
   const detectedConflicts = useMemo(() => {
     const sMin = parseTimeToMinutes(draftStartLabel);
     const eMin = parseTimeToMinutes(draftEndLabel);
     if (sMin === null || eMin === null || eMin <= sMin || selectedDays.length === 0) return [];
     const results: Array<{ kind: 'teacher' | 'section'; entry: ScheduleEntry; overlapDays: string[] }> = [];
     for (const entry of state.schedules) {
-      if (editingId && entry.id === editingId) continue;
+      if ((editingId && entry.id === editingId) || entry.id === alreadySaved?.id) continue;
       const es = parseTimeToMinutes(entry.startTime);
       const ee = parseTimeToMinutes(entry.endTime);
       if (es === null || ee === null || !timesOverlap(sMin, eMin, es, ee)) continue;
@@ -618,7 +630,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       }
     }
     return results;
-  }, [state.schedules, editingId, draftStartLabel, draftEndLabel, selectedDays, currentTeacherId, secId]);
+  }, [state.schedules, editingId, draftStartLabel, draftEndLabel, selectedDays, currentTeacherId, secId, alreadySaved?.id]);
 
   const handleSaveSchedule = (e: React.FormEvent) => {
     e.preventDefault();
@@ -630,6 +642,10 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     const eMin = parseTimeToMinutes(draftEndLabel);
     if (sMin === null || eMin === null || eMin <= sMin) {
       notify('End time must be after start time.', 'warning');
+      return;
+    }
+    if (alreadySaved) {
+      notify('This schedule is already saved.', 'info');
       return;
     }
     if (detectedConflicts.length > 0 && !overrideConflict) {
@@ -1242,10 +1258,10 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
               />
               <button
                 type="submit"
-                disabled={detectedConflicts.length > 0 && !overrideConflict}
+                disabled={Boolean(alreadySaved) || (detectedConflicts.length > 0 && !overrideConflict)}
                 className="gp-btn-navy rounded-xl px-5 py-2 text-xs font-extrabold whitespace-nowrap disabled:opacity-45"
               >
-                {editingId ? 'Update schedule' : 'Save schedule'}
+                {alreadySaved ? 'Saved ✓' : editingId ? 'Update schedule' : 'Save schedule'}
               </button>
             </div>
           </div>
