@@ -12,40 +12,7 @@ import { ParentProofs } from './ParentConfirmations';
 import { ChatBubble } from './ChatBubble';
 import { BirthdayBanner } from './BirthdayBanner';
 import React, { useMemo, useState } from 'react';
-import {
-  Activity,
-  Archive,
-  BookOpen,
-  Briefcase,
-  Calendar,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardCheck,
-  CreditCard,
-  FileBarChart2,
-  FileSpreadsheet,
-  FileText,
-  Flag,
-  HeartHandshake,
-  HeartPulse,
-  Home,
-  Layers,
-  Lock,
-  MessageSquare,
-  MessagesSquare,
-  Monitor,
-  NotebookPen,
-  PenLine,
-  Send,
-  Settings,
-  ShieldAlert,
-  Unlock,
-  UserCheck,
-  UserCog,
-  UserMinus,
-  Users,
-  Trophy,
-} from 'lucide-react';
+import { Activity, Archive, BookOpen, Briefcase, Calendar, CalendarDays, CheckCircle2, ClipboardCheck, CreditCard, FileBarChart2, FileSpreadsheet, FileText, Flag, HeartHandshake, HeartPulse, Home, Layers, Lock, MessageSquare, MessagesSquare, Monitor, NotebookPen, PenLine, Send, Settings, ShieldAlert, Unlock, UserCheck, UserCog, UserMinus, Users, Trophy, GraduationCap, School } from 'lucide-react';
 import { Sf4Module } from './modules/Sf4Module';
 import { useSchool } from '../context/SchoolContext';
 import { AppShell, HeaderNotification, NavItem } from './AppShell';
@@ -410,13 +377,23 @@ export const AdminPortal: React.FC = () => {
             onAttendance={() => setTab('class-record')}
             onSchedule={() => setTab('class-record')}
           />
-          <nav aria-label="Quick access" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {([['🎓', 'Learners', 'users'], ['🧑‍🏫', 'Teachers', 'faculty-accounts'], ['🏫', 'Sections', 'cs-sections'], ['✅', 'Attendance', 'attendance']] as [string, string, AdminTab][]).map(([icon, label, go]) => (
-              <button key={go} type="button" onClick={() => setTab(go)} className="gp-card flex items-center gap-3 p-4 text-left font-extrabold text-[#0f2748]">
-                <span aria-hidden="true" className="text-2xl">{icon}</span>{label}
-              </button>
-            ))}
-          </nav>
+          <section aria-label="Quick access" className="space-y-3">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-[#0f2748]">Quick Access</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([
+                [GraduationCap, 'bg-blue-50 text-blue-700', state.learners.length, 'Registered Learners', 'users'],
+                [Users, 'bg-orange-50 text-orange-600', state.teachers.length, 'Teachers', 'faculty-accounts'],
+                [School, 'bg-emerald-50 text-emerald-700', state.sections.length, 'Sections', 'cs-sections'],
+                [UserCheck, 'bg-violet-50 text-violet-700', new Set(state.attendance.filter((r) => r.date === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) && (r.status === 'P' || r.status === 'L')).map((r) => r.learnerId)).size, 'Present Today', 'attendance'],
+              ] as [React.ElementType, string, number, string, AdminTab][]).map(([Icon, tone, count, label, go]) => (
+                <button key={go} type="button" onClick={() => setTab(go)} className="gp-card flex min-w-0 flex-col items-center gap-1 px-2 py-4 text-center">
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-full ${tone}`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                  <span className="text-2xl font-extrabold tabular-nums text-[#0f2748]">{count}</span>
+                  <span className="text-xs font-semibold text-[#5a6a86]">{label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
           <>
           <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
