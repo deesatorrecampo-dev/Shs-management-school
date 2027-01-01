@@ -80,6 +80,17 @@ function getLocalDateKey(iso: string): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Component weights: DO 015 s. 2026 for Grade 11 (Strengthened SHS); DO 8 s. 2015 for Grade 12. */
+const WEIGHT_GROUPS: [Subject['category'], string, number, number, number][] = [
+  ['Core', 'G11 Core subject', 20, 50, 30], ['Core', 'G12 Core subject', 25, 50, 25],
+  ['Applied', 'G12 Academic track: applied', 25, 45, 30],
+  ['Specialized', 'G11 Academic elective', 20, 50, 30], ['Specialized', 'G11 TechPro elective', 15, 65, 20],
+  ['Specialized', 'G11 Arts, Sports, Health elective', 20, 60, 20], ['Specialized', 'G11 Field exposure, Arts apprenticeship', 15, 70, 15],
+  ['Specialized', 'G11 Research, Design and Innovation', 40, 60, 0], ['Specialized', 'G11 Work Immersion', 20, 80, 0],
+  ['Specialized', 'G12 Academic track: specialized', 25, 45, 30], ['Specialized', 'G12 Work Immersion, Research (Academic)', 35, 40, 25],
+  ['Specialized', 'G12 TVL, Sports, Arts and Design', 20, 60, 20],
+];
+
 function formatRoleLabel(role: Role): string {
   if (role === 'admin') return 'Admin';
   if (role === 'adviser') return 'Adviser';
@@ -998,7 +1009,14 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               <label className="mb-1 block text-xs font-bold text-[#334b6b]">Category</label>
               <select
                 value={sCat}
-                onChange={(e) => setSCat(e.target.value as Subject['category'])}
+                onChange={(e) => {
+                  const category = e.target.value as Subject['category'];
+                  setSCat(category);
+                  const [, , ww, pt, qa] = WEIGHT_GROUPS.find((g) => g[0] === category)!;
+                  setSWW(ww);
+                  setSPT(pt);
+                  setSQA(qa);
+                }}
                 className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
               >
                 <option value="Core">Core</option>
@@ -1017,6 +1035,26 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               placeholder="e.g. Statistics and Probability"
               className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
             />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#334b6b]">DepEd weight group</label>
+            <select
+              aria-label="DepEd weight group"
+              value={WEIGHT_GROUPS.find((g) => g[0] === sCat && g[2] === sWW && g[3] === sPT && g[4] === sQA)?.[1] ?? ''}
+              onChange={(e) => {
+                const hit = WEIGHT_GROUPS.find((g) => g[0] === sCat && g[1] === e.target.value);
+                if (!hit) return;
+                setSWW(hit[2]);
+                setSPT(hit[3]);
+                setSQA(hit[4]);
+              }}
+              className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
+            >
+              <option value="">Custom weights</option>
+              {WEIGHT_GROUPS.filter((g) => g[0] === sCat).map(([, name, ww, pt, qa]) => (
+                <option key={name} value={name}>{`${name} (${ww}/${pt}/${qa})`}</option>
+              ))}
+            </select>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
