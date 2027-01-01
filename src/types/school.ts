@@ -65,8 +65,6 @@ export interface Teacher {
   employeeId: string;
   birthDate?: string; // YYYY-MM-DD
   department: string;
-  position?: string; // e.g. 'Teacher II'
-  designation?: string; // e.g. 'ICT Coordinator'
   email: string;
   gradeLeaderLevel?: string; // e.g. 'Grade 11' | 'Grade 12'
   isShsCoordinator?: boolean; // Can hold simultaneously with Subject Teacher, Adviser, Grade Leader
@@ -89,8 +87,6 @@ export interface Subject {
   code: string;
   title: string;
   category: 'Core' | 'Applied' | 'Specialized';
-  gradeLevel?: 'Grade 11' | 'Grade 12';
-  units?: string;
   defaultWeights: GradeWeights;
 }
 

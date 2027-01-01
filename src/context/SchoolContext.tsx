@@ -131,6 +131,7 @@ interface SchoolContextValue {
   addSubject: (payload: Omit<Subject, 'id'>) => { ok: boolean; error?: string };
   updateSubject: (subject: Subject) => boolean;
   deleteSubject: (id: string) => void;
+  deleteSubjects: (ids: string[]) => void;
   updateSection: (section: Section) => boolean;
   deleteSection: (id: string) => void;
   removeAssignment: (id: string) => void;
@@ -156,8 +157,7 @@ interface SchoolContextValue {
   saveCmss: (entry: CmssEntry) => void;
   saveCmssSubjects: (lists: { id: string; subjects: string[]; removed?: string[] }[]) => void;
   deleteLisRequest: (id: string) => void;
-  updateMyProfile: (patch: { name: string; birthDate: string; department: string; position?: string; designation?: string }) => void;
-  setTeacherTitle: (teacherId: string, patch: { position?: string; designation?: string }) => void;
+  updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
   getEffectivePermissions: (teacherId: string) => TeacherPermissions;
   addTrackSpecialization: (trackId: string, specialization: string) => { ok: boolean; error?: string };
@@ -1402,6 +1402,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     notify('Subject deleted.');
   }, [inUse, notify]);
 
+  // Bulk delete. Subjects with tagged classes or saved grades are kept.
+  const deleteSubjects = useCallback((ids: string[]) => {
+    const free = new Set(ids.filter((id) => !inUse((a) => a.subjectId === id)));
+    if (free.size) setState((prev) => ({ ...prev, subjects: prev.subjects.filter((s) => !free.has(s.id)) }));
+    const kept = ids.length - free.size;
+    notify(`Deleted ${free.size} subject(s).${kept ? ` ${kept} kept: they have tagged classes or saved grades.` : ''}`, kept ? 'warning' : 'success');
+  }, [inUse, notify]);
+
   const deleteSection = useCallback((id: string) => {
     const section = state.sections.find((s) => s.id === id);
     if (!section) return;
@@ -1684,14 +1692,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const updateMyProfile = useCallback(
-    (patch: { name: string; birthDate: string; department: string; position?: string; designation?: string }) => {
+    (patch: { name: string; birthDate: string; department: string }) => {
       if (session?.role !== 'teacher' && session?.role !== 'adviser') return;
       const id = session.userId;
       setState((prev) => ({
         ...prev,
         teachers: prev.teachers.map((t) =>
           t.id === id
-            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department, position: patch.position?.trim() || undefined, designation: patch.designation?.trim() || undefined }
+            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department }
             : t
         ),
       }));
@@ -1699,10 +1707,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [session, notify]
   );
-
-  const setTeacherTitle = useCallback((teacherId: string, patch: { position?: string; designation?: string }) => {
-    setState((prev) => ({ ...prev, teachers: prev.teachers.map((t) => (t.id === teacherId ? { ...t, ...patch } : t)) }));
-  }, []);
 
   const setTeacherGradeLeader = useCallback(
     (teacherId: string, gradeLevel: string) => {
@@ -5200,6 +5204,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         resolveSubjectRequest,
         updateSubject,
         deleteSubject,
+        deleteSubjects,
         updateSection,
         deleteSection,
         removeAssignment,
@@ -5224,7 +5229,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         saveCmssSubjects,
         deleteLisRequest,
         updateMyProfile,
-        setTeacherTitle,
         saveMyInformation,
         updateTeacherPermissions,
         getEffectivePermissions,

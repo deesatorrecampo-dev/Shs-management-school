@@ -9,10 +9,10 @@ export const MyProfileButton: React.FC<{ sheet?: { open: boolean; onClose: () =>
   const { session, state, updateMyProfile } = useSchool();
   const teacher = state.teachers.find((t) => t.id === session?.userId);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', birthDate: '', department: '', position: '', designation: '' });
+  const [form, setForm] = useState({ name: '', birthDate: '', department: '' });
   const isOpen = sheet ? sheet.open : open;
   const close = sheet ? sheet.onClose : () => setOpen(false);
-  const fill = () => teacher && setForm({ name: teacher.name, birthDate: teacher.birthDate ?? '', department: teacher.department, position: teacher.position ?? '', designation: teacher.designation ?? '' });
+  const fill = () => teacher && setForm({ name: teacher.name, birthDate: teacher.birthDate ?? '', department: teacher.department });
   useEffect(() => { if (sheet?.open) fill(); }, [sheet?.open]);
   const learner = session?.role === 'learner' ? state.learners.find((l) => l.id === session.userId) : undefined;
   if (learner) {
@@ -61,12 +61,6 @@ export const MyProfileButton: React.FC<{ sheet?: { open: boolean; onClose: () =>
           </label>
           <label className="block">Department
             <input maxLength={60} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={input} />
-          </label>
-          <label className="block">Position
-            <input maxLength={60} placeholder="e.g. Teacher II" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} className={input} />
-          </label>
-          <label className="block">Designation
-            <input maxLength={80} placeholder="e.g. ICT Coordinator" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} className={input} />
           </label>
           <button type="submit" className="gp-btn-navy w-full rounded-xl py-2.5 text-sm font-extrabold">Save</button>
         </form>

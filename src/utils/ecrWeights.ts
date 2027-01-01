@@ -17,14 +17,3 @@ export function officialSubject(title: string): { weights: GradeWeights; terms: 
 
 /** Every subject title on the official ECR list, for pick lists. */
 export const officialTitles = (): string[] => Object.values(TABLE).flatMap((t) => t.split('|'));
-
-const CORE = ['Effective Communication', 'Mabisang Komunikasyon', 'General Mathematics', 'General Science', 'Life and Career Skills', 'Pag-aaral ng Kasaysayan at Lipunang Pilipino'];
-
-export const CATALOG_GROUPS = ['Core (Grade 11)', 'Academic electives', 'TechPro electives', 'Work Immersion'] as const;
-
-/** The official list split into groups for one-click loading into Subjects Creation. */
-export const officialCatalog = (group: (typeof CATALOG_GROUPS)[number]) => officialTitles().filter((title) => {
-  const { weights } = officialSubject(title)!;
-  const found = CORE.includes(title) ? CATALOG_GROUPS[0] : weights.WW === 15 && weights.PT === 65 ? CATALOG_GROUPS[2] : weights.PT === 80 ? CATALOG_GROUPS[3] : CATALOG_GROUPS[1];
-  return found === group;
-});

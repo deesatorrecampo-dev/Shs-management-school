@@ -49,12 +49,6 @@ export const SubjectActions: React.FC<{ subject: Subject }> = ({ subject }) => {
               <option>Core</option><option>Applied</option><option>Specialized</option>
             </select>
           </Label>
-          <Label text="Grade level">
-            <select className={field} value={draft.gradeLevel ?? ''} onChange={(e) => setDraft({ ...draft, gradeLevel: (e.target.value || undefined) as Subject['gradeLevel'] })}>
-              <option value="">Grade 11 and 12</option><option>Grade 11</option><option>Grade 12</option>
-            </select>
-          </Label>
-          <Label text="Units"><input className={field} value={draft.units ?? ''} onChange={(e) => setDraft({ ...draft, units: e.target.value })} /></Label>
           <div className="grid grid-cols-3 gap-2">
             {(['WW', 'PT', 'QA'] as const).map((k) => (
               <Label key={k} text={`${k} %`}>

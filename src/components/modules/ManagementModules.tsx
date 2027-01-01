@@ -1,4 +1,3 @@
-import { CATALOG_GROUPS, officialCatalog, officialSubject } from '../../utils/ecrWeights';
 import { SubjectRequests } from '../SubjectRequests';
 import { principalName } from '../../utils/signatories';
 import { useSelection } from '../Selection';
@@ -114,6 +113,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     addTeacher,
     addSubject,
     addSubjects,
+    deleteSubjects,
     syncSubjectWeights,
     addSection,
     addSectionAdviser,
@@ -167,32 +167,14 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     const [, , WW, PT, QA] = WEIGHT_GROUPS.find((g) => g[0] === bulkCat && g[1] === bulkGroup)!;
     const items = bulkText.split('\n').map((line) => {
       const cut = line.indexOf('|');
-      return { code: cut < 0 ? '' : line.slice(0, cut), title: line.slice(cut + 1), category: bulkCat, gradeLevel: gradeValue(sGrade), units: sUnits.trim() || undefined, defaultWeights: { WW, PT, QA } };
+      return { code: cut < 0 ? '' : line.slice(0, cut), title: line.slice(cut + 1), category: bulkCat, defaultWeights: { WW, PT, QA } };
     }).filter((x) => x.title.trim());
     const res = addSubjects(items);
     setBulkSkipped(res.skipped);
     if (!res.skipped.length && res.added) { setBulkText(''); setShowBulk(false); }
   };
 
-  const [sGrade, setSGrade] = useState('');
-  const [sUnits, setSUnits] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('');
-  const [catalogPick, setCatalogPick] = useState('');
-  const gradeValue = (g: string) => (g || undefined) as Subject['gradeLevel'];
-  const shownSubjects = state.subjects
-    .filter((x) => !gradeFilter || !x.gradeLevel || x.gradeLevel === gradeFilter)
-    .sort((a, b) => ['Core', 'Applied', 'Specialized'].indexOf(a.category) - ['Core', 'Applied', 'Specialized'].indexOf(b.category) || a.title.localeCompare(b.title));
-
-  const loadCatalog = (group: (typeof CATALOG_GROUPS)[number]) => {
-    const have = new Set(state.subjects.map((x) => x.title.toLowerCase().replace(/[^a-z0-9]/g, '')));
-    const missing = officialCatalog(group).filter((t) => !have.has(t.toLowerCase().replace(/[^a-z0-9]/g, '')));
-    if (!missing.length) { notify(`All ${group} subjects are already in the list.`, 'info'); return; }
-    if (!window.confirm(`Add ${missing.length} ${group} subject(s) with their official DepEd weights?`)) return;
-    addSubjects(missing.map((title) => ({
-      code: '', title, category: group === CATALOG_GROUPS[0] ? 'Core' : 'Specialized',
-      gradeLevel: group === CATALOG_GROUPS[0] ? 'Grade 11' : undefined, defaultWeights: officialSubject(title)!.weights,
-    })));
-  };
+  const subjectPick = useSelection(state.subjects.map((x) => x.id));
 
   // Add Subject modal
   const [showSubModal, setShowSubModal] = useState(false);
@@ -294,8 +276,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       code: sCode,
       title: sTitle,
       category: sCat,
-      gradeLevel: gradeValue(sGrade),
-      units: sUnits.trim() || undefined,
       defaultWeights: { WW: Number(sWW), PT: Number(sPT), QA: Number(sQA) },
     });
     if (!res.ok) {
@@ -523,43 +503,47 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       {/* SUBJECTS CREATION */}
       {subTab === 'subjects' && (
         <section className="gp-card overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 p-3 text-xs font-bold text-[#0f2748]">
-            <select aria-label="Filter by grade level" value={gradeFilter} onChange={(e) => setGradeFilter(e.target.value)} className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2">
-              <option value="">Grade 11 and 12</option><option>Grade 11</option><option>Grade 12</option>
-            </select>
-            <select aria-label="Add ready-made DepEd subjects" value={catalogPick} className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2"
-              onChange={(e) => { if (e.target.value) loadCatalog(e.target.value as (typeof CATALOG_GROUPS)[number]); setCatalogPick(''); }}>
-              <option value="">Add ready-made DepEd subjects…</option>
-              {CATALOG_GROUPS.map((g) => <option key={g} value={g}>{`${g} (${officialCatalog(g).length})`}</option>)}
-            </select>
-            <span className="ml-auto">Total: {shownSubjects.length} subject(s)</span>
-          </div>
+          {subjectPick.selected.length > 0 && (
+            <div className="flex justify-end p-3">
+              <button type="button" className="rounded-full border border-rose-300 px-4 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-50"
+                onClick={() => {
+                  if (!window.confirm(`Delete ${subjectPick.selected.length} selected subject(s)? This cannot be undone.`)) return;
+                  deleteSubjects(subjectPick.selected);
+                  subjectPick.clear();
+                }}>
+                Delete selected ({subjectPick.selected.length})
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e5ecf5] bg-[#f1f5fb] text-xs font-extrabold text-[#1b2f52]">
-                  <th className="px-3 py-3">No.</th>
-                  <th className="px-5 py-3">Code</th>
+                  <th className="px-5 py-3">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={subjectPick.all} onChange={subjectPick.toggleAll} aria-label="Select all subjects" />
+                      Code
+                    </label>
+                  </th>
                   <th className="px-4 py-3">Subject Title</th>
                   <th className="px-4 py-3">Category</th>
-                  <th className="px-3 py-3">Grade</th>
-                  <th className="px-3 py-3">Units</th>
-                  <th className="px-3 py-3">Terms</th>
                   <th className="px-4 py-3">Default Weights (WW / PT / QA)</th>
                   <th className="px-5 py-3 text-right">Tagged Classes</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
-                {shownSubjects.map((sub, index) => {
+                {state.subjects.map((sub) => {
                   const classCount = state.assignments.filter(
                     (a) => a.subjectId === sub.id && a.active
                   ).length;
                   return (
                     <tr key={sub.id} className="hover:bg-[#f7faff]">
-                      <td className="px-3 py-3 text-xs font-bold text-[#5a6a86]">{index + 1}</td>
                       <td className="px-5 py-3 font-mono text-xs font-extrabold text-[#14308f]">
-                        {sub.code}
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={subjectPick.has(sub.id)} onChange={() => subjectPick.toggle(sub.id)} aria-label={`Select ${sub.title}`} />
+                          {sub.code}
+                        </label>
                       </td>
                       <td className="px-4 py-3 font-bold text-[#0f2748]">{sub.title}</td>
                       <td className="px-4 py-3">
@@ -567,9 +551,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                           {sub.category}
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-xs">{sub.gradeLevel ?? '11 & 12'}</td>
-                      <td className="px-3 py-3 text-xs">{sub.units || '—'}</td>
-                      <td className="px-3 py-3 text-xs">{officialSubject(sub.title)?.terms ?? '—'}</td>
                       <td className="px-4 py-3 font-mono text-xs text-[#334b6b] tabular-nums">
                         {sub.defaultWeights.WW}% / {sub.defaultWeights.PT}% /{' '}
                         {sub.defaultWeights.QA}%
@@ -1073,16 +1054,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               <option value="Core">Core</option><option value="Applied">Applied</option><option value="Specialized">Specialized</option>
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-bold">Grade level
-              <select value={sGrade} onChange={(e) => setSGrade(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm">
-                <option value="">Grade 11 and 12</option><option>Grade 11</option><option>Grade 12</option>
-              </select>
-            </label>
-            <label className="block text-xs font-bold">Units
-              <input value={sUnits} onChange={(e) => setSUnits(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm" />
-            </label>
-          </div>
           <label className="block text-xs font-bold">DepEd weight group (WW/PT/TA)
             <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm">
               {WEIGHT_GROUPS.filter((g) => g[0] === bulkCat).map(([, name, ww, pt, qa]) => <option key={name} value={name}>{`${name} (${ww}/${pt}/${qa})`}</option>)}
@@ -1149,16 +1120,6 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               placeholder="e.g. Statistics and Probability"
               className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
             />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-bold text-[#334b6b]">Grade level
-              <select value={sGrade} onChange={(e) => setSGrade(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm">
-                <option value="">Grade 11 and 12</option><option>Grade 11</option><option>Grade 12</option>
-              </select>
-            </label>
-            <label className="block text-xs font-bold text-[#334b6b]">Units
-              <input value={sUnits} onChange={(e) => setSUnits(e.target.value)} className="mt-1 w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm" />
-            </label>
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-[#334b6b]">DepEd weight group</label>
@@ -2902,7 +2863,6 @@ export const UserManagementModule: React.FC<{
     setLearnerSpecialization,
     recordGeneratedForm,
     notify,
-    setTeacherTitle,
   } = useSchool();
 
   const [subTab, setSubTab] = useState<'learners' | 'faculty' | 'roles'>(
@@ -3333,8 +3293,6 @@ export const UserManagementModule: React.FC<{
                   </th>
                   <th className="px-4 py-3">Name &amp; Email</th>
                   <th className="px-4 py-3">Department</th>
-                  <th className="px-3 py-3">Position</th>
-                  <th className="px-3 py-3">Designation</th>
                   <th className="px-4 py-3">Adviser Section</th>
                   <th className="px-4 py-3">Grade Leader</th>
                   <th className="px-4 py-3 text-center">SHS Coord.</th>
@@ -3343,7 +3301,7 @@ export const UserManagementModule: React.FC<{
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
-                {facultyShown.map((t, index) => {
+                {facultyShown.map((t) => {
                   const advised = state.advisers.filter((a) => a.teacherId === t.id).map((a) => getSectionName(a.sectionId)).join(', ');
                   const classes = state.assignments.filter(
                     (a) => a.teacherId === t.id && a.active
@@ -3353,7 +3311,7 @@ export const UserManagementModule: React.FC<{
                       <td className="px-5 py-3 font-mono text-xs font-extrabold text-[#14308f]">
                         <label className="flex items-center gap-2">
                           <input type="checkbox" className="h-4 w-4 accent-[#14308f]" checked={facultyPick.has(t.id)} onChange={() => facultyPick.toggle(t.id)} aria-label={`Select ${t.name}`} />
-                          <span className="text-[#5a6a86]">{index + 1}.</span> {t.employeeId}
+                          {t.employeeId}
                         </label>
                       </td>
                       <td className="px-4 py-3">
@@ -3361,13 +3319,6 @@ export const UserManagementModule: React.FC<{
                         <div className="text-xs text-[#5a6a86]">{t.email}</div>
                       </td>
                       <td className="px-4 py-3 text-xs text-[#334b6b]">{t.department}</td>
-                      {(['position', 'designation'] as const).map((key) => (
-                        <td key={key} className="px-3 py-3">
-                          <input key={t[key] ?? ''} defaultValue={t[key] ?? ''} aria-label={`${key} of ${t.name}`}
-                            onBlur={(e) => { if (e.target.value.trim() !== (t[key] ?? '')) setTeacherTitle(t.id, { [key]: e.target.value.trim() || undefined }); }}
-                            className="w-32 rounded-lg border border-[#cfdceb] bg-white px-2 py-1 text-xs text-[#0f2748]" />
-                        </td>
-                      ))}
                       <td className="px-4 py-3 text-xs font-semibold text-[#0f2748]">
                         {advised || '—'}
                       </td>
