@@ -1452,30 +1452,42 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     notify(`Removed ${ids.length} class tagging(s).`);
   }, [notify]);
 
-  // Deletes subjects with their tags and schedule slots. A subject with saved grades stays listed.
+  // Deletes subjects with their class records, tags and schedule slots.
+  // Recorded grades are erased only after a second confirmation, with a backup file first.
   const purgeSubjects = useCallback((ids: string[]) => {
     const picked = new Set(ids);
-    // Only real grades count. Opening a class record creates empty SA1/SA2/TE columns.
-    const graded = (s: SchoolState, assignmentId: string) => {
-      const columns = new Set(s.assessments.filter((x) => x.assignmentId === assignmentId).map((x) => x.id));
-      return s.postedGrades.some((x) => x.assignmentId === assignmentId) || s.scores.some((x) => x.score !== null && columns.has(x.assessmentId));
-    };
-    const keptIds = new Set(state.assignments.filter((a) => picked.has(a.subjectId) && graded(state, a.id)).map((a) => a.subjectId));
+    const graded = state.assignments.filter((a) => {
+      if (!picked.has(a.subjectId)) return false;
+      const columns = new Set(state.assessments.filter((x) => x.assignmentId === a.id).map((x) => x.id));
+      return state.postedGrades.some((x) => x.assignmentId === a.id) || state.scores.some((x) => x.score !== null && columns.has(x.assessmentId));
+    });
+    const gradedSubjects = new Set(graded.map((a) => a.subjectId));
+    if (gradedSubjects.size) {
+      const codes = state.subjects.filter((s) => gradedSubjects.has(s.id)).map((s) => s.code).join(', ');
+      if (window.confirm(`${codes} already have recorded scores. Delete those scores and grades too? A backup file downloads first. OK = delete everything, Cancel = keep these subjects.`)) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+        link.download = 'backup-before-deleting-subjects.json';
+        link.click();
+        gradedSubjects.clear();
+      }
+    }
+    const free = new Set([...picked].filter((id) => !gradedSubjects.has(id)));
     setState((prev) => {
       const next = untag(prev, new Set(prev.assignments.filter((a) => picked.has(a.subjectId)).map((a) => a.id)));
-      const free = new Set([...picked].filter((id) => !prev.assignments.some((a) => a.subjectId === id && graded(prev, a.id))));
       const dead = new Set(prev.assignments.filter((a) => free.has(a.subjectId)).map((a) => a.id));
       const columns = new Set(prev.assessments.filter((x) => dead.has(x.assignmentId)).map((x) => x.id));
+      const gone = (r: { assignmentId?: string; assessmentId?: string }) => dead.has(r?.assignmentId ?? '') || columns.has(r?.assessmentId ?? '');
+      const cleaned = Object.fromEntries(Object.entries(next).map(([key, value]) =>
+        [key, Array.isArray(value) && key !== 'activityLogs' && key !== 'schoolArchives' ? value.filter((r) => !gone(r as never)) : value])) as typeof next;
       return {
-        ...next,
-        assessments: next.assessments.filter((x) => !columns.has(x.id)),
-        scores: next.scores.filter((x) => !columns.has(x.assessmentId)),
-        schedules: next.schedules.filter((e) => !picked.has(e.subjectId)),
-        assignments: next.assignments.filter((a) => !free.has(a.subjectId)),
-        subjects: next.subjects.filter((s) => !free.has(s.id)),
+        ...cleaned,
+        schedules: cleaned.schedules.filter((e) => !picked.has(e.subjectId)),
+        assignments: cleaned.assignments.filter((a) => !free.has(a.subjectId)),
+        subjects: cleaned.subjects.filter((s) => !free.has(s.id)),
       };
     });
-    notify(`Deleted ${picked.size - keptIds.size} subject(s).${keptIds.size ? ` ${keptIds.size} kept in the list because they have saved grades.` : ''}`, keptIds.size ? 'warning' : 'success');
+    notify(`Deleted ${free.size} subject(s).${gradedSubjects.size ? ` ${gradedSubjects.size} kept because of recorded scores.` : ''}`, gradedSubjects.size ? 'warning' : 'success');
   }, [state, notify]);
 
   const addAssignment = useCallback(

@@ -519,7 +519,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
         <section className="gp-card overflow-hidden">
           <div className="px-5 py-3">
             <SelectionBar pick={subjectPick} total={state.subjects.length} onDelete={purgeSubjects}
-              confirmText={(n) => `Delete ${n} subject(s)? Their class taggings and schedule slots are removed from the teachers' accounts. Subjects with saved grades stay in the list. This cannot be undone.`} />
+              confirmText={(n) => `Delete ${n} subject(s)? Their class taggings and schedule slots are removed from the teachers' accounts. This cannot be undone.`} />
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
