@@ -88,6 +88,7 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
     postTeacherItl,
     postMultipleTeacherItls,
     unpostTeacherItl,
+    deleteTeacherSchedule,
     addAdminLoad,
     deleteAdminLoad,
   } = useSchool();
@@ -232,6 +233,21 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
             >
               <Send className="h-3 w-3" />
               Send Selected ({checkedIds.length})
+            </button>
+            <button
+              type="button"
+              disabled={checkedIds.length === 0}
+              onClick={() => {
+                // A grade leader removes only their own grade's classes.
+                const actor = state.teachers.find((t) => t.id === actorTeacherId);
+                const grade = actor && !actor.isShsCoordinator ? actor.gradeLeaderLevel : undefined;
+                if (!window.confirm(`Delete the ${grade ? `${grade} ` : ''}class schedules of ${checkedIds.length} selected teacher(s)? The posted ITL is removed too when no class is left. This cannot be undone.`)) return;
+                deleteTeacherSchedule(checkedIds, grade);
+                setCheckedIds([]);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-white px-3 py-1 text-[11px] font-extrabold text-rose-700 disabled:opacity-40"
+            >
+              Delete Selected ({checkedIds.length})
             </button>
           </div>
           <div className="divide-y divide-[#eef2f8]">

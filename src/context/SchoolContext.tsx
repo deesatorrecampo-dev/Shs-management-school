@@ -314,7 +314,8 @@ interface SchoolContextValue {
     patch: Partial<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>>
   ) => void;
   deleteScheduleEntry: (id: string) => void;
-  deleteTeacherSchedule: (teacherId: string, gradeLevel?: string) => void;
+  deleteTeacherSchedule: (teacherIds: string | string[], gradeLevel?: string) => void;
+  setItlMinutes: (key: string, value: string) => void;
   addSubjects: (items: Omit<Subject, 'id'>[]) => { added: number; skipped: string[] };
   syncSubjectWeights: () => number;
   importScheduleEntries: (entries: Array<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>>) => number;
@@ -2653,14 +2654,24 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [notify]
   );
 
-  const deleteTeacherSchedule = useCallback((teacherId: string, gradeLevel?: string) => {
+  const deleteTeacherSchedule = useCallback((teacherIds: string | string[], gradeLevel?: string) => {
+    const ids = new Set(Array.isArray(teacherIds) ? teacherIds : [teacherIds]);
     setState((prev) => {
-      const schedules = prev.schedules.filter((s) => !(s.teacherId === teacherId && (!gradeLevel || s.gradeLevel === gradeLevel)));
-      const left = schedules.some((s) => s.teacherId === teacherId);
-      return { ...prev, schedules, itlPosts: left ? prev.itlPosts : prev.itlPosts.filter((p) => p.teacherId !== teacherId) };
+      const schedules = prev.schedules.filter((s) => !(ids.has(s.teacherId) && (!gradeLevel || s.gradeLevel === gradeLevel)));
+      const cleared = new Set([...ids].filter((id) => !schedules.some((s) => s.teacherId === id)));
+      return {
+        ...prev,
+        schedules,
+        itlPosts: prev.itlPosts.filter((p) => !cleared.has(p.teacherId)),
+        itlMinutes: Object.fromEntries(Object.entries(prev.itlMinutes ?? {}).filter(([k]) => !cleared.has(k.split('|')[0]))),
+      };
     });
     notify('Schedule deleted.', 'info');
   }, [notify]);
+
+  const setItlMinutes = useCallback((key: string, value: string) => {
+    setState((prev) => ({ ...prev, itlMinutes: { ...prev.itlMinutes, [key]: value } }));
+  }, []);
 
   const importScheduleEntries = useCallback(
     (entries: Array<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>>) => {
@@ -5270,6 +5281,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateScheduleEntry,
         deleteScheduleEntry,
         deleteTeacherSchedule,
+        setItlMinutes,
         addSubjects,
         syncSubjectWeights,
         importScheduleEntries,

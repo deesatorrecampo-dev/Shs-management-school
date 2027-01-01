@@ -690,6 +690,7 @@ export interface SchoolState {
   faceScans: FaceScanLog[];
   // Grade Leader / SHS Coordinator modules
   itlPosts: ItlPostRecord[];
+  itlMinutes?: Record<string, string>; // typed "No. of Minutes" cells, keyed teacherId|row
   jdvpRecords: JdvpRecord[];
   monthlyEnrollments: MonthlyEnrollmentRecord[];
   // Grade Approval & Learner Release + Configurable Tracks (Academic & TechPro)
