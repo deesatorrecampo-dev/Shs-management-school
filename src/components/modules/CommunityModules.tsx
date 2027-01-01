@@ -2,7 +2,6 @@ import { useSelection } from '../Selection';
 import { groupLearners } from '../../utils/tracks';
 import { SpecSelect } from '../SpecControls';
 import { AttachPhoto, MessageContent, markSeen, readSeen } from '../ChatExtras';
-import { SubjectOptions } from '../Extras';
 import { ClassProgram } from '../ClassProgram';
 import { BulkLrn } from '../BulkLrn';
 import { scheduleLabel } from '../../utils/scheduleLabel';
@@ -1241,10 +1240,6 @@ interface AdviserClassSetupModuleProps {
 export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = ({ teacherId }) => {
   const {
     state,
-    getSubjectById,
-    getTeacherName,
-    addAssignment,
-    deleteAssignment,
     addLearner,
     deleteLearner,
     deleteLearners,
@@ -1253,9 +1248,6 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
   } = useSchool();
 
   const { section } = useAdvisory(teacherId);
-
-  const [tagSubjectId, setTagSubjectId] = useState(state.subjects[0]?.id ?? '');
-  const [tagTeacherId, setTagTeacherId] = useState(state.teachers[0]?.id ?? '');
 
   const [lrn, setLrn] = useState('');
   const [lastName, setLastName] = useState('');
@@ -1275,30 +1267,9 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
     );
   }
 
-  const sectionAssignments = state.assignments.filter((a) => a.sectionId === section.id && a.active);
-  // Co-teachers share one row, so a subject is listed only once.
-  const subjectGroups = [...sectionAssignments.reduce(
-    (map, a) => map.set(a.subjectId, [...(map.get(a.subjectId) ?? []), a]),
-    new Map<string, typeof sectionAssignments>()
-  )];
   const learnerGroups = groupLearners(state.learners.filter((l) => l.sectionId === section.id), [section]);
   const sectionLearners = learnerGroups.flatMap((g) => g.learners);
   const groupHeading = new Map(learnerGroups.map((g) => [g.learners[0].id, `${g.label} (${g.learners.length})`]));
-
-  const handleTagTeacher = (e: React.FormEvent) => {
-    e.preventDefault();
-    const subject = state.subjects.find((s) => s.id === tagSubjectId);
-    const res = addAssignment({
-      sectionId: section.id,
-      subjectId: tagSubjectId,
-      teacherId: tagTeacherId,
-      schedule: '',
-      weights: subject?.defaultWeights ?? { WW: 25, PT: 50, QA: 25 },
-    });
-    if (!res.ok) {
-      notify(res.error ?? 'Could not assign subject teacher.', 'warning');
-    }
-  };
 
   const handleAddLearner = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1334,82 +1305,11 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
           Class Setup — {section.name} ({section.gradeLevel})
         </h1>
         <p className="mt-0.5 text-xs text-[#5a6a86]">
-          Adviser-exclusive access: only the Section Adviser creates and manages learner accounts and subject teachers for their own advisory section. Non-adviser subject teachers cannot create learner accounts.
+          Adviser-exclusive access: only the Section Adviser creates and manages learner accounts for their own advisory section. Subjects and subject teachers are set by the Grade Leader. Non-adviser subject teachers cannot create learner accounts.
         </p>
       </div>
 
-      <div className="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))]">
-        {/* Tag Subject & Subject Teacher */}
-        <section className="gp-card space-y-4 p-5">
-          <h2 className="font-display text-base font-extrabold text-[#0f2748]">
-            Subjects &amp; Subject Teachers ({subjectGroups.length})
-          </h2>
-
-          <form onSubmit={handleTagTeacher} className="space-y-2.5 rounded-2xl border border-[#dce6f5] bg-[#f7faff] p-3.5">
-            <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#4d6282]">
-              Assign Subject Teacher to {section.name}
-            </div>
-            <p className="text-[11px] text-[#5a6a86]">Subject not in the choices? Ask your Grade Leader to add it.</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <select
-                value={tagSubjectId}
-                onChange={(e) => setTagSubjectId(e.target.value)}
-                className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]"
-              >
-                <SubjectOptions subjects={state.subjects} />
-              </select>
-              <select
-                value={tagTeacherId}
-                onChange={(e) => setTagTeacherId(e.target.value)}
-                className="rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-xs font-bold text-[#0f2748]"
-              >
-                {state.teachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex gap-2">
-              <p className="flex-1 self-center text-[11px] text-[#5a6a86]">Class time is set in the Scheduler.</p>
-              <button type="submit" className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">
-                Add Class
-              </button>
-            </div>
-          </form>
-
-          <div className="divide-y divide-[#eef2f8]">
-            {subjectGroups.map(([subjectId, list]) => {
-              const sub = getSubjectById(subjectId);
-              return (
-                <div key={subjectId} className="space-y-1.5 py-2.5 text-xs">
-                  <div className="font-extrabold text-[#0f2748]">
-                    {sub?.code} — {sub?.title}
-                  </div>
-                  <div className="text-[11px] text-[#5a6a86]">
-                    {[...new Set(list.map((asgn) => scheduleLabel(state.schedules, asgn)))].join('; ')}
-                  </div>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {list.map((asgn) => (
-                      <li key={asgn.id} className="inline-flex items-center gap-1 rounded-full bg-[#eef4ff] py-1 pl-3 pr-1 text-[11px] font-bold text-[#0f2748]">
-                        {getTeacherName(asgn.teacherId)}
-                        <button
-                          type="button"
-                          onClick={() => window.confirm(`Remove ${getTeacherName(asgn.teacherId)} from ${sub?.title}?`) && deleteAssignment(asgn.id)}
-                          className="rounded-full p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                          aria-label={`Remove ${getTeacherName(asgn.teacherId)} from ${sub?.title}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
+      <div className="grid gap-5">
         {/* Learners under Advisory Section */}
         <section className="gp-card space-y-4 p-5">
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">

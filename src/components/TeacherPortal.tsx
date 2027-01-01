@@ -1,4 +1,5 @@
 import { CmssSubjects } from './modules/CmssSubjects';
+import { SubjectTeachers } from './modules/SubjectTeachers';
 import { useStoredTab } from '../utils/useStoredTab';
 import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
@@ -1287,6 +1288,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       {tab === 'lead-scheduler' && isGradeLeader && (
         <div className="space-y-4">
           <CmssSubjects gradeLevel={teacher?.gradeLeaderLevel} />
+          <SubjectTeachers gradeLevel={teacher?.gradeLeaderLevel ?? ''} />
           <ClassScheduleModule mode="leader" teacherId={teacherId} />
         </div>
       )}

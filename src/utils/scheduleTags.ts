@@ -14,10 +14,14 @@ export function tagFromSchedules(state: SchoolState): SchoolState {
   if (!todo.length) return state;
   const added: Assignment[] = [];
   for (const e of todo) {
-    if ([...state.assignments, ...added].some((a) => a.sectionId === e.sectionId && a.subjectId === e.subjectId && (a.active || a.teacherId === e.teacherId))) continue;
+    const tags = [...state.assignments, ...added].filter((a) => a.sectionId === e.sectionId && a.subjectId === e.subjectId);
+    if (tags.some((a) => a.teacherId === e.teacherId)) continue;
+    // Another teacher is tagged: add this one only as a co-teacher, plotted on the very same time.
+    const coTeaching = tags.some((a) => a.active && state.schedules.some((x) => x.teacherId === a.teacherId && x.sectionId === e.sectionId && x.subjectId === e.subjectId && x.day === e.day && x.startTime === e.startTime && x.endTime === e.endTime));
+    if (tags.some((a) => a.active) && !coTeaching) continue;
     const subject = state.subjects.find((x) => x.id === e.subjectId)!;
     added.push({
-      id: `asgn-auto-${e.sectionId}-${e.subjectId}`,
+      id: tags.length ? `asgn-auto-${e.sectionId}-${e.subjectId}-${e.teacherId}` : `asgn-auto-${e.sectionId}-${e.subjectId}`,
       sectionId: e.sectionId,
       subjectId: e.subjectId,
       teacherId: e.teacherId,
