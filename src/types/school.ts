@@ -595,6 +595,7 @@ export interface FormSignatories {
 }
 
 export interface SchoolMeta {
+  sf4Mode?: 'manual' | 'auto'; // admin switch; empty = auto
   name: string;
   division: string;
   region: string;

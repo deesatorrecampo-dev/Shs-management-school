@@ -1,4 +1,5 @@
 import { principalName } from '../utils/signatories';
+import { useStoredTab } from '../utils/useStoredTab';
 import { ClassToday, LackingCard, TermPills, WeekSchedule } from './LearnerViews';
 import { useSeen } from './ChatExtras';
 import { ParentConfirm } from './ParentConfirm';
@@ -63,7 +64,7 @@ export const LearnerPortal: React.FC<LearnerPortalProps> = ({ learnerId, audienc
     notify,
   } = useSchool();
 
-  const [tab, setTab] = useState<LearnerTab>('home');
+  const [tab, setTab] = useStoredTab<LearnerTab>(`learner:${learnerId}`, 'home');
   const [expandedAsgnId, setExpandedAsgnId] = useState<string | null>(null);
   const [chatAssignmentId, setChatAssignmentId] = useState<string | undefined>(undefined);
   const [chatChannel, setChatChannel] = useState<'private' | 'group'>('private');

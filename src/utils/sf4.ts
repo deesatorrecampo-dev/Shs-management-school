@@ -35,8 +35,17 @@ const gradeNo = (g: string) => Number(g.replace(/\D/g, '')) || 99;
 
 /** Only this month is typed by the adviser. Later months are filled from daily attendance. */
 export const SF4_MANUAL_MONTH = '2026-12';
-export function sf4ManualMonths(_state: SchoolState): string[] {
-  return [SF4_MANUAL_MONTH];
+export function sf4ManualMonths(state: SchoolState): string[] {
+  const months = [SF4_MANUAL_MONTH];
+  if (state.meta.sf4Mode !== 'manual') return months;
+  // Manual mode: every month from December up to this month can be typed.
+  const now = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  for (let m = SF4_MANUAL_MONTH; ;) {
+    const [y, n] = m.split('-').map(Number);
+    m = n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`;
+    if (m > now) return months;
+    months.push(m);
+  }
 }
 
 /** Manual months up to this month that still have no typed figures. */
@@ -131,7 +140,7 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
       ];
     }
     // In manual months, figures typed by the adviser replace the computed ones.
-    const typed = month <= SF4_MANUAL_MONTH ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
+    const typed = month <= SF4_MANUAL_MONTH || state.meta.sf4Mode === 'manual' ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
     if (typed) {
       SF4_MANUAL_KEYS.forEach((k) => { row[k] = typed[k]; });
       row.remarks = typed.remarks;

@@ -1,4 +1,5 @@
 import { CmssSubjects } from './modules/CmssSubjects';
+import { useStoredTab } from '../utils/useStoredTab';
 import { CmssSubmissions } from './modules/CmssSubmissions';
 import { CmssReport } from './modules/CmssReport';
 import { HomeDashboard } from './HomeDashboard';
@@ -114,7 +115,7 @@ type AdminTab =
 
 export const AdminPortal: React.FC = () => {
   const { updateSchoolMeta, state, activeTerm, toggleTermLock } = useSchool();
-  const [tab, setTab] = useState<AdminTab>('overview');
+  const [tab, setTab] = useStoredTab<AdminTab>('admin', 'overview');
   const synced = useSyncedSubmissions();
   const showSubmission = useSubmissionShown();
 
@@ -363,8 +364,8 @@ export const AdminPortal: React.FC = () => {
       activeNav={tab}
       onSelectNav={(id) => setTab(id as AdminTab)}
       notifications={adminNotifications}
-      breadcrumbSection={metaByTab[tab].section}
-      breadcrumbPage={metaByTab[tab].page}
+      breadcrumbSection={(metaByTab[tab] ?? metaByTab.overview).section}
+      breadcrumbPage={(metaByTab[tab] ?? metaByTab.overview).page}
     >
       {tab === 'overview' && (
         <div className="space-y-6">

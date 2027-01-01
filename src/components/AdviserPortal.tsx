@@ -1,4 +1,5 @@
 import { Desc } from './Extras';
+import { useStoredTab } from '../utils/useStoredTab';
 import { LearnerProfileModal, missingDetails } from './LearnerProfileModal';
 import { ClassSummarySheet } from './ClassSummarySheet';
 import { G12SummarySheet } from './G12SummarySheet';
@@ -684,7 +685,7 @@ interface AdviserPortalProps {
 
 export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
   const { state } = useSchool();
-  const [tab, setTab] = useState<AdviserTab>('summary');
+  const [tab, setTab] = useStoredTab<AdviserTab>(`adviser:${teacherId}`, 'summary');
   const lisNotes = useLisNotes(teacherId, 'lis', 'sf4');
   const teacher = state.teachers.find((t) => t.id === teacherId);
   const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);

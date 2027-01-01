@@ -1,4 +1,5 @@
 import { CmssSubjects } from './modules/CmssSubjects';
+import { useStoredTab } from '../utils/useStoredTab';
 import { CmssAdviser } from './modules/CmssAdviser';
 import { todayIso as currentDate } from '../utils/today';
 import { sectionSubmission } from '../utils/monthAttendance';
@@ -183,7 +184,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   );
 
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>(myAssignments[0]?.id ?? '');
-  const [tab, setTab] = useState<TeacherTab>('dashboard');
+  const [tab, setTab] = useStoredTab<TeacherTab>(`teacher:${teacherId}`, 'dashboard');
   const [fullscreenRecord, setFullscreenRecord] = useState(false);
   // Class Record always opens in fullscreen (Esc exits)
   useEffect(() => setFullscreenRecord(tab === 'record'), [tab]);
