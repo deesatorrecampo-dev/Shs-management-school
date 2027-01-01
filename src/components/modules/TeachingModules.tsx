@@ -552,6 +552,22 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     };
   }, [workloadRows, teacherAdminLoads]);
 
+  // One card per subject and section, its time slots in the order of the school day.
+  const loadGroups = useMemo(() => {
+    const at = (t: string) => {
+      const p = splitTimeParts(t);
+      return ((Number(p.h) % 12) + (p.ap === 'PM' ? 12 : 0)) * 60 + Number(p.m);
+    };
+    const map = new Map<string, typeof workloadRows>();
+    [...workloadRows]
+      .sort((a, b) => at(a.slot.startTime) - at(b.slot.startTime))
+      .forEach((r) => {
+        const key = `${r.slot.sectionId}|${r.slot.subjectId}`;
+        map.set(key, [...(map.get(key) ?? []), r]);
+      });
+    return [...map.entries()];
+  }, [workloadRows]);
+
   const todayHoliday = holidayMap.get(todayIso);
   const todayDayName = DAY_SHORT_BY_INDEX[new Date(`${todayIso}T12:00:00`).getDay()];
   const todaysClasses = todayHoliday
@@ -1486,8 +1502,69 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           <strong className="text-[#0f2748]">{formatHrs(totals.syToDateHrs)} hrs</strong> done so far.
         </p>
 
-        {/* A. Teaching load table */}
-        <div className="overflow-hidden rounded-2xl border border-[#d9e3f0]">
+        {/* A. Teaching load on screen: clear days per class. The full table below is for printing. */}
+        <div className="space-y-3 print:hidden">
+          <h3 className="text-sm font-extrabold text-[#0f2748]">A. Teaching load</h3>
+          {loadGroups.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-[#cfdceb] px-4 py-8 text-center text-xs text-[#5a6a86]">
+              No teaching load entries for {teacher?.name} yet.
+            </p>
+          )}
+          <div className="grid gap-3 xl:grid-cols-2">
+            {loadGroups.map(([key, rows]) => (
+              <article key={key} className="overflow-hidden rounded-2xl border border-[#d9e3f0] bg-white">
+                <header className="flex items-start justify-between gap-3 bg-[#eef4fd] px-4 py-3">
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold text-[#0f2748]">{getSubjectLabel(rows[0].slot.subjectId)}</h4>
+                    <p className="text-xs font-semibold text-[#5a6a86]">{getSectionName(rows[0].slot.sectionId)}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#14308f] px-3 py-1 text-[11px] font-extrabold text-white">
+                    {formatHrs(rows.reduce((n, r) => n + r.hrsPerWeek, 0))} hrs / week
+                  </span>
+                </header>
+                <ul className="divide-y divide-[#eef2f8]">
+                  {rows.map((r) => (
+                    <li key={r.slot.id} className="space-y-2 px-4 py-3">
+                      <div className="flex flex-wrap gap-1.5" aria-label={`Days: ${r.daysList.join(', ')}`}>
+                        {ALL_DAYS.filter((d, i) => i < 5 || r.daysList.includes(d)).map((d) => (
+                          <span key={d} aria-hidden="true" className={`w-11 rounded-lg py-1.5 text-center text-[11px] font-extrabold ${r.daysList.includes(d) ? 'bg-[#0f2748] text-white' : 'bg-[#f1f4f9] text-[#a3afc2]'}`}>
+                            {d}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-[#0f2748] tabular-nums">{r.slot.startTime} – {r.slot.endTime}</span>
+                        {canUpload && (
+                          <span className="flex gap-1.5">
+                            <button type="button" onClick={() => handleEditSlot(r.slot)} className="gp-btn-line inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold">
+                              <Edit3 className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <button type="button" aria-label="Delete this time slot" onClick={() => window.confirm('Delete this class schedule?') && deleteScheduleEntry(r.slot.id)} className="rounded-full p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+          {workloadRows.length > 0 && (
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {([['Per week', totals.hrsPerWeek], ['This month', totals.thisMonthHrs], ['SY to date', totals.syToDateHrs], ['SY total', totals.syTotalHrs]] as const).map(([label, hrs]) => (
+                <div key={label} className="rounded-xl bg-[#f1f5fb] px-3 py-2">
+                  <dt className="text-[11px] font-semibold text-[#5a6a86]">{label}</dt>
+                  <dd className="text-base font-extrabold text-[#0f2748] tabular-nums">{formatHrs(hrs)} hrs</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+
+        <div className="hidden overflow-hidden rounded-2xl border border-[#d9e3f0] print:block">
           <div className="bg-[#dce9fb] px-4 py-2 text-xs font-extrabold text-[#0f2748]">
             A. Teaching load
           </div>

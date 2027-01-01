@@ -715,6 +715,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setState(tagFromSchedules);
   }, [cloudStatus, state.schedules]);
 
+  // Replace the old placeholder School IDs already saved in the cloud copy.
+  useEffect(() => {
+    if (cloudStatus !== 'synced' || !['304114', '304120'].includes(state.meta.schoolId)) return;
+    setState((prev) => ({ ...prev, meta: { ...prev.meta, schoolId: '304118' } }));
+  }, [cloudStatus, state.meta.schoolId]);
+
   // Persist to localStorage & debounced Supabase upsert (never writes on keystrokes)
   useEffect(() => {
     const serialized = JSON.stringify(state);

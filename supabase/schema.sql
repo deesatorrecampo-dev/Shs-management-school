@@ -442,7 +442,7 @@ create policy "slices_faculty_all" on public.school_data_slices for all using (p
 -- 8. Initial Seed Metadata (zero prototype users)
 -- ---------------------------------------------------------------------------
 insert into public.school_meta (id, name, division, region, school_id, school_year)
-values ('default', 'Lapasan National High School', 'Cagayan de Oro City', 'Region X', '304120', '2026–2027')
+values ('default', 'Lapasan National High School', 'Cagayan de Oro City', 'Region X', '304118', '2026–2027')
 on conflict (id) do nothing;
 
 insert into public.terms (id, label, short_label, semester, locked) values

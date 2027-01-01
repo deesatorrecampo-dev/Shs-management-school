@@ -15,7 +15,7 @@ export function createSeedState(): SchoolState {
       name: 'Lapasan National High School',
       division: 'Cagayan de Oro City',
       region: 'Region X – Northern Mindanao',
-      schoolId: '304114',
+      schoolId: '304118',
       schoolYear: '2026–2027',
       principalName: '',
       address: 'Lapasan, Cagayan de Oro City, Misamis Oriental',
