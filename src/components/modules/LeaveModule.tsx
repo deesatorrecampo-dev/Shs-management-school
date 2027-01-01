@@ -300,19 +300,20 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               return (
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
-                  className={`flex min-h-20 min-w-0 flex-col items-center justify-start rounded-md p-0.5 font-bold transition sm:min-h-24 ${
+                  className={`flex aspect-square min-w-0 overflow-hidden sm:aspect-auto flex-col items-center justify-start rounded-md p-0.5 font-bold transition sm:min-h-24 ${
                     chosen ? 'bg-[#1d4fc4] text-white'
                     : out.length ? 'bg-[#fdf3d3] hover:bg-[#fbeab0]'
                     : 'bg-white hover:bg-[#e8effb]'
                   } ${day === today ? 'ring-4 ring-inset ring-[#e8b93a]' : ''}`}>
-                  <span className={`block text-2xl font-black leading-tight sm:text-4xl ${chosen ? 'text-white' : sunday || holiday ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{Number(day.slice(8))}</span>
-                  {holiday && <span className={`block w-full truncate text-[9px] leading-3 ${chosen ? 'text-white' : 'text-[#d60000]'}`}>{holiday.name}</span>}
+                  <span className={`block text-lg font-black leading-tight sm:text-4xl ${chosen ? 'text-white' : sunday || holiday ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{Number(day.slice(8))}</span>
+                  {holiday && <span className={`hidden sm:block w-full truncate text-[9px] leading-3 ${chosen ? 'text-white' : 'text-[#d60000]'}`}>{holiday.name}</span>}
                   {out.slice(0, 2).map((r) => (
-                    <span key={r.id} className="mt-0.5 block w-full truncate rounded bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
+                    <span key={r.id} className="mt-0.5 hidden sm:block w-full truncate rounded bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
                       {shortName(getTeacherName(r.teacherId))}
                     </span>
                   ))}
-                  {out.length > 2 && <span className={`text-[10px] leading-4 ${chosen ? 'text-white' : 'text-[#0f2748]'}`}>+{out.length - 2} more</span>}
+                  {out.length > 0 && <span className={`mt-auto rounded-full bg-[#e8b93a] px-1.5 text-[10px] font-bold leading-4 text-[#0f2748] sm:hidden`}>{out.length}</span>}
+                  {out.length > 2 && <span className={`hidden sm:inline text-[10px] leading-4 ${chosen ? 'text-white' : 'text-[#0f2748]'}`}>+{out.length - 2} more</span>}
                 </button>
               );
             })}

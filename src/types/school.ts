@@ -610,7 +610,6 @@ export interface SchoolMeta {
   signers?: { principal?: string; hrmo?: string; asds?: string };
   formSignatories?: Partial<Record<SchoolFormKey, FormSignatories>>;
   submissionHidden?: string[]; // items the admin switched off under Submissions
-  sf4AutoFrom?: string; // 'YYYY-MM' the admin switched SF4 to automatic; empty = advisers type it
   lisPreparedBy?: string[]; // [name, position] on the LIS enrollment report
   topCutoff?: number; // lowest grade listed in Top Performing Students
   topLimit?: number; // highest rank listed, 0 = everyone

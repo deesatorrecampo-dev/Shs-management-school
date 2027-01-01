@@ -942,86 +942,43 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
         )}
 
         <div className="relative z-10">
-          {/* Toolbar */}
-          <div className="mb-4 flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setViewDate(new Date(year, month - 1, 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#d5deee] bg-white px-3 py-1.5 text-xs font-extrabold text-[#0f2748] shadow-xs hover:bg-[#f4f7fb]"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Prev
-            </button>
-            <h2 className="min-w-[145px] text-center font-display text-base font-extrabold text-[#0f2748] sm:text-lg">
-              {monthLabel}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setViewDate(new Date(year, month + 1, 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#d5deee] bg-white px-3 py-1.5 text-xs font-extrabold text-[#0f2748] shadow-xs hover:bg-[#f4f7fb]"
-            >
-              Next
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-
-            <select
-              value={selectedSubjectFilter}
-              onChange={(e) => setSelectedSubjectFilter(e.target.value)}
-              aria-label="Filter calendar by subject"
-              className="rounded-lg border border-[#cfdceb] bg-white px-3 py-1.5 text-xs font-semibold text-[#0f2748] shadow-xs focus:border-[#1d4ed8] focus:outline-none"
-            >
-              <option value="all">All subjects</option>
-              {subjectFilterOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          {/* Same design as the Leave scheduler calendar */}
+          <div className="mb-2 flex items-stretch gap-1.5 font-display font-extrabold text-white">
+            <button type="button" aria-label="Previous month" onClick={() => setViewDate(new Date(year, month - 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronLeft className="h-5 w-5" /></button>
+            <div className="flex min-w-0 flex-1 items-center justify-center bg-[#d60000] py-2">
+              <select aria-label="Month" value={month} onChange={(e) => setViewDate(new Date(year, Number(e.target.value), 1))}
+                className="min-w-0 cursor-pointer appearance-none bg-transparent text-center text-2xl uppercase tracking-wide text-white sm:text-4xl">
+                {Array.from({ length: 12 }, (_, i) => <option key={i} value={i} className="text-base text-[#0f2748]">{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
+              </select>
+            </div>
+            <div className="flex items-center bg-[#08348c] px-2 text-lg sm:px-4 sm:text-3xl">{year}</div>
+            <button type="button" aria-label="Next month" onClick={() => setViewDate(new Date(year, month + 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronRight className="h-5 w-5" /></button>
           </div>
+          <select value={selectedSubjectFilter} onChange={(e) => setSelectedSubjectFilter(e.target.value)} aria-label="Filter calendar by subject"
+            className="mb-2 max-w-full rounded-lg border border-[#cfdceb] bg-white px-3 py-1.5 text-xs font-semibold text-[#0f2748]">
+            <option value="all">All subjects</option>
+            {subjectFilterOptions.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+          </select>
+          <p className="mb-2 text-xs text-[#5a6a86] sm:hidden">Orange: holiday. Blue: class. Purple: event. Tap a day for details.</p>
 
-          {/* 7-column scrollable grid on narrow screens */}
-          <div className="overflow-x-auto">
-            <div className="min-w-0 overflow-hidden rounded-xl border border-[#d9e3f0]">
-              {/* Day headers */}
-              <p className="px-3 py-2 text-xs text-[#5a6a86] sm:hidden">Orange: holiday. Blue: class. Purple: event. Tap a day for details.</p>
-              <div className="grid grid-cols-7 border-b border-[#d9e3f0] bg-[#eef2f8]/90 text-center text-xs font-extrabold text-[#334b6b]">
-                {WEEKDAY_ABBR.map((d) => (
-                  <div key={d} className="border-r border-[#d9e3f0] py-2.5 last:border-r-0">
-                    {d}
-                  </div>
+          <div className="grid grid-cols-7 gap-1 border-2 border-[#08348c] bg-[#08348c] p-1 text-center">
+                {WEEKDAY_ABBR.map((d, n) => (
+                  <div key={d} className={`min-w-0 rounded-md bg-white py-1 text-xs font-black uppercase sm:text-base ${n === 0 ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{d}</div>
                 ))}
-              </div>
-
-              {/* Day cells */}
-              <div className="grid grid-cols-7 bg-white/75">
-                {Array.from({ length: firstDay }).map((_, idx) => (
-                  <div
-                    key={`lead-${idx}`}
-                    className="min-h-[56px] sm:min-h-[84px] lg:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f8fafc]/80"
-                  />
-                ))}
+                {Array.from({ length: firstDay }).map((_, idx) => <div key={`lead-${idx}`} className="rounded-md bg-white" />)}
 
                 {daySummaries.map((cell) => {
-                  const bgClass = cell.isNoClassHoliday
-                    ? 'bg-[#fef3c7]/55 hover:bg-[#fef3c7]/80'
-                    : cell.isWeekend
-                    ? 'bg-[#e9eef5]/70 hover:bg-[#e2e8f0]/80'
-                    : 'bg-white/75 hover:bg-[#f5f9ff]';
+                  const bgClass = cell.isNoClassHoliday ? 'bg-[#fdf3d3] hover:bg-[#fbeab0]' : 'bg-white hover:bg-[#e8effb]';
+                  const red = cell.isNoClassHoliday || new Date(`${cell.iso}T12:00:00`).getDay() === 0;
 
                   return (
                     <button
                       key={cell.iso}
                       type="button"
                       onClick={() => setSelectedDay(cell.iso)}
-                      className={`flex min-h-[56px] min-w-0 flex-col items-stretch border-b border-r border-[#e1e8f2] p-1 sm:min-h-[84px] lg:min-h-[112px] sm:p-1.5 text-left align-top transition-colors ${bgClass}`}
+                      className={`flex aspect-square min-w-0 flex-col items-center overflow-hidden rounded-md p-0.5 transition sm:aspect-auto sm:min-h-24 ${bgClass}`}
                     >
-                      <span
-                        className={`text-xs font-extrabold leading-none ${
-                          cell.isWeekend ? 'text-[#8494ac]' : 'text-[#0f2748]'
-                        }`}
-                      >
-                        {cell.dayNum}
-                      </span>
+                      <span className={`text-lg font-black leading-tight sm:text-4xl ${red ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{cell.dayNum}</span>
 
                       {role !== 'learner' && cell.hasAttendance && (
                         <div className="mt-1 hidden text-[10.5px] font-semibold text-[#475569] tabular-nums sm:block">
@@ -1099,14 +1056,7 @@ export const SchoolCalendarModule: React.FC<SchoolCalendarProps> = ({
                   );
                 })}
 
-                {Array.from({ length: trailingEmpties }).map((_, idx) => (
-                  <div
-                    key={`trail-${idx}`}
-                    className="min-h-[56px] sm:min-h-[84px] lg:min-h-[112px] border-b border-r border-[#e1e8f2] bg-[#f1f5f9]/70"
-                  />
-                ))}
-              </div>
-            </div>
+                {Array.from({ length: trailingEmpties }).map((_, idx) => <div key={`trail-${idx}`} className="rounded-md bg-white" />)}
           </div>
 
           {/* Summary line below grid matching Screenshot 2 */}

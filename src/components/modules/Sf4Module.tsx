@@ -8,9 +8,7 @@ const FIELDS = [['position', 'Position title'], ['major', 'Major / specializatio
 const input = 'rounded-lg border border-[#a9b8cf] bg-white px-3 py-1.5 text-sm';
 
 export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff = false }) => {
-  const { state, setSf4Staff, setSf4Settings, updateSchoolMeta, notify } = useSchool();
-  const autoFrom = state.meta.sf4AutoFrom;
-  const thisMonth = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const { state, setSf4Staff, setSf4Settings, notify } = useSchool();
   const [month, setMonth] = useState(new Date().toLocaleDateString('en-CA').slice(0, 7));
   const [busy, setBusy] = useState(false);
   const rows = useMemo(() => buildSf4Rows(state, month), [state, month]);
@@ -45,16 +43,7 @@ export const Sf4Module: React.FC<{ canEditStaff?: boolean }> = ({ canEditStaff =
     <div className="space-y-4">
       <section className="gp-card space-y-3 p-5">
         <h1 className="text-xl font-extrabold text-[#0f2748]">School Form 4 (SF4)</h1>
-        <p className="text-sm text-[#506581]">{autoFrom
-          ? `Automatic since ${monthLabel(autoFrom)}: filled from daily attendance and Learner Status.`
-          : 'Manual: advisers type their SF4 figures.'}</p>
-        {canEditStaff && <button type="button" className="gp-btn-line rounded-full px-4 py-2 text-xs font-extrabold"
-          onClick={() => window.confirm(autoFrom
-            ? 'Go back to manual? Advisers will type the SF4 figures again.'
-            : `Switch SF4 to automatic starting ${monthLabel(thisMonth)}? Earlier months keep the typed figures.`)
-            && updateSchoolMeta({ sf4AutoFrom: autoFrom ? '' : thisMonth })}>
-          {autoFrom ? 'Back to manual input' : 'Switch to automatic sync'}
-        </button>}
+        <p className="text-sm text-[#506581]">December 2026 is typed by advisers. From January 2027 it is filled from daily attendance and Learner Status.</p>
         <div className="flex flex-wrap items-end gap-3 text-xs font-bold text-[#0f2748]">
           <label className="grid gap-1">Report month<input type="month" className={input} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
           <label className="grid gap-1">District<input className={input} value={district} onChange={(e) => setSf4Settings({ district: e.target.value })} /></label>
@@ -125,7 +114,7 @@ export const Sf4ManualInput: React.FC<{ sectionId: string }> = ({ sectionId }) =
     <div className="space-y-4">
       <section className="gp-card space-y-3 p-5">
         <h1 className="text-xl font-extrabold text-[#0f2748]">SF4 Input · {getSectionName(sectionId)}</h1>
-        <p className="text-sm text-[#506581]">What you save here goes into School Form 4. Type these until the admin switches SF4 to automatic.</p>
+        <p className="text-sm text-[#506581]">What you save here goes into School Form 4. Only December 2026 is typed. From January the SF4 is filled automatically.</p>
         <div className="flex flex-wrap gap-2">
           {months.map((m) => (
             <button key={m} type="button" aria-pressed={m === month} onClick={() => setPicked(m)}
@@ -153,7 +142,7 @@ const ManualForm: React.FC<{ sectionId: string; month: string }> = ({ sectionId,
       // Start with the class list count, and carry the totals of the last month typed in.
       const auto = buildSf4Rows(state, month).find((r) => r.sectionId === sectionId);
       if (auto?.registered) blank.registered = text(auto.registered);
-      const before = sf4ManualMonths(state).filter((m) => m < month && state.sf4Manual?.[`${sectionId}|${m}`]).pop();
+      const before = Object.keys(state.sf4Manual ?? {}).filter((k) => k.startsWith(`${sectionId}|`)).map((k) => k.split('|')[1]).filter((m) => m < month).sort().pop();
       const last = before ? state.sf4Manual![`${sectionId}|${before}`] : undefined;
       if (last && auto) CARRY.forEach(([prev]) => { blank[prev] = text(auto[prev]); });
     }

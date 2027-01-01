@@ -33,20 +33,10 @@ const sex = (l: Learner) => (l.gender === 'Male' ? 0 : 1);
 const zero = (): Pair => [0, 0];
 const gradeNo = (g: string) => Number(g.replace(/\D/g, '')) || 99;
 
-/** Months the adviser types in by hand: from the start of Term 2 until the admin switches SF4 to automatic. */
-export function sf4ManualMonths(state: SchoolState): string[] {
-  const from = state.terms.find((t) => t.id === 'T2')?.startDate.slice(0, 7);
-  const end = state.terms.find((t) => t.id === 'T3')?.endDate.slice(0, 7);
-  // Not switched yet: manual up to and including the last month of Term 3.
-  const until = state.meta.sf4AutoFrom || (end && `${end}~`);
-  if (!from || !until) return [];
-  const months: string[] = [];
-  for (let m = from; m < until && months.length < 12; ) {
-    months.push(m);
-    const [y, n] = m.split('-').map(Number);
-    m = n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`;
-  }
-  return months;
+/** Only this month is typed by the adviser. Later months are filled from daily attendance. */
+export const SF4_MANUAL_MONTH = '2026-12';
+export function sf4ManualMonths(_state: SchoolState): string[] {
+  return [SF4_MANUAL_MONTH];
 }
 
 /** Manual months up to this month that still have no typed figures. */
@@ -117,7 +107,7 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     row.remarks = remarks.join('; ');
 
     // Manual months wait for the adviser's submission. Once automatic, the daily attendance goes straight in.
-    const live = month >= (state.meta.sf4AutoFrom || '9999');
+    const live = month > SF4_MANUAL_MONTH;
     if (live && !data.submitted && data.days.length) row.warning = 'Live from daily attendance, not yet submitted';
     if ((live || data.submitted) && data.days.length) {
       const total = zero();
@@ -141,7 +131,7 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
       ];
     }
     // In manual months, figures typed by the adviser replace the computed ones.
-    const typed = sf4ManualMonths(state).includes(month) ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
+    const typed = month <= SF4_MANUAL_MONTH ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;
     if (typed) {
       SF4_MANUAL_KEYS.forEach((k) => { row[k] = typed[k]; });
       row.remarks = typed.remarks;

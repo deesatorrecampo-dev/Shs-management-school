@@ -28,13 +28,13 @@ export const TermCalendar: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
       <h2 className="text-base font-extrabold text-[#0f2748]">School terms, S.Y. {state.meta.schoolYear}</h2>
       <ul className="mt-2 divide-y divide-[#eef2f8]">
         {state.terms.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            <span className="w-32 font-bold text-[#0f2748]">{t.label}{t.id === current && <span className="ml-1 rounded-full bg-emerald-100 px-2 text-[10px] text-emerald-800">Now</span>}</span>
+          <li key={t.id} className="grid grid-cols-2 items-center gap-2 py-2 text-sm sm:flex sm:flex-wrap">
+            <span className="col-span-2 font-bold sm:w-32 text-[#0f2748]">{t.label}{t.id === current && <span className="ml-1 rounded-full bg-emerald-100 px-2 text-[10px] text-emerald-800">Now</span>}</span>
             {canEdit ? (['startDate', 'endDate'] as const).map((k) => (
               <input key={k} type="date" aria-label={`${t.label} ${k === 'startDate' ? 'start' : 'end'} date`} value={value(t.id)[k]}
                 onChange={(e) => setDrafts({ ...drafts, [t.id]: { startDate: value(t.id).startDate, endDate: value(t.id).endDate, [k]: e.target.value } })}
-                className="rounded-lg border border-[#a9b8cf] bg-white px-2 py-1.5 text-xs" />
-            )) : <span className="text-[#506581]">{show(t.startDate)} to {show(t.endDate)}</span>}
+                className="w-full min-w-0 rounded-lg border border-[#a9b8cf] bg-white px-2 py-1.5 text-xs sm:w-auto" />
+            )) : <span className="col-span-2 text-[#506581]">{show(t.startDate)} to {show(t.endDate)}</span>}
           </li>
         ))}
       </ul>

@@ -410,6 +410,13 @@ export const AdminPortal: React.FC = () => {
             onAttendance={() => setTab('class-record')}
             onSchedule={() => setTab('class-record')}
           />
+          <nav aria-label="Quick access" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([['🎓', 'Learners', 'users'], ['🧑‍🏫', 'Teachers', 'faculty-accounts'], ['🏫', 'Sections', 'cs-sections'], ['✅', 'Attendance', 'attendance']] as [string, string, AdminTab][]).map(([icon, label, go]) => (
+              <button key={go} type="button" onClick={() => setTab(go)} className="gp-card flex items-center gap-3 p-4 text-left font-extrabold text-[#0f2748]">
+                <span aria-hidden="true" className="text-2xl">{icon}</span>{label}
+              </button>
+            ))}
+          </nav>
           <>
           <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
