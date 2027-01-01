@@ -846,6 +846,15 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       onChange={(e) => setItlMinutes(`${currentTeacherId}|${row}`, e.target.value.replace(/\D/g, ''))}
       className="w-16 rounded border border-[#cfdceb] bg-white px-1 py-0.5 text-center font-mono font-bold text-black" />
   ) : typedMinutes(currentTeacherId, row, fallback));
+  // Grand total = the sum of the typed minute cells shown on that teacher's ITL.
+  const itlTotal = (teacherId: string) => {
+    const slots = itlSlotsFor(state.schedules.filter((x) => x.teacherId === teacherId)).filter((x) => !x.isPink);
+    return [
+      ...slots.map((x) => typedMinutes(teacherId, x.id)),
+      ...(state.advisers.some((a) => a.teacherId === teacherId) ? [typedMinutes(teacherId, 'adviser', '300')] : []),
+      ...state.adminLoads.filter((a) => a.teacherId === teacherId).map((a) => typedMinutes(teacherId, `anc-${a.id}`, '300')),
+    ].reduce((sum, v) => sum + (Number(v) || 0), 0);
+  };
 
   const currentAdvisories = state.advisers.filter((a) => a.teacherId === currentTeacherId);
   const currentGradeLevels = useMemo(() => {
@@ -1308,7 +1317,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </p>
           </div>
           <span className="rounded-full bg-[#fce7f3] px-3 py-1 text-[11px] font-extrabold text-[#be185d]">
-            Total Load: {typedMinutes(currentTeacherId, 'total') || '—'} min
+            Total Load: {itlTotal(currentTeacherId)} min
           </span>
         </div>
         <div className="overflow-x-auto p-3">
@@ -1435,7 +1444,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                   GRAND TOTAL
                 </td>
                 <td className="border border-slate-700 px-2 py-1.5 text-center font-mono">
-                  {minutesCell('total')}
+                  {itlTotal(currentTeacherId)}
                 </td>
               </tr>
             </tbody>
@@ -1893,7 +1902,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                       My Total Teaching Minutes (incl. Flag &amp; RAEG/NMP)
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono text-[#be185d]">
-                      {typedMinutes(actorTeacher?.id ?? currentTeacherId, 'total') || '—'} min
+                      {itlTotal(actorTeacher?.id ?? currentTeacherId)} min
                     </td>
                   </tr>
                 </tbody>
@@ -2009,7 +2018,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                 </td>
                 <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">{currentAdvisories.length > 0 && typedMinutes(currentTeacherId, 'adviser', '300')}</td>
               </tr>
-              {[0, 1, 2].map((i) => (
+              {Array.from({ length: Math.max(3, teacherAdminLoads.length) }, (_, i) => i).map((i) => (
                 <tr key={`print-anc-${i}`}>
                   <td colSpan={2} className="border border-black px-2 py-1 text-center text-[10.5px] italic">
                     {i === 0 ? 'ANCILLARY:' : ''}
@@ -2027,7 +2036,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                   GRAND TOTAL
                 </td>
                 <td className="border border-black px-1.5 py-1.5 text-center font-mono text-xs">
-                  {typedMinutes(currentTeacherId, 'total')}
+                  {itlTotal(currentTeacherId)}
                 </td>
               </tr>
             </tbody>
