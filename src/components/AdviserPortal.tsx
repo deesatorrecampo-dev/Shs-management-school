@@ -33,6 +33,8 @@ import {
   formatLearnerFullName,
   getHonorsLabel,
 } from '../utils/grading';
+import { useAdvisory } from '../utils/useAdvisory';
+import { AdvisorySwitcher } from './AdvisorySwitcher';
 
 type AdviserTab = 'summary' | 'lis' | 'pins' | 'leave' | 'sf4';
 
@@ -63,11 +65,7 @@ export const AdviserSectionView: React.FC<AdviserSectionViewProps> = ({ teacherI
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
   const teacher = state.teachers.find((t) => t.id === teacherId);
-  const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-
-  const section = adviserTag
-    ? state.sections.find((s) => s.id === adviserTag.sectionId)
-    : undefined;
+  const { section } = useAdvisory(teacherId);
 
   const sectionAssignments = useMemo(() => {
     if (!section) return [];
@@ -688,10 +686,7 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
   const [tab, setTab] = useStoredTab<AdviserTab>(`adviser:${teacherId}`, 'summary');
   const lisNotes = useLisNotes(teacherId, 'lis', 'sf4');
   const teacher = state.teachers.find((t) => t.id === teacherId);
-  const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-  const section = adviserTag
-    ? state.sections.find((s) => s.id === adviserTag.sectionId)
-    : undefined;
+  const { section } = useAdvisory(teacherId);
   const learnerCount = section
     ? state.learners.filter((l) => l.sectionId === section.id).length
     : 0;
@@ -723,8 +718,11 @@ export const AdviserPortal: React.FC<AdviserPortalProps> = ({ teacherId }) => {
       breadcrumbSection={section?.name ?? 'Adviser'}
       breadcrumbPage={tab === 'lis' ? 'LIS Requests' : tab === 'summary' ? 'Grade Summary' : tab === 'leave' ? 'Leave Scheduler' : tab === 'sf4' ? 'SF4 Input' : 'Learner Accounts'}
     >
+      {tab !== 'leave' && <AdvisorySwitcher teacherId={teacherId} />}
+      <React.Fragment key={section?.id}>
       {tab === 'summary' && <div className="mb-4 grid gap-2">{section && <Sf4StatusCard sectionId={section.id} onOpen={() => setTab('sf4')} />}<LisNotices notes={lisNotes.filter((n) => !n.id.startsWith('sf4-'))} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} /></div>}
       {tab === 'sf4' ? (section ? <Sf4ManualInput sectionId={section.id} /> : <p className="text-sm">No section assigned.</p>) : tab === 'leave' ? <LeaveModule teacherId={teacherId} /> : tab === 'lis' ? <LisRequestsModule teacherId={teacherId} /> : <AdviserSectionView teacherId={teacherId} mode={tab} />}
+      </React.Fragment>
     </AppShell>
   );
 };

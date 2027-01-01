@@ -1450,13 +1450,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const actor = getActorInfo();
 
       setState((prev) => {
-        // A teacher advises one section; a section can have several advisers (the first signs the forms).
+        // A teacher may advise several sections; a section can have several advisers (the first signs the forms).
         if (prev.advisers.some((a) => a.sectionId === sectionId && a.teacherId === teacherId)) return prev;
-        const filtered = prev.advisers.filter((a) => a.teacherId !== teacherId);
         return {
           ...prev,
           advisers: [
-            ...filtered,
+            ...prev.advisers,
             {
               id: `adv-${sectionId}-${teacherId}`,
               sectionId,

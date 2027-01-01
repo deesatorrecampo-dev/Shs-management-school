@@ -784,7 +784,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     () => computeTeacherItlMinutes(teacherSchedules),
     [teacherSchedules]
   );
-  const currentAdvisory = state.advisers.find((a) => a.teacherId === currentTeacherId);
+  const currentAdvisories = state.advisers.filter((a) => a.teacherId === currentTeacherId);
   const currentGradeLevels = useMemo(() => {
     const set = new Set<string>();
     teacherSchedules.forEach((s) => {
@@ -1338,7 +1338,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                   ADVISER
                 </td>
                 <td colSpan={5} className="border border-slate-700 px-2 py-1.5 font-semibold text-[#0f2748]">
-                  {currentAdvisory ? getSectionName(currentAdvisory.sectionId) : ''}
+                  {currentAdvisories.map((a) => getSectionName(a.sectionId)).join(', ')}
                 </td>
                 <td className="border border-slate-700 px-2 py-1.5" />
               </tr>
@@ -1872,7 +1872,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                   ADVISER
                 </td>
                 <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">
-                  {currentAdvisory ? getSectionName(currentAdvisory.sectionId) : ''}
+                  {currentAdvisories.map((a) => getSectionName(a.sectionId)).join(', ')}
                 </td>
                 <td className="border border-black px-1.5 py-1.5" />
               </tr>

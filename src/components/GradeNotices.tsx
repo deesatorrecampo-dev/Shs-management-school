@@ -5,9 +5,9 @@ import { termName } from '../utils/terms';
 /** Grade submissions that need this teacher's or adviser's attention in the active term. */
 export const GradeNotices: React.FC<{ teacherId: string }> = ({ teacherId }) => {
   const { state, activeTerm, getSubjectById, getSectionName } = useSchool();
-  const advisory = state.advisers.find((a) => a.teacherId === teacherId)?.sectionId;
+  const advisory = new Set(state.advisers.filter((a) => a.teacherId === teacherId).map((a) => a.sectionId));
   const term = state.gradeApprovals.filter((g) => g.termId === activeTerm);
-  const toReview = term.filter((g) => g.sectionId === advisory && g.status === 'submitted');
+  const toReview = term.filter((g) => advisory.has(g.sectionId) && g.status === 'submitted');
   const mine = term.filter((g) => g.teacherId === teacherId && (g.status === 'returned' || g.status === 'approved'));
   if (!toReview.length && !mine.length) return null;
   const rows = [

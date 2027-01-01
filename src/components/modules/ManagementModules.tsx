@@ -657,7 +657,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                     const classCount = state.assignments.filter(
                       (a) => a.teacherId === t.id && a.active
                     ).length;
-                    const adv = state.advisers.find((a) => a.teacherId === t.id);
+                    const advised = state.advisers.filter((a) => a.teacherId === t.id).map((a) => getSectionName(a.sectionId)).join(', ');
                     return (
                       <tr key={t.id} className="hover:bg-[#f8fbff]">
                         <td className="px-5 py-3.5">
@@ -673,9 +673,9 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                                 Subject Teacher ({classCount})
                               </span>
                             )}
-                            {adv && (
+                            {advised && (
                               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-700">
-                                Adviser: {getSectionName(adv.sectionId)}
+                                Adviser: {advised}
                               </span>
                             )}
                             {t.gradeLeaderLevel && (
@@ -688,7 +688,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                                 SHS Coordinator
                               </span>
                             )}
-                            {classCount === 0 && !adv && !t.gradeLeaderLevel && !t.isShsCoordinator && (
+                            {classCount === 0 && !advised && !t.gradeLeaderLevel && !t.isShsCoordinator && (
                               <span className="italic text-slate-400">No roles assigned</span>
                             )}
                           </div>
@@ -3179,7 +3179,7 @@ export const UserManagementModule: React.FC<{
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
                 {facultyShown.map((t) => {
-                  const adv = state.advisers.find((a) => a.teacherId === t.id);
+                  const advised = state.advisers.filter((a) => a.teacherId === t.id).map((a) => getSectionName(a.sectionId)).join(', ');
                   const classes = state.assignments.filter(
                     (a) => a.teacherId === t.id && a.active
                   ).length;
@@ -3197,7 +3197,7 @@ export const UserManagementModule: React.FC<{
                       </td>
                       <td className="px-4 py-3 text-xs text-[#334b6b]">{t.department}</td>
                       <td className="px-4 py-3 text-xs font-semibold text-[#0f2748]">
-                        {adv ? getSectionName(adv.sectionId) : '—'}
+                        {advised || '—'}
                       </td>
                       <td className="px-4 py-3">
                         <select

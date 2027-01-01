@@ -33,6 +33,7 @@ import {
   TermId,
 } from '../../types/school';
 import { formatDateTime, formatLearnerFullName } from '../../utils/grading';
+import { useAdvisory } from '../../utils/useAdvisory';
 
 function formatShortAnnDate(iso?: string): string {
   if (!iso) return '';
@@ -1251,8 +1252,7 @@ export const AdviserClassSetupModule: React.FC<AdviserClassSetupModuleProps> = (
     notify,
   } = useSchool();
 
-  const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-  const section = adviserTag ? state.sections.find((s) => s.id === adviserTag.sectionId) : undefined;
+  const { section } = useAdvisory(teacherId);
 
   const [tagSubjectId, setTagSubjectId] = useState(state.subjects[0]?.id ?? '');
   const [tagTeacherId, setTagTeacherId] = useState(state.teachers[0]?.id ?? '');
@@ -1614,8 +1614,7 @@ export const SchoolArchivesModule: React.FC = () => {
 ============================================================================ */
 export const AdviserClassProgramModule: React.FC<{ teacherId: string }> = ({ teacherId }) => {
   const { state } = useSchool();
-  const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-  const section = adviserTag ? state.sections.find((s) => s.id === adviserTag.sectionId) : undefined;
+  const { section } = useAdvisory(teacherId);
   if (!section) {
     return (
       <div className="gp-card p-10 text-center text-sm text-[#5a6a86]">

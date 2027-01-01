@@ -11,8 +11,7 @@ export function useLisNotes(teacherId: string, targetTab: string, sf4Tab: string
   const { state } = useSchool();
   // Manual SF4 months up to this month that the adviser has not typed yet.
   const today = new Date().toLocaleDateString('en-CA');
-  const sectionId = state.advisers.find((a) => a.teacherId === teacherId)?.sectionId;
-  const due = sectionId ? sf4Due(state, sectionId) : [];
+  const due = [...new Set(state.advisers.filter((a) => a.teacherId === teacherId).flatMap((a) => sf4Due(state, a.sectionId)))].sort();
   const sf4: HeaderNotification[] = due.length ? [{
     id: `sf4-${due.join()}-${today}`, // comes back the next day until the figures are saved
     title: 'SF4 needs your manual input',

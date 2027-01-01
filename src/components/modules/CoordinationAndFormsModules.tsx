@@ -29,6 +29,7 @@ import {
 import { useSchool } from '../../context/SchoolContext';
 import { MedicalRequestStatus, MedicalUrgency, SchoolFormKey, TermId } from '../../types/school';
 import { formatDateTime, formatLearnerFullName } from '../../utils/grading';
+import { useAdvisory } from '../../utils/useAdvisory';
 
 /** "Holiday: Rizal Day; Break: Year-End Break (…)" reads as "Rizal Day and Year-End Break". */
 const dllReason = (remarks: string) => {
@@ -360,8 +361,8 @@ export const MedicalRequestsModule: React.FC<MedicalRequestsProps> = ({ mode, te
 
   const scopedLearners = useMemo(() => {
     if (mode === 'teacher' && teacherId) {
-      const adv = state.advisers.find((a) => a.teacherId === teacherId);
-      if (adv) return state.learners.filter((l) => l.sectionId === adv.sectionId);
+      const advised = new Set(state.advisers.filter((a) => a.teacherId === teacherId).map((a) => a.sectionId));
+      if (advised.size) return state.learners.filter((l) => advised.has(l.sectionId));
       const secIds = new Set(
         state.assignments.filter((a) => a.teacherId === teacherId).map((a) => a.sectionId)
       );
@@ -861,8 +862,7 @@ const SCHOOL_FORM_DEFS = [
 export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teacherId }) => {
   const { state, activeTerm, recordGeneratedForm, notify } = useSchool();
   const [sf2Month, setSf2Month] = useState(() => new Date().toLocaleDateString('en-CA').slice(0, 7));
-  const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-  const section = adviserTag ? state.sections.find((s) => s.id === adviserTag.sectionId) : undefined;
+  const { section } = useAdvisory(teacherId);
   const [templates, setTemplates] = useState<Record<string, string>>({});
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 

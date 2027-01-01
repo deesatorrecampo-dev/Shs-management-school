@@ -96,6 +96,8 @@ import {
   formatLearnerFullName,
   getGradeRemarks,
 } from '../utils/grading';
+import { useAdvisory } from '../utils/useAdvisory';
+import { AdvisorySwitcher } from './AdvisorySwitcher';
 
 type TeacherTab =
   | 'adv-lis'
@@ -171,10 +173,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   } = useSchool();
 
   const teacher = state.teachers.find((t) => t.id === teacherId);
-  const adviserTag = state.advisers.find((a) => a.teacherId === teacherId);
-  const advisorySection = adviserTag
-    ? state.sections.find((s) => s.id === adviserTag.sectionId)
-    : undefined;
+  const { sections: advisorySections, section: advisorySection, select: selectAdvisory } = useAdvisory(teacherId);
   const dueStatusMonth = useDueStatusMonth(advisorySection?.id);
 
   // Strict privacy scope: ONLY assignments tagged to this teacher
@@ -383,8 +382,9 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const teacherSectionIds = useMemo(() => {
     const ids = myAssignments.map((a) => a.sectionId);
     if (advisorySection) ids.unshift(advisorySection.id);
+    ids.push(...advisorySections.map((s) => s.id));
     return Array.from(new Set(ids));
-  }, [myAssignments, advisorySection]);
+  }, [myAssignments, advisorySection, advisorySections.map((s) => s.id).join()]);
 
   // Live red notification counts & Bell dropdown items
   const myDllReminders = useMemo(
@@ -1128,7 +1128,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
 
           <>
           <BirthdayBanner />
-          {advisorySection && <ReceivedGradesCard sectionId={advisorySection.id} onOpen={() => setTab('adv-summary')} />}
+          {advisorySections.map((s) => <ReceivedGradesCard key={s.id} sectionId={s.id} onOpen={() => { selectAdvisory(s.id); setTab('adv-summary'); }} />)}
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
 
           <section aria-label="Submissions" className="gp-card space-y-3 p-4 sm:p-6">
@@ -1142,8 +1142,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
               </p>
             )}
             {showSubmission('lis') && <LisNotices notes={lisNotes.filter((n) => !n.id.startsWith('sf4-'))} onOpen={(t) => setTab(t as Parameters<typeof setTab>[0])} />}
-            {advisorySection && <Sf4StatusCard sectionId={advisorySection.id} onOpen={() => setTab('adv-sf4')} />}
-            {synced.cmss.map((s) => <SyncedCard key={s.id} title={`CMSS · ${s.name}`} detail={`${activeTerm} not yet submitted`} onOpen={() => setTab('adv-cmss')} />)}
+            {advisorySections.map((s) => <Sf4StatusCard key={s.id} sectionId={s.id} onOpen={() => { selectAdvisory(s.id); setTab('adv-sf4'); }} />)}
+            {synced.cmss.map((s) => <SyncedCard key={s.id} title={`CMSS · ${s.name}`} detail={`${activeTerm} not yet submitted`} onOpen={() => { selectAdvisory(s.id); setTab('adv-cmss'); }} />)}
             {showSubmission('attendance') && perms.canEditAttendance && state.advisers.filter((a) => a.teacherId === teacherId).map((a) => (
               <AttendanceSubmitCard key={a.sectionId} sectionId={a.sectionId} hideSubmittedInManualMonths />
             ))}
@@ -1204,6 +1204,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
 
       {/* Advisory Section tabs when teacher is also tagged as a Section Adviser */}
+      {((tab.startsWith('adv-') && tab !== 'adv-jdvp') || tab === 'parent-confirm') && <AdvisorySwitcher teacherId={teacherId} />}
+      <React.Fragment key={advisorySection?.id}>
       {tab === 'adv-anecdotal' && advisorySection && <AnecdotalRecordsModule sectionId={advisorySection.id} />}
       {tab === 'adv-behavior' && advisorySection && <BehaviorMonitoringModule sectionId={advisorySection.id} />}
       {tab === 'adv-guidance' && advisorySection && <GuidanceReportsModule sectionId={advisorySection.id} />}
@@ -1230,6 +1232,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           mode={tab === 'adv-summary' ? 'summary' : 'pins'}
         />
       )}
+
+      </React.Fragment>
 
       {/* Attendance (Face biometrics, Bulk Present, Male/Female count, Daily report) */}
       {tab === 'attendance' && (myAssignments.length || advisorySection
@@ -1275,10 +1279,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
         <DllMonitoringModule mode="coordinator" teacherId={teacherId} />
       )}
       {tab === 'lead-jdvp' && canViewJdvp && <JdvpMonitoringModule canApprove={canApproveJdvp} />}
-      {tab === 'adv-jdvp' && advisorySection && isG12Adviser && <JdvpMonitoringModule sectionIds={[advisorySection.id]} />}
+      {tab === 'adv-jdvp' && <AdvisorySwitcher teacherId={teacherId} />}
+      {tab === 'adv-jdvp' && advisorySection && isG12Adviser && <JdvpMonitoringModule key={advisorySection.id} sectionIds={[advisorySection.id]} />}
 
       {tab === 'top' && <TopPerformers sectionIds={teacherSectionIds} />}
-      {tab === 'adv-setup' && advisorySection && <BulkLearners sectionIds={[advisorySection.id]} />}
+      {tab === 'adv-setup' && advisorySection && <BulkLearners key={advisorySection.id} sectionIds={[advisorySection.id]} />}
       {tab === 'lead-scheduler' && isGradeLeader && (
         <div className="space-y-4">
           <CmssSubjects gradeLevel={teacher?.gradeLeaderLevel} />

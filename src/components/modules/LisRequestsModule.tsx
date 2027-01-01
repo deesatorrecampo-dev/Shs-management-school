@@ -4,6 +4,7 @@ import { useSchool } from '../../context/SchoolContext';
 import { supabase } from '../../supabase';
 import { LisLearner, LisRequest } from '../../types/school';
 import { termOn } from '../../utils/terms';
+import { useAdvisory } from '../../utils/useAdvisory';
 
 const TYPES = ['Enrollment with Gap', 'Correction of Learner Details', 'EOSY Status Correction', 'LRN Concern', 'Transfer / School Movement Issue', 'Other LIS Request'];
 const STATUSES = ['Submitted', 'Under Review', 'Returned for Correction', 'Forwarded to Division Planning Officer', 'Awaiting Division Decision',
@@ -67,8 +68,8 @@ async function downloadAll(list: StoredFile[], zipName: string, notify: (m: stri
 /** teacherId = the adviser filing requests; null = the LIS Coordinator processing all of them. */
 export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teacherId }) => {
   const { state, saveLisRequest, deleteLisRequest, notify } = useSchool();
-  const sectionId = state.advisers.find((a) => a.teacherId === teacherId)?.sectionId;
-  const section = state.sections.find((s) => s.id === sectionId);
+  const { section } = useAdvisory(teacherId ?? '');
+  const sectionId = section?.id;
   const learners = state.learners.filter((l) => l.sectionId === sectionId).sort((a, b) => a.lastName.localeCompare(b.lastName));
   const currentTerm = `Term ${termOn(state.terms, new Date().toLocaleDateString('en-CA')).slice(1)}`;
   const blank = (): Row => ({ lrn: '', term: currentTerm, lastName: '', firstName: '', checks: [false, false, false] });
@@ -135,8 +136,8 @@ export const LisRequestsModule: React.FC<{ teacherId: string | null }> = ({ teac
       code: editing?.code ?? `LIS-${id.slice(0, 8).toUpperCase()}`,
       teacherId,
       adviserName: state.teachers.find((t) => t.id === teacherId)?.name ?? '',
-      sectionName: section.name,
-      gradeLevel: section.gradeLevel,
+      sectionName: editing?.sectionName ?? section.name,
+      gradeLevel: editing?.gradeLevel ?? section.gradeLevel,
       schoolYear: editing?.schoolYear ?? state.meta.schoolYear,
       type,
       details: details.trim(),
