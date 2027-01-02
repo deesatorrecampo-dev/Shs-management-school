@@ -52,6 +52,8 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
   const [openId, setOpenId] = useState(''); // teacher whose classes are shown in the all-teachers view
   const build = useRef<HTMLDivElement>(null);
   const teacher = p.state.teachers.find((t) => t.id === p.teacherId);
+  // Position title as entered in SF4, else the one on the teacher record.
+  const title = (id: string) => p.state.sf4Staff?.[id]?.position?.trim() || p.state.teachers.find((t) => t.id === id)?.position || '';
   const subject = (id: string) => p.state.subjects.find((s) => s.id === id)?.title ?? 'Daily / Homeroom';
   const section = (id: string) => p.state.sections.find((s) => s.id === id)?.name ?? '—';
   const rows = p.state.schedules.filter((s) => everyone || s.teacherId === p.teacherId);
@@ -81,13 +83,13 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         </label>
         {p.search}
         <select aria-label="Select a teacher" value={p.teacherId} onChange={(e) => touch(p.onTeacher)(e.target.value)} className={field}>
-          {p.state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{t.position ? ` — ${t.position}` : ''}</option>)}
+          {p.state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{title(t.id) ? ` — ${title(t.id)}` : ''}</option>)}
         </select>
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#f1f5fd] p-3">
           {teacher?.avatarDataUrl
             ? <img src={teacher.avatarDataUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
             : <span className="grid h-20 w-20 place-items-center rounded-full bg-[#dbe6fb] text-2xl font-black text-[#0a2a6b]">{teacher?.name.charAt(0)}</span>}
-          <div className="min-w-0 flex-1 break-words"><b className="block text-[#0a2a6b]">{teacher?.name}</b><span className="text-xs text-[#5a6a86]">{teacher?.position}</span></div>
+          <div className="min-w-0 flex-1 break-words"><b className="block text-[#0a2a6b]">{teacher?.name}</b><span className="text-xs text-[#5a6a86]">{title(p.teacherId)}</span></div>
           <div className="w-full rounded-lg bg-[#dbe6fb] px-3 py-2 text-center text-[#0a2a6b]">
             <span className="block text-[11px] font-bold">Current Load</span>
             <b className="text-xl">{p.weeklyHours.toFixed(2)}</b> <span className="text-xs">hrs/week</span>
