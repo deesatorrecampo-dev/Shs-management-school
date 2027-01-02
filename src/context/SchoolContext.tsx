@@ -134,6 +134,7 @@ interface SchoolContextValue {
   resolveSubjectRequest: (id: string) => void;
   addSubject: (payload: Omit<Subject, 'id'>) => { ok: boolean; error?: string };
   updateSubject: (subject: Subject) => boolean;
+  organizeSubjects: (ids: string[], patch: Partial<Subject>) => void;
   deleteSubject: (id: string) => void;
   deleteSubjects: (ids: string[]) => void;
   updateSection: (section: Section) => boolean;
@@ -1365,6 +1366,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (count) setState((prev) => ({ ...prev, assignments: prev.assignments.map((a) => (differs(a) ? { ...a, weights: weightsOf(a) } : a)) }));
     return count;
   }, [state.assignments, state.subjects]);
+
+  // Bulk prospectus details only. Weights and class records are left as they are.
+  const organizeSubjects = useCallback((ids: string[], patch: Partial<Subject>) => {
+    setState((prev) => ({ ...prev, subjects: prev.subjects.map((s) => (ids.includes(s.id) ? { ...s, ...patch } : s)) }));
+    notify(`Updated ${ids.length} subject(s).`);
+  }, [notify]);
 
   const updateSubject = useCallback((subject: Subject) => {
     const code = subject.code.trim().toUpperCase();
@@ -5275,6 +5282,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         requestSubject,
         resolveSubjectRequest,
         updateSubject,
+        organizeSubjects,
         deleteSubject,
         deleteSubjects,
         updateSection,

@@ -1,8 +1,7 @@
+import { BulkSubjects } from './BulkSubjects';
 import { G12Prospectus } from './G12Prospectus';
 import React, { useState } from 'react';
-import { Download } from 'lucide-react';
-import { useSchool } from '../context/SchoolContext';
-import { downloadProspectus, Grade, GRADES, PROGRAMS, schoolYearsOf } from '../utils/prospectus';
+import { Grade, GRADES, PROGRAMS } from '../utils/prospectus';
 import type { Subject, TermId } from '../types/school';
 
 const field = 'mt-1 w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]';
@@ -55,22 +54,10 @@ export const OfferingFields: React.FC<{ value: Offering; onChange: (v: Offering)
   </div>
 );
 
-export const ProspectusDownload: React.FC = () => {
-  const { state, notify } = useSchool();
-  const [year, setYear] = useState(state.meta.schoolYear);
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e5ecf5] px-5 py-4">
-      <label className={label}>Prospectus: per term subject offerings
-        <select className={field} value={year} onChange={(e) => setYear(e.target.value)}>
-          {schoolYearsOf(state).map((y) => <option key={y} value={y}>SY {y}</option>)}
-        </select>
-      </label>
-      <button type="button" className="gp-btn-navy inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold"
-        onClick={() => downloadProspectus(state, year).catch(() => notify('The prospectus could not be created. Please try again.', 'warning'))}>
-        <Download className="h-4 w-4" /> Download prospectus
-      </button>
-      <G12Prospectus grade="Grade 11" />
-      <G12Prospectus grade="Grade 12" />
-    </div>
-  );
-};
+export const ProspectusDownload: React.FC = () => (
+  <div className="flex flex-wrap items-center gap-3 border-b border-[#e5ecf5] px-5 py-4">
+    <G12Prospectus grade="Grade 11" />
+    <G12Prospectus grade="Grade 12" />
+    <BulkSubjects />
+  </div>
+);

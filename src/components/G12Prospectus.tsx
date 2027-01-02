@@ -37,6 +37,9 @@ export const G12Prospectus: React.FC<{ grade?: 'Grade 11' | 'Grade 12' }> = ({ g
     state.assignments.filter((a) => a.subjectId === subject.id && a.active !== false && g12Sections.some((s) => s.id === a.sectionId)).map((a) => a.sectionId);
   // A subject of this grade belongs to this program when a section of the program takes it, or when it is not limited to any section.
   const subjects = state.subjects.filter((s) => {
+    const chosen = s.offeredTo?.length ? s.offeredTo : undefined;
+    if (s.gradeLevel && s.gradeLevel !== grade) return false;
+    if (s.gradeLevel && chosen) return chosen.some((o) => program.match.test(o));
     const tags = taggedSections(s);
     if (tags.length) return tags.some((id) => mySections.has(id));
     if (gradeLevelOf(state, s) !== grade) return false;
@@ -94,7 +97,7 @@ export const G12Prospectus: React.FC<{ grade?: 'Grade 11' | 'Grade 12' }> = ({ g
               </thead>
               <tbody>
                 {termLabels(grade).map(([term, label]) => {
-                  const list = subjects.filter((s) => termsOf(s).includes(term)).sort((a, b) => a.title.localeCompare(b.title));
+                  const list = subjects.filter((s) => termsOf(s).includes(term)).sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
                   if (!list.length) return null;
                   return (
                     <React.Fragment key={label}>
