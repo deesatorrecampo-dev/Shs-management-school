@@ -1,3 +1,4 @@
+import { FitWidth } from '../FitWidth';
 import { MyTeachingLoad } from '../MyTeachingLoad';
 import { ScheduleFlow } from '../ScheduleFlow';
 import { DeleteScheduleButton } from '../DeleteScheduleButton';
@@ -865,14 +866,21 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       onChange={(e) => setItlMinutes(`${currentTeacherId}|${row}`, e.target.value.replace(/\D/g, ''))}
       className="w-16 rounded border border-[#cfdceb] bg-white px-1 py-0.5 text-center font-mono font-bold text-black" />
   ) : typedMinutes(currentTeacherId, row, fallback));
-  // Grand total = the sum of the typed minute cells shown on that teacher's ITL.
+  // Class rows fill in from the schedule; a typed value replaces the computed one.
   const itlTotal = (teacherId: string) => {
-    const slots = itlSlotsFor(state.schedules.filter((x) => x.teacherId === teacherId)).filter((x) => !x.isPink);
+    const mins = computeTeacherItlMinutes(state.schedules.filter((x) => x.teacherId === teacherId));
     return [
-      ...slots.map((x) => typedMinutes(teacherId, x.id)),
-      ...(state.advisers.some((a) => a.teacherId === teacherId) ? [typedMinutes(teacherId, 'adviser', '300')] : []),
-      ...state.adminLoads.filter((a) => a.teacherId === teacherId).map((a) => typedMinutes(teacherId, `anc-${a.id}`, '300')),
+      ...mins.slots.map((x, i) => (x.isPink ? '' : typedMinutes(teacherId, x.id, String(mins.perSlot[i] || '')))),
+      ancillaryText(teacherId) ? typedMinutes(teacherId, 'ancillary', '300') : '',
     ].reduce((sum, v) => sum + (Number(v) || 0), 0);
+  };
+  // Advisory and designations share one line, e.g. "Adviser (Quezon) and ICT Coor".
+  const ancillaryText = (teacherId: string) => {
+    const parts = [
+      ...state.advisers.filter((a) => a.teacherId === teacherId).map((a) => `Adviser (${getSectionName(a.sectionId)})`),
+      ...state.adminLoads.filter((a) => a.teacherId === teacherId).map((a) => a.designation),
+    ];
+    return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
   };
 
   const currentAdvisories = state.advisers.filter((a) => a.teacherId === currentTeacherId);
@@ -1473,36 +1481,15 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                     })
                   )}
                   <td className="border border-slate-700 bg-white px-2 py-1.5 text-center font-mono font-bold text-black">
-                    {slot.isPink ? '' : minutesCell(slot.id)}
+                    {slot.isPink ? '' : minutesCell(slot.id, String(currentItlMins.perSlot[idx] || ''))}
                   </td>
                 </tr>
               ))}
               <tr>
-                <td colSpan={2} className="border border-slate-700 px-2 py-1.5 text-center font-extrabold text-black">
-                  ADVISER
-                </td>
-                <td colSpan={5} className="border border-slate-700 px-2 py-1.5 font-semibold text-[#0f2748]">
-                  {currentAdvisories.map((a) => getSectionName(a.sectionId)).join(', ')}
-                </td>
-                <td className="border border-slate-700 px-2 py-1.5 text-center">{currentAdvisories.length > 0 && minutesCell('adviser', '300')}</td>
+                <td colSpan={2} className="border border-slate-700 px-2 py-1.5 text-center font-extrabold">ANCILLARY:</td>
+                <td colSpan={5} className="border border-slate-700 px-2 py-1.5 font-bold">{ancillaryText(currentTeacherId)}</td>
+                <td className="border border-slate-700 px-2 py-1.5 text-center font-mono font-bold">{ancillaryText(currentTeacherId) && minutesCell('ancillary', '300')}</td>
               </tr>
-              {Array.from({ length: Math.max(3, teacherAdminLoads.length + (canUpload ? 1 : 0)) }, (_, i) => i).map((i) => (
-                <tr key={`anc-${i}`}>
-                  <td colSpan={2} className="border border-slate-700 px-2 py-1 text-center text-[10.5px] italic text-black">
-                    {i === 0 ? 'ANCILLARY:' : ''}
-                  </td>
-                  <td colSpan={5} className="border border-slate-700 px-2 py-1 text-black">
-                    {canUpload && canEditLoads && i <= teacherAdminLoads.length ? (
-                      <AncillaryInput teacherId={currentTeacherId} load={teacherAdminLoads[i]} />
-                    ) : teacherAdminLoads[i] ? (
-                      `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                  <td className="border border-slate-700 px-2 py-1 text-center">{teacherAdminLoads[i] && minutesCell(`anc-${teacherAdminLoads[i].id}`, '300')}</td>
-                </tr>
-              ))}
               <tr className="bg-[#ff2ea6] font-extrabold text-black">
                 <td colSpan={7} className="border border-slate-700 px-3 py-1.5 text-right uppercase tracking-wide">
                   GRAND TOTAL
@@ -1986,6 +1973,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         onClose={() => setShowItlModal(false)}
         maxWidthClass="max-w-4xl"
       >
+        <FitWidth width={720}>
         <div ref={itlRef} className="print-surface space-y-3 bg-white p-2 text-black">
           {/* Official LNHS Header (exact match to template) */}
           <div className="text-center leading-snug">
@@ -2071,32 +2059,15 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
                     })
                   )}
                   <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">
-                    {slot.isPink ? '' : typedMinutes(currentTeacherId, slot.id)}
+                    {slot.isPink ? '' : typedMinutes(currentTeacherId, slot.id, String(currentItlMins.perSlot[idx] || ''))}
                   </td>
                 </tr>
               ))}
               <tr>
-                <td colSpan={2} className="border border-black px-2 py-1.5 text-center font-extrabold">
-                  ADVISER
-                </td>
-                <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">
-                  {currentAdvisories.map((a) => getSectionName(a.sectionId)).join(', ')}
-                </td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">{currentAdvisories.length > 0 && typedMinutes(currentTeacherId, 'adviser', '300')}</td>
+                <td colSpan={2} className="border border-black px-2 py-1.5 text-center font-extrabold">ANCILLARY:</td>
+                <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">{ancillaryText(currentTeacherId)}</td>
+                <td className="border border-black px-2 py-1.5 text-center font-mono font-bold">{ancillaryText(currentTeacherId) && typedMinutes(currentTeacherId, 'ancillary', '300')}</td>
               </tr>
-              {Array.from({ length: Math.max(3, teacherAdminLoads.length) }, (_, i) => i).map((i) => (
-                <tr key={`print-anc-${i}`}>
-                  <td colSpan={2} className="border border-black px-2 py-1 text-center text-[10.5px] italic">
-                    {i === 0 ? 'ANCILLARY:' : ''}
-                  </td>
-                  <td colSpan={5} className="border border-black px-2 py-1">
-                    {teacherAdminLoads[i]
-                      ? `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
-                      : ''}
-                  </td>
-                  <td className="border border-black px-1.5 py-1 text-center font-mono">{teacherAdminLoads[i] && typedMinutes(currentTeacherId, `anc-${teacherAdminLoads[i].id}`, '300')}</td>
-                </tr>
-              ))}
               <tr className="bg-[#ff2ea6] font-extrabold text-black">
                 <td colSpan={7} className="border border-black px-3 py-1.5 text-right text-xs uppercase tracking-wide">
                   GRAND TOTAL
@@ -2130,7 +2101,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </div>
           </div>
 
-          <div className="no-print flex justify-end gap-2 pt-3">
+          <div className="no-print flex justify-end gap-2 pt-3" style={{ zoom: 'calc(1 / var(--fit, 1))' }}>
             <button type="button" onClick={() => setShowItlModal(false)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">
               Close
             </button>
@@ -2143,6 +2114,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </button>
           </div>
         </div>
+        </FitWidth>
       </Modal>
     </div>
   );

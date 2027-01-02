@@ -68,8 +68,23 @@ export const MyTeachingLoad: React.FC<{ state: SchoolState; teacherId: string; t
           <button type="button" onClick={() => void excel()} className={`${btn} bg-[#1e8a3b]`}><FileSpreadsheet className="h-5 w-5" /> Export to Excel</button>
         </span>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-[#dbe4f3] bg-white">
-        <table className="w-full min-w-[640px] border-collapse text-sm">
+      <div className="overflow-hidden rounded-xl border border-[#dbe4f3] bg-white">
+        {/* Phones get one card per class so nothing is cut off. */}
+        <div className="sm:hidden print:hidden">
+          {days.map((d, n) => (
+            <div key={d}>
+              <div className={`${TINTS[n % 3]} px-3 py-2 font-black`}>{DAY_NAMES[d]}</div>
+              {rows.filter((r) => r.day === d).map((r, i) => (
+                <div key={i} className="border-b border-[#dbe4f3] px-3 py-2">
+                  <b className="block text-base">{r.subject}</b>
+                  <span className="block text-sm font-bold">{r.time} · {r.hours.toFixed(2)} hrs</span>
+                  <span className="block text-sm">{r.section} · Room {r.room}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <table className="hidden w-full border-collapse text-sm sm:table print:table">
           <thead><tr className="bg-[#0a2a6b] text-white">{HEAD.map((h) => <th key={h} className="border-r border-white/20 px-3 py-3">{h}</th>)}</tr></thead>
           <tbody>
             {days.map((d, n) => rows.filter((r) => r.day === d).map((r, i, list) => (
@@ -90,7 +105,7 @@ export const MyTeachingLoad: React.FC<{ state: SchoolState; teacherId: string; t
         <span className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#0a2a6b] text-xl text-white">Σ</span>Total Teaching Load: <b className="text-xl">{total.toFixed(2)} Hours</b></span>
         <span className="text-sm italic">As of: {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
       </div>
-      <button type="button" onClick={onOfficialItl} className="load-hide gp-btn-line rounded-full px-4 py-2 text-xs font-extrabold">View official ITL form</button>
+      <button type="button" onClick={onOfficialItl} className={`load-hide w-full bg-[#0a2a6b] sm:w-auto ${btn}`}><Printer className="h-5 w-5" /> Generate ITL (official form)</button>
     </div>
   );
 };
