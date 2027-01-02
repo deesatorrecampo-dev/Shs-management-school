@@ -49,6 +49,7 @@ interface Props {
 export const ScheduleFlow: React.FC<Props> = (p) => {
   const { activeTerm, setActiveTerm } = useSchool();
   const [everyone, setEveryone] = useState(false);
+  const [openId, setOpenId] = useState(''); // teacher whose classes are shown in the all-teachers view
   const build = useRef<HTMLDivElement>(null);
   const teacher = p.state.teachers.find((t) => t.id === p.teacherId);
   const subject = (id: string) => p.state.subjects.find((s) => s.id === id)?.title ?? 'Daily / Homeroom';
@@ -80,14 +81,14 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         </label>
         {p.search}
         <select aria-label="Select a teacher" value={p.teacherId} onChange={(e) => touch(p.onTeacher)(e.target.value)} className={field}>
-          {p.state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.employeeId})</option>)}
+          {p.state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{t.position ? ` — ${t.position}` : ''}</option>)}
         </select>
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#f1f5fd] p-3">
           {teacher?.avatarDataUrl
             ? <img src={teacher.avatarDataUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
             : <span className="grid h-20 w-20 place-items-center rounded-full bg-[#dbe6fb] text-2xl font-black text-[#0a2a6b]">{teacher?.name.charAt(0)}</span>}
-          <div className="min-w-0 flex-1"><b className="block text-[#0a2a6b]">{teacher?.name}</b><span className="text-xs text-[#5a6a86]">{teacher?.employeeId}</span></div>
-          <div className="rounded-lg bg-[#dbe6fb] px-3 py-2 text-center text-[#0a2a6b]">
+          <div className="min-w-0 flex-1 break-words"><b className="block text-[#0a2a6b]">{teacher?.name}</b><span className="text-xs text-[#5a6a86]">{teacher?.position}</span></div>
+          <div className="w-full rounded-lg bg-[#dbe6fb] px-3 py-2 text-center text-[#0a2a6b]">
             <span className="block text-[11px] font-bold">Current Load</span>
             <b className="text-xl">{p.weeklyHours.toFixed(2)}</b> <span className="text-xs">hrs/week</span>
           </div>
@@ -161,10 +162,14 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
               <tbody key={g.id}>
                 {everyone && (
                   <tr className="bg-[#dbe6fb] text-[#0a2a6b]">
-                    <th colSpan={heads.length} className="px-2 py-2 text-left font-extrabold">{g.name} · {isPosted(g.id) ? 'Posted' : 'Draft'}</th>
+                    <th colSpan={heads.length} className="text-left font-extrabold">
+                      <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? '' : g.id)} className="w-full px-2 py-2 text-left font-extrabold">
+                        {openId === g.id ? '▾' : '▸'} {g.name} · {isPosted(g.id) ? 'Posted' : 'Draft'} · {g.list.length} classes
+                      </button>
+                    </th>
                   </tr>
                 )}
-                {g.list.map((s) => (
+                {(!everyone || openId === g.id) && g.list.map((s) => (
                   <tr key={s.id} className="border-b border-[#dbe4f3] text-[#0f2748]">
                     <td className="px-2 py-2 font-bold">{s.days?.join(', ') ?? s.day}</td>
                     <td className="px-2 py-2">{s.startTime}–{s.endTime}</td>
