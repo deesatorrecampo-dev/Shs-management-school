@@ -249,7 +249,8 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         </summary>
         <div className="space-y-3 border-t border-dashed border-[#dce6f5] bg-[#fbfcff] px-5 py-4">
           <div className="text-xs text-[#334b6b]"><strong>{r.dates.length} day(s):</strong> {r.dates.map(nice).join(', ')}</div>
-          {tracker(r)}
+          {/* Signing steps are private: not for Grade Leaders looking at someone else's leave. */}
+          {(isAdmin || teacher?.isShsCoordinator || r.teacherId === teacherId) && tracker(r)}
           {r.correction && (
             <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-950">
               <b className="block">Correction requested</b>

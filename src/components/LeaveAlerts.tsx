@@ -66,7 +66,7 @@ export const LeaveAlerts: React.FC<{ viewerId: string | null; onOpen: () => void
               {r.gradeLevel} · {detailOf(r)}
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={onOpen} className="gp-btn-navy rounded-full px-3.5 py-1.5 text-xs font-extrabold">View &amp; substitute</button>
+              <button type="button" onClick={onOpen} className="gp-btn-navy rounded-full px-3.5 py-1.5 text-xs font-extrabold">View substitutes</button>
               {!r.correction && (
                 <button type="button" onClick={() => saveLeaveRequest({ ...r, acknowledged: [...(r.acknowledged ?? []), ackKey(viewerId, r)] })}
                   className="gp-btn-line rounded-full px-3.5 py-1.5 text-xs font-bold">Acknowledge</button>
