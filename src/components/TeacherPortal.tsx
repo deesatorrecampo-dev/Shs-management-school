@@ -79,6 +79,8 @@ import {
 import { ClassRecordExcelModal } from './ClassRecordExcelModal';
 import { SpreadsheetClassRecord } from './SpreadsheetClassRecord';
 import { LeaveModule, nextLeaveActions } from './modules/LeaveModule';
+import { MissingSubmissions } from './MissingSubmissions';
+import { useMySubstitutions } from './Substitutes';
 import { LisRequestsModule } from './modules/LisRequestsModule';
 import {
   AdviserClassProgramModule,
@@ -371,6 +373,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
   const perms = getEffectivePermissions(teacherId);
   const isGradeLeader = Boolean(teacher?.gradeLeaderLevel);
   const isShsCoordinator = Boolean(teacher?.isShsCoordinator);
+  const substitutions = useMySubstitutions(teacherId).length;
   const canPostItl = perms.canPostItl;
   const canViewEnrollment = perms.canViewEnrollment;
   const canViewJdvp = perms.canViewJdvp;
@@ -1112,11 +1115,18 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           <span className="shrink-0 rounded-full bg-[#14308f] px-3 py-1.5 text-xs font-bold text-white">Review now</span>
         </button>
       )}
+      {substitutions > 0 && tab !== 'leave' && (
+        <button type="button" onClick={() => setTab('leave')} className="mb-4 flex w-full items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-3 text-left">
+          <span className="flex-1 text-sm font-extrabold text-amber-950">You are substituting in {substitutions} class(es)</span>
+          <span className="shrink-0 rounded-full bg-[#14308f] px-3 py-1.5 text-xs font-bold text-white">View</span>
+        </button>
+      )}
       {tab === 'leave' && <LeaveModule teacherId={teacherId} />}
 
       {/* Teacher Dashboard: Highlighted Today's Classes + Announcements Feed + Royal Navy Welcome Banner */}
       {tab === 'dashboard' && (
         <div className="space-y-6">
+          {(isShsCoordinator || teacher?.gradeLeaderLevel) && <MissingSubmissions selfId={teacherId} gradeLevel={isShsCoordinator ? undefined : teacher?.gradeLeaderLevel} />}
           <HomeDashboard
             compact
             name={teacher?.name ?? firstName}

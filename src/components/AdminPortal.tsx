@@ -6,6 +6,7 @@ import { HomeDashboard } from './HomeDashboard';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { SubmissionSettings, SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
 import { LeaveModule } from './modules/LeaveModule';
+import { MissingSubmissions } from './MissingSubmissions';
 import { LisRequestsModule } from './modules/LisRequestsModule';
 import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
@@ -406,6 +407,7 @@ export const AdminPortal: React.FC = () => {
               <span aria-hidden="true">📥</span> Submissions
             </h2>
             <SubmissionSettings />
+            <MissingSubmissions selfId="admin" />
             {synced.cmss.length > 0 && <SyncedCard title={`${synced.cmss.length} section(s) with CMSS not submitted`} detail={synced.cmss.map((x) => x.name).join(', ')} onOpen={() => setTab('cmss')} />}
             {synced.lis > 0 && <SyncedCard title="LIS Requests" detail={`${synced.lis} newly submitted`} onOpen={() => setTab('lis-requests')} />}
             {state.advisers

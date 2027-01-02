@@ -5,6 +5,7 @@ import { useSchool } from '../../context/SchoolContext';
 import { LeaveRequest, LeaveStatus } from '../../types/school';
 import { DETAIL_CHOICES, LEAVE_TYPES, leaveFormHtml, leaveLabel } from '../../utils/leaveForm';
 import { Modal } from '../Modal';
+import { MySubstitutions, SubstitutePanel } from '../Substitutes';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -218,6 +219,7 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         <div className="space-y-3 border-t border-dashed border-[#dce6f5] bg-[#fbfcff] px-5 py-4">
           <div className="text-xs text-[#334b6b]"><strong>{r.dates.length} day(s):</strong> {r.dates.map(nice).join(', ')}</div>
           {tracker(r)}
+          {r.status === 'approved' && (isAdmin || teacher?.isShsCoordinator || teacher?.gradeLeaderLevel === r.gradeLevel) && <SubstitutePanel request={r} />}
           <div className="flex flex-wrap gap-2">
         {nextLeaveActions(r, me).map((a) => (
           <button key={a.status} type="button" onClick={() => act(r, a.status)}
@@ -264,6 +266,8 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         </div>
         <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
       </header>
+
+      {teacherId && <MySubstitutions teacherId={teacherId} />}
 
       {forAction.length > 0 && (
         <section className="gp-card overflow-hidden border-2 border-amber-400 shadow-[0_0_0_4px_rgba(251,191,36,.25)]">
