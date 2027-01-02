@@ -65,6 +65,7 @@ export interface Teacher {
   employeeId: string;
   birthDate?: string; // YYYY-MM-DD
   department: string;
+  position?: string; // e.g. 'Teacher I'
   email: string;
   gradeLeaderLevel?: string; // e.g. 'Grade 11' | 'Grade 12'
   isShsCoordinator?: boolean; // Can hold simultaneously with Subject Teacher, Adviser, Grade Leader

@@ -160,7 +160,7 @@ interface SchoolContextValue {
   saveCmss: (entry: CmssEntry) => void;
   saveCmssSubjects: (lists: { id: string; subjects: string[]; removed?: string[] }[]) => void;
   deleteLisRequest: (id: string) => void;
-  updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
+  updateMyProfile: (patch: { name: string; birthDate: string; department: string; position?: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
   getEffectivePermissions: (teacherId: string) => TeacherPermissions;
   addTrackSpecialization: (trackId: string, specialization: string) => { ok: boolean; error?: string };
@@ -1739,14 +1739,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const updateMyProfile = useCallback(
-    (patch: { name: string; birthDate: string; department: string }) => {
+    (patch: { name: string; birthDate: string; department: string; position?: string }) => {
       if (session?.role !== 'teacher' && session?.role !== 'adviser') return;
       const id = session.userId;
       setState((prev) => ({
         ...prev,
         teachers: prev.teachers.map((t) =>
           t.id === id
-            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department }
+            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department, position: patch.position?.trim() || undefined }
             : t
         ),
       }));
