@@ -461,7 +461,7 @@ export const ItlSheet: React.FC<{
                   No. of<br />Minutes
                 </th>
               </tr>
-              <tr className="bg-white font-extrabold text-black">
+              <tr className="font-extrabold text-black">
                 <th className="w-24 border border-black px-1.5 py-1 text-center">Time</th>
                 <th className="w-12 border border-black px-1 py-1 text-center">Min.</th>
                 {ITL_DAYS.map((d) => (

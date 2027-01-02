@@ -30,3 +30,23 @@ export async function downloadA4(el: HTMLElement, fileName: string) {
   pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (210 - w) / 2, 10, w, canvas.height * ratio);
   pdf.save(fileName);
 }
+
+/** One A4 portrait page per element, saved as one PDF. Works on iPhone, where printing a temporary layout does not. */
+export async function downloadA4Pages(pages: HTMLElement[], fileName: string) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  for (let i = 0; i < pages.length; i += 1) {
+    const canvas = await html2canvas(pages[i], {
+      scale: 1.6,
+      backgroundColor: '#ffffff',
+      windowWidth: 1100,
+      ignoreElements: (n) => n.classList.contains('no-print'),
+    });
+    const ratio = Math.min(190 / canvas.width, 277 / canvas.height);
+    const w = canvas.width * ratio;
+    if (i) pdf.addPage();
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (210 - w) / 2, 10, w, canvas.height * ratio);
+    canvas.width = canvas.height = 0; // free memory on phones
+  }
+  pdf.save(fileName);
+}
