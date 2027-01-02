@@ -1,3 +1,4 @@
+import { scheduleTerm } from '../utils/scheduleTerm';
 import { tagFromSchedules } from '../utils/scheduleTags';
 import { untag } from '../utils/untag';
 import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
@@ -91,6 +92,7 @@ interface SchoolContextValue {
   state: SchoolState;
   session: SessionUser | null;
   activeTerm: TermId;
+  allSchedules: SchoolState['schedules']; // every term; state.schedules holds the selected term only
   setActiveTerm: (term: TermId) => void;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
@@ -2677,6 +2679,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (payload: Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>) => {
       const actor = getActorInfo();
       const entry: ScheduleEntry = {
+        termId: activeTerm,
         ...payload,
         id: `sch-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         uploadedBy: actor.actorName,
@@ -2696,7 +2699,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify('Plotting successful! Schedule saved and synced to the teacher account.');
     },
-    [getActorInfo, notify]
+    [getActorInfo, notify, activeTerm]
   );
 
   const deleteScheduleEntry = useCallback(
@@ -2711,9 +2714,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const deleteTeacherSchedule = useCallback((teacherIds: string | string[], gradeLevel?: string) => {
-    const ids = new Set(Array.isArray(teacherIds) ? teacherIds : [teacherIds]);
+    const ids = new Set(Array.isArray(teacherIds) ? teacherIds : [teacherIds, activeTerm]);
     setState((prev) => {
-      const schedules = prev.schedules.filter((s) => !(ids.has(s.teacherId) && (!gradeLevel || s.gradeLevel === gradeLevel)));
+      const schedules = prev.schedules.filter((s) => !(ids.has(s.teacherId) && (!gradeLevel || s.gradeLevel === gradeLevel) && scheduleTerm(prev, s) === activeTerm));
       const cleared = new Set([...ids].filter((id) => !schedules.some((s) => s.teacherId === id)));
       return {
         ...prev,
@@ -2734,6 +2737,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const actor = getActorInfo();
       const now = new Date().toISOString();
       const created: ScheduleEntry[] = entries.map((e, i) => ({
+        termId: activeTerm,
         ...e,
         id: `sch-imp-${Date.now()}-${i}`,
         uploadedBy: actor.actorName,
@@ -2752,7 +2756,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       notify(`Uploaded ${created.length} schedule entries.`);
       return created.length;
     },
-    [getActorInfo, notify]
+    [getActorInfo, notify, activeTerm]
   );
 
   const updateScheduleEntry = useCallback(
@@ -5221,10 +5225,15 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [state.meta.schoolYear, state.learners.length, state.sections.length, state.teachers.length, state.postedGrades.length, getActorInfo, notify]
   );
 
+  // Screens only see the selected term's classes, so a new term starts blank.
+  const scheduleView = session?.role === 'learner' ? termOn(state.terms, new Date().toLocaleDateString('en-CA')) : activeTerm;
+  const termState = { ...state, schedules: state.schedules.filter((e) => scheduleTerm(state, e) === scheduleView) };
+
   return (
     <SchoolContext.Provider
       value={{
-        state,
+        state: termState,
+        allSchedules: state.schedules,
         session,
         activeTerm,
         setActiveTerm,

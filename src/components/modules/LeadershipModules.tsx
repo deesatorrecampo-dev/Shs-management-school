@@ -1,3 +1,4 @@
+import { BulkItlPrint } from '../BulkItlPrint';
 import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import { LisEnrollmentReport } from '../LisEnrollmentReport';
 import { buildSf4Rows } from '../../utils/sf4';
@@ -249,6 +250,7 @@ export const ItlPostingModule: React.FC<ItlPostingModuleProps> = ({
             >
               Delete Selected ({checkedIds.length})
             </button>
+            <BulkItlPrint teacherIds={checkedIds} />
           </div>
           <div className="divide-y divide-[#eef2f8]">
             {visibleTeachers.length === 0 ? (

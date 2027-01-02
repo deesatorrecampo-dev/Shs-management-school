@@ -263,6 +263,7 @@ export interface ActivityLog {
 }
 
 export interface ScheduleEntry {
+  termId?: TermId; // each term has its own schedule
   id: string;
   gradeLevel: string;
   sectionId: string;

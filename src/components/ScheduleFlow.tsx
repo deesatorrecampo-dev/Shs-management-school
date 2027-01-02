@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { CalendarDays, CheckCircle2, FileText, Search, Send, Save, X } from 'lucide-react';
+import { CalendarDays, CheckCircle2, FileText, Send, Save, X } from 'lucide-react';
 import type { ScheduleEntry, SchoolState } from '../types/school';
+import { useSchool } from '../context/SchoolContext';
 
 type Time = [string, string, string]; // hour, minute, AM/PM
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -36,12 +37,13 @@ interface Props {
   onSave: (e: React.FormEvent) => void; onCancel: () => void;
   onEdit: (s: ScheduleEntry) => void; onDelete: (id: string) => void;
   posted: boolean; onPreview: () => void; onPost: () => void;
+  below: React.ReactNode; // designations, shown under Build Schedule
   extras: React.ReactNode; // CSV, designation and delete actions of the scheduler
 }
 
 /** The guided schedule-to-ITL flow. All data and actions come from the existing scheduler. */
 export const ScheduleFlow: React.FC<Props> = (p) => {
-  const [checked, setChecked] = useState(false);
+  const { activeTerm, setActiveTerm } = useSchool();
   const [everyone, setEveryone] = useState(false);
   const build = useRef<HTMLDivElement>(null);
   const teacher = p.state.teachers.find((t) => t.id === p.teacherId);
@@ -49,11 +51,16 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
   const section = (id: string) => p.state.sections.find((s) => s.id === id)?.name ?? '—';
   const rows = p.state.schedules.filter((s) => everyone || s.teacherId === p.teacherId);
   const status = p.posted ? 'Posted' : 'Draft';
-  const touch = <T,>(fn: (v: T) => void) => (v: T) => { setChecked(false); fn(v); };
+  const touch = <T,>(fn: (v: T) => void) => fn;
 
   return (
     <div id="schedule-flow" className="no-print grid scroll-mt-24 gap-4 xl:grid-cols-3">
       <Step n={1} title="Select Teacher">
+        <label className="text-xs font-extrabold text-[#0a2a6b]">Term
+          <select value={activeTerm} onChange={(e) => setActiveTerm(e.target.value as typeof activeTerm)} className={field}>
+            {p.state.terms.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </label>
         {p.search}
         <select aria-label="Select a teacher" value={p.teacherId} onChange={(e) => touch(p.onTeacher)(e.target.value)} className={field}>
           {p.state.teachers.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.employeeId})</option>)}
@@ -70,9 +77,9 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         </div>
       </Step>
 
-      <div ref={build} className="grid min-w-0 xl:col-span-2">
+      <div ref={build} className="grid min-w-0 content-start gap-4 xl:col-span-2">
         <Step n={2} title="Build Schedule">
-          <form onSubmit={(e) => { p.onSave(e); setChecked(false); }} className="grid gap-3 text-xs font-extrabold text-[#0a2a6b] sm:grid-cols-2">
+          <form onSubmit={p.onSave} className="grid gap-3 text-xs font-extrabold text-[#0a2a6b] sm:grid-cols-2">
             <label>Section<select className={field} value={p.sectionId} onChange={(e) => touch(p.onSection)(e.target.value)}>
               {p.state.sections.map((s) => <option key={s.id} value={s.id}>{s.gradeLevel} – {s.name}</option>)}</select></label>
             <label>Subject<select className={field} value={p.subjectId} onChange={(e) => touch(p.onSubject)(e.target.value)}>
@@ -87,19 +94,20 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
               <label>End<input type="time" required className={field} value={to24(p.end)} onChange={(e) => e.target.value && touch(p.onEnd)(from24(e.target.value))} /></label>
             </div>
             <label>Room<input className={field} value={p.room} onChange={(e) => p.onRoom(e.target.value)} /></label>
-            <button type="button" className={`${blue} self-end`} onClick={() => setChecked(true)}><Search className="h-4 w-4" /> Check Conflict</button>
-            {checked && (
+            {/* Conflicts are checked as you type. */}
+            {(
               <p role="status" className={`flex items-center gap-2 rounded-lg border p-3 sm:col-span-2 ${p.conflicts ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'}`}>
                 <CheckCircle2 className="h-5 w-5 shrink-0" />{p.conflicts ? `${p.conflicts} schedule conflict(s) found.` : 'No schedule conflict. You can save this schedule.'}
               </p>
             )}
             <div className="sm:col-span-2">{p.override}</div>
             <div className="flex justify-end gap-2 sm:col-span-2">
-              <button type="button" className={white} onClick={() => { setChecked(false); p.onCancel(); }}><X className="h-4 w-4" /> Cancel</button>
+              <button type="button" className={white} onClick={p.onCancel}><X className="h-4 w-4" /> Cancel</button>
               <button type="submit" className={blue}><Save className="h-4 w-4" /> {p.editing ? 'Update' : 'Save'} Schedule</button>
             </div>
           </form>
         </Step>
+        {p.below}
       </div>
 
       <div className="grid min-w-0 xl:col-span-2">

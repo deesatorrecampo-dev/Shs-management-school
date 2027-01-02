@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarDays, Printer, UserSquare } from 'lucide-react';
-import type { SchoolState } from '../types/school';
+import type { SchoolState, TermId } from '../types/school';
+import { useSchool } from '../context/SchoolContext';
 
 export interface LoadRow { day: string; time: string; subject: string; section: string; room: string; hours: number }
 
@@ -15,7 +16,7 @@ export const MyTeachingLoad: React.FC<{ state: SchoolState; teacherId: string; t
   const teacher = state.teachers.find((t) => t.id === teacherId);
   const total = rows.reduce((s, r) => s + r.hours, 0);
   const days = [...new Set(rows.map((r) => r.day))];
-  const termName = `Term ${term.replace('T', '')}`;
+  const { setActiveTerm } = useSchool();
 
   // Position from My Profile, or the one the admin typed for SF4.
   const position = teacher?.position || state.sf4Staff?.[teacherId]?.position || 'Teacher';
@@ -38,7 +39,10 @@ export const MyTeachingLoad: React.FC<{ state: SchoolState; teacherId: string; t
       </div>
       <div className="load-hide flex flex-wrap items-center gap-3 rounded-xl border border-[#dbe4f3] bg-white p-3 text-sm font-extrabold">
         School Year: <span className={pick}>{state.meta.schoolYear}</span>
-        Semester/Term: <span className={pick}>{termName}</span>
+        Semester/Term:
+        <select aria-label="Term" value={term} onChange={(e) => setActiveTerm(e.target.value as TermId)} className={pick}>
+          {state.terms.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
         <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           <button type="button" onClick={onOfficialItl} className={`w-full bg-[#0b47b8] sm:w-auto ${btn}`}><Printer className="h-5 w-5" /> Print Schedule</button>
         </span>
