@@ -3,7 +3,7 @@ import { CalendarDays, CheckCircle2, FileText, Search, Send, Save, X } from 'luc
 import type { ScheduleEntry, SchoolState } from '../types/school';
 
 type Time = [string, string, string]; // hour, minute, AM/PM
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const to24 = ([h, m, ap]: Time) => `${String((Number(h) % 12) + (ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${m.padStart(2, '0')}`;
 const from24 = (v: string): Time => {
   const [h, m] = v.split(':').map(Number);
@@ -36,6 +36,7 @@ interface Props {
   onSave: (e: React.FormEvent) => void; onCancel: () => void;
   onEdit: (s: ScheduleEntry) => void; onDelete: (id: string) => void;
   posted: boolean; onPreview: () => void; onPost: () => void;
+  extras: React.ReactNode; // CSV, designation and delete actions of the scheduler
 }
 
 /** The guided schedule-to-ITL flow. All data and actions come from the existing scheduler. */
@@ -51,7 +52,7 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
   const touch = <T,>(fn: (v: T) => void) => (v: T) => { setChecked(false); fn(v); };
 
   return (
-    <div className="no-print grid gap-4 xl:grid-cols-3">
+    <div id="schedule-flow" className="no-print grid scroll-mt-24 gap-4 xl:grid-cols-3">
       <Step n={1} title="Select Teacher">
         {p.search}
         <select aria-label="Select a teacher" value={p.teacherId} onChange={(e) => touch(p.onTeacher)(e.target.value)} className={field}>
@@ -138,6 +139,7 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         <button type="button" className={white} onClick={p.onPreview}><FileText className="h-4 w-4" /> Generate ITL / Print / Download</button>
         <button type="button" className={blue} disabled={!p.state.schedules.some((s) => s.teacherId === p.teacherId)}
           onClick={() => window.confirm(`Post and send the ITL to ${teacher?.name}?`) && p.onPost()}><Send className="h-4 w-4" /> Post &amp; Send</button>
+        {p.extras}
       </Step>
     </div>
   );

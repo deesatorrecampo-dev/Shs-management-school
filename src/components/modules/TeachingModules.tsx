@@ -704,7 +704,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const handleEditSlot = (slot: ScheduleEntry) => {
     setBuilderTab('class');
-    builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('schedule-flow')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setEditingId(slot.id);
     setSecId(slot.sectionId);
     setSubId(slot.subjectId);
@@ -732,7 +732,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     setEndH(slot.endParts.h);
     setEndM(slot.endParts.m);
     setEndAp(slot.endParts.ap);
-    setSelectedDays([day]);
+    setSelectedDays([day]); document.getElementById('schedule-flow')?.scrollIntoView({ behavior: 'smooth' });
     notify(`Prefilled ${day} · ${slot.label}. Pick section & subject then click Save.`, 'info');
   };
 
@@ -969,11 +969,22 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           )}
           onSave={handleSaveSchedule} onCancel={resetForm} onEdit={handleEditSlot} onDelete={deleteScheduleEntry}
           posted={itlPost?.status === 'posted'} onPreview={() => setShowItlModal(true)} onPost={() => postTeacherItl(currentTeacherId)}
+          extras={<div className="mt-auto flex flex-wrap justify-center gap-2 border-t border-[#dbe4f3] pt-3 text-xs font-bold">
+            <button type="button" onClick={handleDownloadTemplate} className="gp-btn-line rounded-full px-3.5 py-2">CSV Template</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="gp-btn-line rounded-full px-3.5 py-2">Upload CSV</button>
+            {designHere && (
+              <button type="button" className="gp-btn-line rounded-full px-3.5 py-2"
+                onClick={() => { setBuilderTab('admin'); setTimeout(() => builderRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); }}>
+                Designations{teacherAdminLoads.length ? ` (${teacherAdminLoads.length})` : ''}
+              </button>
+            )}
+            <DeleteScheduleButton teacherId={currentTeacherId} actorTeacherId={mode === 'admin' ? undefined : teacherId} />
+          </div>}
         />
       )}
 
       {/* ITL Hero Strip (matches screenshot #3) */}
-      <div className="no-print gp-card flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] bg-gradient-to-r from-[#f2f6ff] to-white px-5 py-4">
+      <div className={`no-print gp-card flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] bg-gradient-to-r from-[#f2f6ff] to-white px-5 py-4 ${canUpload ? 'hidden' : 'flex'}`}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block rounded bg-[#fae596] px-2 py-0.5 text-xs font-extrabold text-[#0f2748]">
@@ -1064,7 +1075,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       </div>
 
       {/* Add / Edit Class Schedule Form (exclusively in Leader / Admin Schedule Builder) */}
-      {canUpload && (
+      {/* Class entry now lives in the cards above; this stays only for designations. */}
+      {canUpload && builderTab === 'admin' && (
       <section ref={builderRef} className="no-print gp-card scroll-mt-24 p-5">
         {designHere && (
           <div role="tablist" aria-label="What to add" className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1">
@@ -1490,7 +1502,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
       {/* Today's Classes (shown here for admin/leader views; personal view displays highlighted version at top) */}
       {!isPersonalOnly && (
-      <section className="no-print gp-card p-5">
+      <section className={`no-print gp-card p-5 ${canUpload ? 'hidden' : ''}`}>
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-[#e8b93a]" />
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">
@@ -1523,7 +1535,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       )}
 
       {/* Work Load Formula + A. Teaching load + B. Admin load (matches screenshot #4) */}
-      <section className="gp-card space-y-5 p-5">
+      <section className={`gp-card space-y-5 p-5 ${canUpload ? 'hidden print:block' : ''}`}>
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-[#e8b93a]" />
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">Work load</h2>
