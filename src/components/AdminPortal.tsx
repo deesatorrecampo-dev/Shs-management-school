@@ -7,6 +7,8 @@ import { HomeDashboard } from './HomeDashboard';
 import { AttendanceSubmitCard } from './AttendanceSubmitCard';
 import { SubmissionSettings, SyncedCard, useSubmissionShown, useSyncedSubmissions } from './SubmissionSync';
 import { LeaveModule } from './modules/LeaveModule';
+import { LeaveAlerts, useLeaveNotes } from './LeaveAlerts';
+import { MissingSubmissions } from './MissingSubmissions';
 import { LisRequestsModule } from './modules/LisRequestsModule';
 import { schoolWeek } from '../utils/schoolWeek';
 import { TopPerformers } from './Extras';
@@ -159,6 +161,8 @@ export const AdminPortal: React.FC = () => {
   ).length;
   const facultyChatCount = (state.facultyChatMessages ?? []).length;
 
+  const leaveNotes = useLeaveNotes(null);
+  const newLis = (state.lisRequests ?? []).filter((r) => r.status === 'Submitted').length;
   const adminNotifications = useMemo<HeaderNotification[]>(() => {
     const list: HeaderNotification[] = (state.subjectRequests ?? []).map((r) => ({
       id: r.id, title: `Subject request: ${r.title}`, detail: `${r.requestedBy} · ${r.gradeLevel}`, tone: 'alert', targetTab: 'cs-subjects',
@@ -369,7 +373,11 @@ export const AdminPortal: React.FC = () => {
       navItems={navItems}
       activeNav={tab}
       onSelectNav={(id) => setTab(id as AdminTab)}
-      notifications={adminNotifications}
+      notifications={[
+        ...leaveNotes,
+        ...(newLis ? [{ id: `adm-lis-${newLis}`, title: `${newLis} new LIS request(s)`, detail: 'Waiting for the Admin.', tone: 'alert' as const, targetTab: 'lis-requests' }] : []),
+        ...adminNotifications,
+      ]}
       breadcrumbSection={(metaByTab[tab] ?? metaByTab.overview).section}
       breadcrumbPage={(metaByTab[tab] ?? metaByTab.overview).page}
     >
@@ -402,6 +410,7 @@ export const AdminPortal: React.FC = () => {
             </div>
           </section>
           <>
+          <LeaveAlerts viewerId={null} onOpen={() => setTab('leave')} />
           <BirthdayBanner />
           <AnnouncementsFeed mode="admin" />
 
@@ -410,6 +419,7 @@ export const AdminPortal: React.FC = () => {
               <span aria-hidden="true">📥</span> Submissions
             </h2>
             <SubmissionSettings />
+            <MissingSubmissions selfId="admin" />
             {synced.cmss.length > 0 && <SyncedCard title={`${synced.cmss.length} section(s) with CMSS not submitted`} detail={synced.cmss.map((x) => x.name).join(', ')} onOpen={() => setTab('cmss')} />}
             {synced.lis > 0 && <SyncedCard title="LIS Requests" detail={`${synced.lis} newly submitted`} onOpen={() => setTab('lis-requests')} />}
             {state.advisers

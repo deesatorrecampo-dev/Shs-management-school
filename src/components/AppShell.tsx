@@ -1,3 +1,4 @@
+import { sidebarGroups } from '../utils/sidebarGroups';
 import { ChangePasswordButton } from './FacultyLoginControls';
 import { MyProfileButton } from './MyProfileButton';
 import { resizeImageFileToDataUrl } from '../utils/image';
@@ -192,7 +193,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   // Group nav items preserving original order
-  const grouped = navItems.reduce<Array<{ group: string; items: NavItem[] }>>((acc, item) => {
+  // Staff sidebars are arranged by category with a search box; the learner menu is left as it was.
+  const staffNav = variant !== 'learner';
+  const [menuSearch, setMenuSearch] = useState('');
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const query = menuSearch.trim().toLowerCase();
+  const byHeading = navItems.reduce<Array<{ group: string; items: NavItem[] }>>((acc, item) => {
     const groupName = item.group ?? 'Workspace';
     const last = acc[acc.length - 1];
     if (last && last.group === groupName) {
@@ -202,6 +208,11 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
     return acc;
   }, []);
+  const categories = staffNav ? sidebarGroups(navItems) : byHeading;
+  const hit = (i: NavItem) => i.label.toLowerCase().includes(query) || Boolean(i.children?.some((c) => c.label.toLowerCase().includes(query)));
+  const grouped = query ? categories.map((g) => ({ ...g, items: g.items.filter(hit) })).filter((g) => g.items.length) : categories;
+  const holdsActive = (i: NavItem) => i.id === activeNav || Boolean(i.children?.some((c) => c.id === activeNav));
+  const activeGroup = categories.find((g) => g.items.some(holdsActive))?.group;
 
   const isTeacherShell = variant === 'teacher';
   const [profileOpen, setProfileOpen] = useState(false);
@@ -277,21 +288,30 @@ export const AppShell: React.FC<AppShellProps> = ({
           className="flex-1 space-y-3 overflow-y-auto px-3 py-2"
           aria-label="Workspace navigation"
         >
+          {staffNav && !collapsed && (
+            <input type="search" value={menuSearch} onChange={(e) => setMenuSearch(e.target.value)} placeholder="Search menu" aria-label="Search menu"
+              className="w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm text-[#0f2748]" />
+          )}
+          {query && !grouped.length && <p className="px-2 text-sm text-[#5a6a86]">No module found.</p>}
           {grouped.map((section) => {
-            const isGroupCollapsed = !collapsed && Boolean(collapsedGroups[section.group]);
-            const showGroupHeader = !collapsed && grouped.length > 1;
+            const isGroupCollapsed = staffNav
+              ? !collapsed && !query && section.group !== 'Home' && section.group !== (openGroup ?? activeGroup)
+              : !collapsed && Boolean(collapsedGroups[section.group]);
+            const waiting = section.items.reduce((n, i) => n + (i.badgeTone === 'alert' ? Number(i.badge) || 0 : 0), 0);
+            const showGroupHeader = !collapsed && categories.length > 1 && section.group !== 'Home';
             return (
               <div key={section.group}>
                 {showGroupHeader && (
                   <button
                     type="button"
-                    onClick={() => toggleGroup(section.group)}
+                    onClick={() => (staffNav ? setOpenGroup(isGroupCollapsed ? section.group : '') : toggleGroup(section.group))}
                     aria-expanded={!isGroupCollapsed}
                     className="mb-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-[13px] font-extrabold tracking-[0.12em] uppercase text-[#4d6282] transition-colors hover:bg-white/50 hover:text-[#14308f]"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9a21b]" />
                       <span className="truncate">{section.group}</span>
+                      {isGroupCollapsed && waiting > 0 && <span className="rounded-full bg-rose-600 px-1.5 text-[11px] tracking-normal text-white">{waiting}</span>}
                     </span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 shrink-0 text-[#6e81a0] transition-transform duration-200 ${

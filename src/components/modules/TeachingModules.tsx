@@ -1,3 +1,8 @@
+import { FitWidth } from '../FitWidth';
+import { MyTeachingLoad } from '../MyTeachingLoad';
+import { ScheduleFlow } from '../ScheduleFlow';
+import { ScheduleImport } from '../ScheduleImport';
+import { freeSlots } from '../../utils/freeSlots';
 import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import type { Section } from '../../types/school';
 import { officialSubject } from '../../utils/ecrWeights';
@@ -13,6 +18,7 @@ import { AttendanceRecordSheet } from '../AttendanceRecordSheet';
 import { supabase } from '../../supabase';
 import { ScanPhotos } from '../ScanPhotos';
 import { FaceAttendance } from '../FaceAttendance';
+import { flushSync } from 'react-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -182,7 +188,7 @@ interface LnhsSlotDef {
   exact?: boolean; // built from the plotted times, so only those exact times belong here
 }
 
-const ITL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
+export const ITL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
 
 const LNHS_ITL_SLOTS: LnhsSlotDef[] = [
   {
@@ -323,7 +329,7 @@ const LNHS_ITL_SLOTS: LnhsSlotDef[] = [
   },
 ];
 
-function slotMatchesEntry(slot: LnhsSlotDef, day: string, entry: ScheduleEntry): boolean {
+export function slotMatchesEntry(slot: LnhsSlotDef, day: string, entry: ScheduleEntry): boolean {
   const days = expandScheduleDays(entry);
   if (!days.includes(day)) return false;
   const s = parseTimeToMinutes(entry.startTime);
@@ -394,6 +400,160 @@ const TeacherSearch: React.FC<{ teachers: { id: string; name: string; employeeId
   );
 };
 
+export const computeTeacherItlMinutes = (scheds: ScheduleEntry[]) => {
+  let grand = 0;
+  const slots = itlSlotsFor(scheds);
+  const perSlot = slots.map((slot) => {
+    if (slot.fixedBanner) return slot.id === 'health' || slot.id === 'lunch' ? 0 : slot.minutes * 5;
+    let count = 0;
+    ITL_DAYS.forEach((d) => {
+      if (scheds.some((en) => slotMatchesEntry(slot, d, en))) count += 1;
+    });
+    const totalMin = count * slot.minutes;
+    grand += totalMin;
+    return totalMin;
+  });
+  // Include fixed non-break routine minutes (Flag + RAEG/NMP) in displayed total
+  const fixedRoutineMin = slots === LNHS_ITL_SLOTS ? (15 + 30) * 5 : 0;
+  return { slots, perSlot, teachingMin: grand, grandTotalMin: grand + fixedRoutineMin };
+};
+
+/** The official ITL form. "Generate ITL" and both bulk prints use this one template. */
+export const ItlSheet: React.FC<{
+  schoolName: string; schoolId?: string; schoolYear: string; teacherName?: string; gradeLevels: string;
+  mins: ReturnType<typeof computeTeacherItlMinutes>; classes: ScheduleEntry[];
+  minutes: (row: string, fallback: string) => string; ancillary: string; total: React.ReactNode; principal: string;
+  getSubjectShort: (id: string) => React.ReactNode; getSectionName: (id: string) => string;
+}> = ({ schoolName, schoolId, schoolYear, teacherName, gradeLevels, mins, classes, minutes, ancillary, total, principal, getSubjectShort, getSectionName }) => (
+  <>
+          {/* Official LNHS Header (exact match to template) */}
+          <div className="text-center leading-snug">
+            <div className="text-sm font-extrabold uppercase tracking-wide">
+              {schoolName.toUpperCase()}
+            </div>
+            <div className="text-[11px]">Sta. Cruz, Lapasan, Cagayan de Oro City</div>
+            <div className="text-[11px] font-bold">School ID No. {schoolId || '304118'}</div>
+            <div className="mt-2 font-serif text-sm font-bold">SY {schoolYear}</div>
+            <div className="text-sm font-extrabold uppercase tracking-wider">
+              INDIVIDUAL TEACHING LOAD
+            </div>
+          </div>
+
+          <div className="flex items-end gap-2 px-1 pt-1 text-xs font-extrabold">
+            <span>Teacher:</span>
+            <span className="flex-1 border-b-2 border-black pb-0.5 text-sm font-bold">
+              {teacherName}
+            </span>
+          </div>
+
+          {/* Exact Magenta-Header Grid */}
+          <table className="w-full border-collapse border-2 border-black text-[11px]">
+            <thead>
+              <tr>
+                <th
+                  colSpan={7}
+                  className="border border-black bg-[#ff2ea6] px-3 py-1 text-left text-xs font-extrabold uppercase tracking-wide text-black"
+                >
+                  GRADE LEVEL: <span className="underline decoration-black/70">{gradeLevels}</span>
+                </th>
+                <th
+                  rowSpan={2}
+                  className="w-20 border border-black bg-white px-2 py-1 text-center text-[10.5px] font-bold leading-tight text-black"
+                >
+                  No. of<br />Minutes
+                </th>
+              </tr>
+              <tr className="font-extrabold text-black">
+                <th className="w-24 border border-black px-1.5 py-1 text-center">Time</th>
+                <th className="w-12 border border-black px-1 py-1 text-center">Min.</th>
+                {ITL_DAYS.map((d) => (
+                  <th key={d} className="border border-black px-1 py-1 text-center uppercase">
+                    {d}.
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {mins.slots.map((slot, idx) => (
+                <tr key={slot.id}>
+                  <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap">
+                    {slot.label}
+                  </td>
+                  <td className="border border-black px-1 py-1.5 text-center font-bold">
+                    {slot.minLabel}
+                  </td>
+                  {slot.fixedBanner ? (
+                    <td
+                      colSpan={5}
+                      className={`border border-black px-2 py-1.5 text-center font-extrabold tracking-wide ${
+                        slot.isPink ? 'bg-[#ff2ea6]' : 'bg-white'
+                      }`}
+                    >
+                      {slot.fixedBanner}
+                    </td>
+                  ) : (
+                    ITL_DAYS.map((day) => {
+                      const matches = classes.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
+                      return (
+                        <td
+                          key={day}
+                          className="border border-black px-1 py-1 text-center align-middle leading-tight"
+                        >
+                          {matches.map((m) => (
+                            <div key={m.id} className="text-[10px]">
+                              <div className="font-extrabold">{getSubjectShort(m.subjectId)}</div>
+                              <div>{getSectionName(m.sectionId)}</div>
+                            </div>
+                          ))}
+                        </td>
+                      );
+                    })
+                  )}
+                  <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">
+                    {slot.isPink ? '' : minutes(slot.id, String(mins.perSlot[idx] || ''))}
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <td colSpan={2} className="border border-black px-2 py-1.5 text-center font-extrabold">ANCILLARY:</td>
+                <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">{ancillary}</td>
+                <td className="border border-black px-2 py-1.5 text-center font-mono font-bold">{ancillary && minutes('ancillary', '300')}</td>
+              </tr>
+              <tr className="bg-[#ff2ea6] font-extrabold text-black">
+                <td colSpan={7} className="border border-black px-3 py-1.5 text-right text-xs uppercase tracking-wide">
+                  GRAND TOTAL
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-center font-mono text-xs">
+                  {total}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* Signature Footer (exact match to template) */}
+          <div className="space-y-6 pt-3 text-xs">
+            <div>
+              <div className="font-bold">Prepared by:</div>
+              <div className="mt-7 w-72 mx-auto text-center">
+                <div className="border-b border-black pb-0.5 font-bold uppercase">
+                  {teacherName}
+                </div>
+                <div className="pt-0.5 italic">Signature over printed Name of Teacher</div>
+              </div>
+            </div>
+            <div>
+              <div className="font-bold">Attested by</div>
+              <div className="mt-7 w-72 mx-auto text-center">
+                <div className="border-b border-black pb-0.5 font-bold uppercase">
+                  {principal}
+                </div>
+                <div className="pt-0.5 italic">Secondary School Principal</div>
+              </div>
+            </div>
+          </div>
+  </>
+);
+
 interface ClassScheduleModuleProps {
   mode: 'admin' | 'teacher' | 'teacher-own' | 'leader';
   teacherId?: string;
@@ -417,6 +577,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     addAdminLoad,
     updateAdminLoad,
     deleteAdminLoad,
+    activeTerm,
     postTeacherItl,
     recordGeneratedForm,
     notify,
@@ -450,16 +611,16 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   // Add / Edit class schedule inline form state
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [secId, setSecId] = useState(state.sections[0]?.id ?? '');
-  const [subId, setSubId] = useState<string>(state.subjects[0]?.id ?? 'homeroom');
-  const [startH, setStartH] = useState('08');
-  const [startM, setStartM] = useState('00');
+  const [secId, setSecId] = useState('');
+  const [subId, setSubId] = useState<string>('');
+  const [startH, setStartH] = useState('');
+  const [startM, setStartM] = useState('');
   const [startAp, setStartAp] = useState('AM');
-  const [endH, setEndH] = useState('08');
-  const [endM, setEndM] = useState('45');
+  const [endH, setEndH] = useState('');
+  const [endM, setEndM] = useState('');
   const [endAp, setEndAp] = useState('AM');
   const [room, setRoom] = useState('');
-  const [selectedDays, setSelectedDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu']);
+  const [selectedDays, setSelectedDays] = useState<string[]>([]);
   const [overrideConflict, setOverrideConflict] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
 
@@ -480,7 +641,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   // Schedule and designation share one builder card, so nobody has to scroll down to add either.
   const designHere = canUpload && canEditLoads;
-  const [builderTab, setBuilderTab] = useState<'class' | 'admin'>('class');
+  const [builderTab, setBuilderTab] = useState<'class' | 'admin'>('admin');
   const builderRef = useRef<HTMLElement | null>(null);
   const onDesignTab = designHere && builderTab === 'admin';
 
@@ -589,22 +750,42 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const resetForm = () => {
     setEditingId(null);
+    setSecId('');
+    setSubId('');
+    setStartH('');
+    setStartM('');
+    setStartAp('AM');
+    setEndH('');
+    setEndM('');
+    setEndAp('AM');
     setRoom('');
-    setSelectedDays(['Mon', 'Tue', 'Wed', 'Thu']);
+    setSelectedDays([]);
     setOverrideConflict(false);
     setOverrideReason('');
   };
 
   // Cross-grade conflict check (checks BOTH Grade 11 and Grade 12!)
-  const draftStartLabel = buildTimeLabel(startH, startM, startAp) || '08:00 AM';
-  const draftEndLabel = buildTimeLabel(endH, endM, endAp) || '08:45 AM';
+  const draftStartLabel = buildTimeLabel(startH, startM, startAp);
+  const draftEndLabel = buildTimeLabel(endH, endM, endAp);
+  // The form keeps its values after saving, so the slot just saved must not count as a conflict with itself.
+  const alreadySaved = !editingId
+    ? state.schedules.find(
+        (x) =>
+          x.teacherId === currentTeacherId &&
+          x.sectionId === secId &&
+          x.subjectId === subId &&
+          parseTimeToMinutes(x.startTime) === parseTimeToMinutes(draftStartLabel) &&
+          parseTimeToMinutes(x.endTime) === parseTimeToMinutes(draftEndLabel) &&
+          [...expandScheduleDays(x)].sort().join() === [...selectedDays].sort().join()
+      )
+    : undefined;
   const detectedConflicts = useMemo(() => {
     const sMin = parseTimeToMinutes(draftStartLabel);
     const eMin = parseTimeToMinutes(draftEndLabel);
     if (sMin === null || eMin === null || eMin <= sMin || selectedDays.length === 0) return [];
     const results: Array<{ kind: 'teacher' | 'section'; entry: ScheduleEntry; overlapDays: string[] }> = [];
     for (const entry of state.schedules) {
-      if (editingId && entry.id === editingId) continue;
+      if ((editingId && entry.id === editingId) || entry.id === alreadySaved?.id) continue;
       const es = parseTimeToMinutes(entry.startTime);
       const ee = parseTimeToMinutes(entry.endTime);
       if (es === null || ee === null || !timesOverlap(sMin, eMin, es, ee)) continue;
@@ -618,10 +799,14 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       }
     }
     return results;
-  }, [state.schedules, editingId, draftStartLabel, draftEndLabel, selectedDays, currentTeacherId, secId]);
+  }, [state.schedules, editingId, draftStartLabel, draftEndLabel, selectedDays, currentTeacherId, secId, alreadySaved?.id]);
 
   const handleSaveSchedule = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!secId || !subId) {
+      notify('Select a section and a subject.', 'warning');
+      return;
+    }
     if (selectedDays.length === 0) {
       notify('Select at least one class day.', 'warning');
       return;
@@ -630,6 +815,10 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     const eMin = parseTimeToMinutes(draftEndLabel);
     if (sMin === null || eMin === null || eMin <= sMin) {
       notify('End time must be after start time.', 'warning');
+      return;
+    }
+    if (alreadySaved) {
+      notify('This schedule is already saved.', 'info');
       return;
     }
     if (detectedConflicts.length > 0 && !overrideConflict) {
@@ -686,8 +875,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   };
 
   const handleEditSlot = (slot: ScheduleEntry) => {
-    setBuilderTab('class');
-    builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('schedule-flow')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setEditingId(slot.id);
     setSecId(slot.sectionId);
     setSubId(slot.subjectId);
@@ -707,7 +895,6 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const handleQuickPlotCell = (slot: LnhsSlotDef, day: string) => {
     if (!canUpload || slot.fixedBanner) return;
-    setBuilderTab('class');
     setEditingId(null);
     setStartH(slot.startParts.h);
     setStartM(slot.startParts.m);
@@ -715,7 +902,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     setEndH(slot.endParts.h);
     setEndM(slot.endParts.m);
     setEndAp(slot.endParts.ap);
-    setSelectedDays([day]);
+    setSelectedDays([day]); document.getElementById('schedule-flow')?.scrollIntoView({ behavior: 'smooth' });
     notify(`Prefilled ${day} · ${slot.label}. Pick section & subject then click Save.`, 'info');
   };
 
@@ -746,25 +933,22 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         return;
       }
       const imported: Array<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>> = [];
+      const unmatched: number[] = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
         if (cols.length < 7) continue;
         const [gradeLevel, secName, subCode, empId, dayVal, st, et, rm] = cols;
-        const sec =
-          state.sections.find((s) => s.name.toLowerCase() === secName.toLowerCase()) ??
-          state.sections[0];
-        const sub =
-          subCode.toLowerCase().includes('homeroom')
-            ? undefined
-            : state.subjects.find((s) => s.code.toLowerCase() === subCode.toLowerCase()) ??
-              state.subjects[0];
-        const tch =
-          state.teachers.find(
-            (t) =>
-              t.employeeId.toLowerCase() === empId.toLowerCase() ||
-              t.name.toLowerCase().includes(empId.toLowerCase())
-          ) ?? state.teachers[0];
-        if (!sec || !tch) continue;
+        const want = secName.toLowerCase();
+        const sec = state.sections.find((s) => s.name.toLowerCase() === want || `${s.gradeLevel} ${s.name}`.toLowerCase() === want);
+        const homeroom = subCode.toLowerCase().includes('homeroom');
+        const sub = homeroom ? undefined : state.subjects.find((s) => s.code.toLowerCase() === subCode.toLowerCase());
+        const who = empId.toLowerCase();
+        const matches = who ? state.teachers.filter((t) => t.employeeId.toLowerCase() === who || t.name.toLowerCase().includes(who)) : [];
+        const tch = matches.length === 1 ? matches[0] : undefined;
+        if (!sec || !tch || (!homeroom && !sub)) {
+          unmatched.push(i + 1);
+          continue;
+        }
         imported.push({
           gradeLevel: gradeLevel || sec.gradeLevel,
           sectionId: sec.id,
@@ -777,6 +961,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           room: rm || sec.room,
         });
       }
+      if (unmatched.length) window.alert(`Skipped CSV line(s) ${unmatched.join(', ')}: the section, subject code or teacher did not match.`);
       if (imported.length === 0) {
         notify('No valid rows found in CSV.', 'warning');
         return;
@@ -793,6 +978,28 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       title: `Individual Teaching Load (ITL) — ${teacher?.name ?? 'Teacher'} (${state.meta.schoolYear})`,
     });
     if (itlRef.current) printA4(itlRef.current);
+  };
+
+  /** One print job with the official ITL of every teacher plotted in the term shown. */
+  const handleBulkPrint = () => {
+    const ids = new Set(state.schedules.filter((s) => !leaderGrade || s.gradeLevel === leaderGrade).map((s) => s.teacherId));
+    const list = state.teachers.filter((t) => ids.has(t.id)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!list.length) return notify('No teaching loads plotted for this term yet.', 'warning');
+    const before = selectedTeacherId;
+    const pages = document.createElement('div');
+    flushSync(() => setShowItlModal(true));
+    list.forEach((t, i) => {
+      flushSync(() => setSelectedTeacherId(t.id));
+      if (!itlRef.current) return;
+      const page = itlRef.current.cloneNode(true) as HTMLElement;
+      if (i < list.length - 1) page.style.breakAfter = 'page';
+      pages.appendChild(page);
+    });
+    flushSync(() => {
+      setSelectedTeacherId(before);
+      setShowItlModal(false);
+    });
+    printA4(pages);
   };
 
   const handleDownloadItl = async () => {
@@ -817,23 +1024,6 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
   };
 
   // Compute ITL grid grade levels & total weekly minutes for any teacher
-  const computeTeacherItlMinutes = (scheds: ScheduleEntry[]) => {
-    let grand = 0;
-    const slots = itlSlotsFor(scheds);
-    const perSlot = slots.map((slot) => {
-      if (slot.fixedBanner) return slot.id === 'health' || slot.id === 'lunch' ? 0 : slot.minutes * 5;
-      let count = 0;
-      ITL_DAYS.forEach((d) => {
-        if (scheds.some((en) => slotMatchesEntry(slot, d, en))) count += 1;
-      });
-      const totalMin = count * slot.minutes;
-      grand += totalMin;
-      return totalMin;
-    });
-    // Include fixed non-break routine minutes (Flag + RAEG/NMP) in displayed total
-    const fixedRoutineMin = slots === LNHS_ITL_SLOTS ? (15 + 30) * 5 : 0;
-    return { slots, perSlot, teachingMin: grand, grandTotalMin: grand + fixedRoutineMin };
-  };
 
   const currentItlMins = useMemo(
     () => computeTeacherItlMinutes(teacherSchedules),
@@ -846,14 +1036,21 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       onChange={(e) => setItlMinutes(`${currentTeacherId}|${row}`, e.target.value.replace(/\D/g, ''))}
       className="w-16 rounded border border-[#cfdceb] bg-white px-1 py-0.5 text-center font-mono font-bold text-black" />
   ) : typedMinutes(currentTeacherId, row, fallback));
-  // Grand total = the sum of the typed minute cells shown on that teacher's ITL.
+  // Class rows fill in from the schedule; a typed value replaces the computed one.
   const itlTotal = (teacherId: string) => {
-    const slots = itlSlotsFor(state.schedules.filter((x) => x.teacherId === teacherId)).filter((x) => !x.isPink);
+    const mins = computeTeacherItlMinutes(state.schedules.filter((x) => x.teacherId === teacherId));
     return [
-      ...slots.map((x) => typedMinutes(teacherId, x.id)),
-      ...(state.advisers.some((a) => a.teacherId === teacherId) ? [typedMinutes(teacherId, 'adviser', '300')] : []),
-      ...state.adminLoads.filter((a) => a.teacherId === teacherId).map((a) => typedMinutes(teacherId, `anc-${a.id}`, '300')),
+      ...mins.slots.map((x, i) => (x.isPink ? '' : typedMinutes(teacherId, x.id, String(mins.perSlot[i] || '')))),
+      ancillaryText(teacherId) ? typedMinutes(teacherId, 'ancillary', '300') : '',
     ].reduce((sum, v) => sum + (Number(v) || 0), 0);
+  };
+  // Advisory and designations share one line, e.g. "Adviser (Quezon) and ICT Coor".
+  const ancillaryText = (teacherId: string) => {
+    const parts = [
+      ...state.advisers.filter((a) => a.teacherId === teacherId).map((a) => `Adviser (${getSectionName(a.sectionId)})`),
+      ...state.adminLoads.filter((a) => a.teacherId === teacherId).map((a) => a.designation),
+    ];
+    return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
   };
 
   const currentAdvisories = state.advisers.filter((a) => a.teacherId === currentTeacherId);
@@ -875,6 +1072,21 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   return (
     <div className="gp-sched space-y-4">
+      {/* Teachers see the Individual Teaching Load page; leaders and admin see the builder below. */}
+      {isPersonalOnly && (
+        <MyTeachingLoad
+          state={state} teacherId={currentTeacherId} term={activeTerm} onOfficialItl={() => setShowItlModal(true)}
+          rows={ALL_DAYS.flatMap((day) => state.schedules
+            .filter((x) => x.teacherId === currentTeacherId && expandScheduleDays(x).includes(day))
+            .sort((a, b) => (parseTimeToMinutes(a.startTime) ?? 0) - (parseTimeToMinutes(b.startTime) ?? 0))
+            .map((x) => ({
+              day, time: `${x.startTime} – ${x.endTime}`, room: x.room,
+              subject: getSubjectById(x.subjectId)?.title ?? 'Daily / Homeroom',
+              section: getSectionName(x.sectionId), hours: calcHoursPerMeeting(x.startTime, x.endTime),
+            })))}
+        />
+      )}
+      <div className={isPersonalOnly ? 'hidden' : 'space-y-4'}>
       {!isPersonalOnly && scheduleConflicts(state).length > 0 && (
         <div role="alert" className="no-print rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
           <div className="font-extrabold">Schedule and Teacher Tagging do not match. The class record stays with the tagged teacher until the Admin changes the tagging.</div>
@@ -937,110 +1149,38 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         </section>
       )}
 
-      {/* ITL Hero Strip (matches screenshot #3) */}
-      <div className="no-print gp-card flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] bg-gradient-to-r from-[#f2f6ff] to-white px-5 py-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-block rounded bg-[#fae596] px-2 py-0.5 text-xs font-extrabold text-[#0f2748]">
-              Individual Teaching Load (ITL)
-            </span>
-            {itlPost?.status === 'posted' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                <CheckCircle2 className="h-3 w-3" />
-                Posted by {itlPost.postedByName}
-              </span>
-            ) : (
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-                Draft ITL
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-[#4d6282]">
-            {itlPost?.status === 'posted' && itlPost.remarks
-              ? itlPost.remarks
-              : `Generate the DepEd ITL form from ${
-                  canUpload ? 'any teacher’s' : 'your'
-                } schedule with Teaching Load + Admin Load totals.`}
-          </p>
-        </div>
-
-        <div className="gp-itl-actions flex flex-wrap items-center gap-2">
-          {canUpload && <TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="w-full sm:w-56" />}
-          {canUpload && (
-            <select
-              aria-label="Select teacher for schedule and ITL"
-              value={currentTeacherId}
-              onChange={(e) => setSelectedTeacherId(e.target.value)}
-              className="rounded-xl border border-[#cfdceb] bg-white px-3.5 py-2 text-xs font-extrabold text-[#0f2748]"
-            >
-              {state.teachers.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.employeeId})
-                </option>
-              ))}
-            </select>
+      {canUpload && currentTeacherId && (
+        <ScheduleFlow
+          state={state} teacherId={currentTeacherId} onTeacher={setSelectedTeacherId}
+          search={<TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="w-full" />}
+          weeklyHours={totals.hrsPerWeek}
+          sectionId={secId} onSection={setSecId} subjectId={subId} onSubject={setSubId}
+          days={selectedDays} onDay={toggleDay}
+          start={[startH, startM, startAp]} onStart={([h, m, ap]) => { setStartH(h); setStartM(m); setStartAp(ap); }}
+          end={[endH, endM, endAp]} onEnd={([h, m, ap]) => { setEndH(h); setEndM(m); setEndAp(ap); }}
+          ready={Boolean(secId && subId && selectedDays.length && draftStartLabel && draftEndLabel)}
+          room={room} onRoom={setRoom} editing={Boolean(editingId)} conflicts={detectedConflicts.map((c) => ({
+            id: c.entry.id,
+            kind: c.kind === 'teacher' ? 'Teacher double-booked' : 'Section double-booked',
+            teacher: getTeacherName(c.entry.teacherId),
+            subject: getSubjectById(c.entry.subjectId)?.title ?? 'Daily / Homeroom',
+            section: `${c.entry.gradeLevel} ${getSectionName(c.entry.sectionId)}`,
+            when: `${c.overlapDays.join(', ')} · ${c.entry.startTime}–${c.entry.endTime}`,
+          }))}
+          suggestions={detectedConflicts.length > 0 ? freeSlots(state.schedules, { teacherId: currentTeacherId, sectionId: secId, days: selectedDays, start: draftStartLabel, end: draftEndLabel, skipId: editingId ?? undefined }, expandScheduleDays) : []}
+          onSuggestion={({ start, end }) => {
+            const s = splitTimeParts(start);
+            const en = splitTimeParts(end);
+            setStartH(s.h); setStartM(s.m); setStartAp(s.ap);
+            setEndH(en.h); setEndM(en.m); setEndAp(en.ap);
+          }}
+          override={detectedConflicts.length > 0 && (
+            <label className="flex items-center gap-2 text-rose-800"><input type="checkbox" checked={overrideConflict} onChange={(e) => setOverrideConflict(e.target.checked)} /> Override conflict and save anyway</label>
           )}
-          {canUpload && currentTeacherId && (
-            <button
-              type="button"
-              onClick={() => postTeacherItl(currentTeacherId)}
-              className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {itlPost?.status === 'posted' ? 'Re-Post ITL' : 'Post ITL'}
-            </button>
-          )}
-          {canUpload && (
-            <>
-              <button
-                type="button"
-                onClick={handleDownloadTemplate}
-                className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Template
-              </button>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                Upload CSV
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={handleCsvUpload}
-              />
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowItlModal(true)}
-            className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            Generate ITL
-          </button>
-        </div>
-      </div>
-
-      {/* Add / Edit Class Schedule Form (exclusively in Leader / Admin Schedule Builder) */}
-      {canUpload && (
-      <section ref={builderRef} className="no-print gp-card scroll-mt-24 p-5">
-        {designHere && (
-          <div role="tablist" aria-label="What to add" className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-[#d9e3f0] bg-[#f4f6fa] p-1">
-            {([['class', 'Class schedule'], ['admin', `Designation${teacherAdminLoads.length ? ` (${teacherAdminLoads.length})` : ''}`]] as const).map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={builderTab === id} onClick={() => setBuilderTab(id)}
-                className={`rounded-full px-3 py-2.5 text-xs font-extrabold ${builderTab === id ? 'bg-[#0f2748] text-white shadow-sm' : 'text-[#5a6a86] hover:text-[#0f2748]'}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+          onSave={handleSaveSchedule} onCancel={resetForm} onEdit={handleEditSlot} onDelete={deleteScheduleEntry}
+          posted={itlPost?.status === 'posted'} onPreview={() => setShowItlModal(true)} onPost={() => postTeacherItl(currentTeacherId)}
+          below={designHere && (
+<section ref={builderRef} className="no-print gp-card scroll-mt-24 p-5">
 
         {onDesignTab && (
           <div className="space-y-4">
@@ -1242,10 +1382,10 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
               />
               <button
                 type="submit"
-                disabled={detectedConflicts.length > 0 && !overrideConflict}
+                disabled={Boolean(alreadySaved) || (detectedConflicts.length > 0 && !overrideConflict)}
                 className="gp-btn-navy rounded-xl px-5 py-2 text-xs font-extrabold whitespace-nowrap disabled:opacity-45"
               >
-                {editingId ? 'Update schedule' : 'Save schedule'}
+                {alreadySaved ? 'Saved ✓' : editingId ? 'Update schedule' : 'Save schedule'}
               </button>
             </div>
           </div>
@@ -1300,162 +1440,116 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         </form>
         </div>
       </section>
+          )}
+          extras={<div className="mt-auto flex flex-wrap justify-center gap-2 border-t border-[#dbe4f3] pt-3 text-xs font-bold">
+            <button type="button" onClick={handleDownloadTemplate} className="gp-btn-line rounded-full px-3.5 py-2">CSV Template</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="gp-btn-line rounded-full px-3.5 py-2">Upload CSV</button>
+            <DeleteScheduleButton teacherId={currentTeacherId} actorTeacherId={mode === 'admin' ? undefined : teacherId} />
+            <ScheduleImport leaderGrade={leaderGrade} />
+          </div>}
+        />
       )}
 
-      {/* Interactive LNHS Time-Block Scheduler Grid (Only shown in Schedule Builder / Leadership / ITL Management — omitted from personal My Class Schedule) */}
-      {!isPersonalOnly && (
-      <section className="no-print gp-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ecf5] bg-[#f6f9fe] px-5 py-3">
-          <div>
-            <h2 className="font-display text-sm font-extrabold text-[#0f2748]">
-              Weekly Time-Block Scheduler — {teacher?.name} ({currentGradeLevels})
-            </h2>
-            <p className="text-[11px] text-[#5a6a86]">
-              {canUpload
-                ? 'Click any open cell to plot a class quickly. Overlaps across Grade 11 & 12 are flagged automatically.'
-                : 'Read-only view of your assigned LNHS weekly teaching blocks.'}
-            </p>
+      {/* ITL Hero Strip (matches screenshot #3) */}
+      <div className={`no-print gp-card flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#e8b93a] bg-gradient-to-r from-[#f2f6ff] to-white px-5 py-4 ${canUpload ? 'hidden' : 'flex'}`}>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-block rounded bg-[#fae596] px-2 py-0.5 text-xs font-extrabold text-[#0f2748]">
+              Individual Teaching Load (ITL)
+            </span>
+            {itlPost?.status === 'posted' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                <CheckCircle2 className="h-3 w-3" />
+                Posted by {itlPost.postedByName}
+              </span>
+            ) : (
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
+                Draft ITL
+              </span>
+            )}
           </div>
-          <span className="rounded-full bg-[#fce7f3] px-3 py-1 text-[11px] font-extrabold text-[#be185d]">
-            Total Load: {itlTotal(currentTeacherId)} min
-          </span>
+          <p className="mt-1 text-xs text-[#4d6282]">
+            {itlPost?.status === 'posted' && itlPost.remarks
+              ? itlPost.remarks
+              : `Generate the DepEd ITL form from ${
+                  canUpload ? 'any teacher’s' : 'your'
+                } schedule with Teaching Load + Admin Load totals.`}
+          </p>
         </div>
-        <div className="overflow-x-auto p-3">
-          <table className="w-full min-w-[780px] border-collapse border border-slate-700 text-[11px]">
-            <thead>
-              <tr className="bg-[#ff2ea6] text-black">
-                <th colSpan={7} className="border border-slate-700 px-3 py-1.5 text-left font-extrabold uppercase tracking-wide">
-                  GRADE LEVEL: {currentGradeLevels}
-                </th>
-                <th rowSpan={2} className="border border-slate-700 bg-white px-2 py-1.5 text-center font-extrabold text-black">
-                  No. of<br />Minutes
-                </th>
-              </tr>
-              <tr className="bg-slate-100 text-black font-extrabold">
-                <th className="w-28 border border-slate-700 px-2 py-1">Time</th>
-                <th className="w-14 border border-slate-700 px-2 py-1">Min.</th>
-                {ITL_DAYS.map((d) => (
-                  <th key={d} className="border border-slate-700 px-2 py-1 uppercase">
-                    {d}.
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {currentItlMins.slots.map((slot, idx) => (
-                <tr key={slot.id}>
-                  <td className="border border-slate-700 bg-white px-2 py-1.5 text-center font-mono font-bold text-black whitespace-nowrap">
-                    {slot.label}
-                  </td>
-                  <td className="border border-slate-700 bg-white px-2 py-1.5 text-center font-mono font-bold text-black">
-                    {slot.minLabel}
-                  </td>
-                  {slot.fixedBanner ? (
-                    <td
-                      colSpan={5}
-                      className={`border border-slate-700 px-2 py-1.5 text-center font-extrabold tracking-wide ${
-                        slot.isPink ? 'bg-[#ff2ea6] text-black' : 'bg-slate-50 text-black'
-                      }`}
-                    >
-                      {slot.fixedBanner}
-                    </td>
-                  ) : (
-                    ITL_DAYS.map((day) => {
-                      const matches = teacherSchedules.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
-                      return (
-                        <td
-                          key={day}
-                          onClick={() => matches.length === 0 && handleQuickPlotCell(slot, day)}
-                          className={`border border-slate-700 px-1.5 py-1.5 align-middle text-center transition-colors ${
-                            matches.length > 0
-                              ? matches.length > 1
-                                ? 'bg-rose-100'
-                                : 'bg-[#eef4ff]'
-                              : canUpload
-                              ? 'cursor-pointer bg-white hover:bg-[#fff6da]'
-                              : 'bg-white'
-                          }`}
-                        >
-                          {matches.length === 0 ? (
-                            <span className="text-[10px] text-slate-300">
-                              {canUpload ? '+' : ''}
-                            </span>
-                          ) : (
-                            <div className="space-y-1">
-                              {matches.map((m) => (
-                                <button
-                                  key={m.id}
-                                  type="button"
-                                  onClick={() => canUpload && handleEditSlot(m)}
-                                  className="block w-full rounded px-1 py-0.5 text-center leading-tight hover:bg-white/80"
-                                >
-                                  <div className="font-extrabold text-[#0f2748]">
-                                    {getSubjectShort(m.subjectId)}
-                                  </div>
-                                  <div className="text-[10px] text-[#334b6b]">
-                                    {getSectionName(m.sectionId)}
-                                  </div>
-                                  {m.isOverride && (
-                                    <span className="inline-block rounded bg-amber-200 px-1 text-[9px] font-extrabold text-amber-900">
-                                      OVERRIDE
-                                    </span>
-                                  )}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })
-                  )}
-                  <td className="border border-slate-700 bg-white px-2 py-1.5 text-center font-mono font-bold text-black">
-                    {slot.isPink ? '' : minutesCell(slot.id)}
-                  </td>
-                </tr>
+
+        <div className="gp-itl-actions flex flex-wrap items-center gap-2">
+          {canUpload && <TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="w-full sm:w-56" />}
+          {canUpload && (
+            <select
+              aria-label="Select teacher for schedule and ITL"
+              value={currentTeacherId}
+              onChange={(e) => setSelectedTeacherId(e.target.value)}
+              className="rounded-xl border border-[#cfdceb] bg-white px-3.5 py-2 text-xs font-extrabold text-[#0f2748]"
+            >
+              {state.teachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.employeeId})
+                </option>
               ))}
-              <tr>
-                <td colSpan={2} className="border border-slate-700 px-2 py-1.5 text-center font-extrabold text-black">
-                  ADVISER
-                </td>
-                <td colSpan={5} className="border border-slate-700 px-2 py-1.5 font-semibold text-[#0f2748]">
-                  {currentAdvisories.map((a) => getSectionName(a.sectionId)).join(', ')}
-                </td>
-                <td className="border border-slate-700 px-2 py-1.5 text-center">{currentAdvisories.length > 0 && minutesCell('adviser', '300')}</td>
-              </tr>
-              {Array.from({ length: Math.max(3, teacherAdminLoads.length + (canUpload ? 1 : 0)) }, (_, i) => i).map((i) => (
-                <tr key={`anc-${i}`}>
-                  <td colSpan={2} className="border border-slate-700 px-2 py-1 text-center text-[10.5px] italic text-black">
-                    {i === 0 ? 'ANCILLARY:' : ''}
-                  </td>
-                  <td colSpan={5} className="border border-slate-700 px-2 py-1 text-black">
-                    {canUpload && canEditLoads && i <= teacherAdminLoads.length ? (
-                      <AncillaryInput teacherId={currentTeacherId} load={teacherAdminLoads[i]} />
-                    ) : teacherAdminLoads[i] ? (
-                      `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                  <td className="border border-slate-700 px-2 py-1 text-center">{teacherAdminLoads[i] && minutesCell(`anc-${teacherAdminLoads[i].id}`, '300')}</td>
-                </tr>
-              ))}
-              <tr className="bg-[#ff2ea6] font-extrabold text-black">
-                <td colSpan={7} className="border border-slate-700 px-3 py-1.5 text-right uppercase tracking-wide">
-                  GRAND TOTAL
-                </td>
-                <td className="border border-slate-700 px-2 py-1.5 text-center font-mono">
-                  {itlTotal(currentTeacherId)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            </select>
+          )}
+          {canUpload && currentTeacherId && (
+            <button
+              type="button"
+              onClick={() => postTeacherItl(currentTeacherId)}
+              className="gp-btn-gold inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {itlPost?.status === 'posted' ? 'Re-Post ITL' : 'Post ITL'}
+            </button>
+          )}
+          {canUpload && (
+            <>
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Template
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Upload CSV
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={handleCsvUpload}
+              />
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowItlModal(true)}
+            className="gp-btn-navy inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Generate ITL
+          </button>
+          {canUpload && (
+            <button type="button" onClick={handleBulkPrint} className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold">
+              <Printer className="h-3.5 w-3.5" />
+              Bulk print loads
+            </button>
+          )}
         </div>
-      </section>
-      )}
+      </div>
 
       {/* Today's Classes (shown here for admin/leader views; personal view displays highlighted version at top) */}
       {!isPersonalOnly && (
-      <section className="no-print gp-card p-5">
+      <section className={`no-print gp-card p-5 ${canUpload ? 'hidden' : ''}`}>
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-[#e8b93a]" />
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">
@@ -1488,7 +1582,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       )}
 
       {/* Work Load Formula + A. Teaching load + B. Admin load (matches screenshot #4) */}
-      <section className="gp-card space-y-5 p-5">
+      <section className={`gp-card space-y-5 p-5 ${canUpload ? 'hidden print:block' : ''}`}>
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-[#e8b93a]" />
           <h2 className="font-display text-base font-extrabold text-[#0f2748]">Work load</h2>
@@ -1912,6 +2006,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         </section>
       )}
 
+      </div>
+
       {/* Printable Exact LNHS Individual Teaching Load (ITL) Form Modal */}
       <Modal
         open={showItlModal}
@@ -1920,151 +2016,17 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         onClose={() => setShowItlModal(false)}
         maxWidthClass="max-w-4xl"
       >
+        <FitWidth width={720}>
         <div ref={itlRef} className="print-surface space-y-3 bg-white p-2 text-black">
-          {/* Official LNHS Header (exact match to template) */}
-          <div className="text-center leading-snug">
-            <div className="text-sm font-extrabold uppercase tracking-wide">
-              {state.meta.name.toUpperCase()}
-            </div>
-            <div className="text-[11px]">Sta. Cruz, Lapasan, Cagayan de Oro City</div>
-            <div className="text-[11px] font-bold">School ID No. {state.meta.schoolId || '304118'}</div>
-            <div className="mt-2 font-serif text-sm font-bold">SY {state.meta.schoolYear}</div>
-            <div className="text-sm font-extrabold uppercase tracking-wider">
-              INDIVIDUAL TEACHING LOAD
-            </div>
-          </div>
+          <ItlSheet
+            schoolName={state.meta.name} schoolId={state.meta.schoolId} schoolYear={state.meta.schoolYear}
+            teacherName={teacher?.name} gradeLevels={currentGradeLevels} mins={currentItlMins} classes={teacherSchedules}
+            minutes={(row, fallback) => typedMinutes(currentTeacherId, row, fallback)}
+            ancillary={ancillaryText(currentTeacherId)} total={itlTotal(currentTeacherId)} principal={principalName(state)}
+            getSubjectShort={(id) => (id === 'homeroom' ? 'Homeroom' : getSubjectById(id)?.title ?? id)} getSectionName={getSectionName}
+          />
 
-          <div className="flex items-end gap-2 px-1 pt-1 text-xs font-extrabold">
-            <span>Teacher:</span>
-            <span className="flex-1 border-b-2 border-black pb-0.5 text-sm font-bold">
-              {teacher?.name}
-            </span>
-          </div>
-
-          {/* Exact Magenta-Header Grid */}
-          <table className="w-full border-collapse border-2 border-black text-[11px]">
-            <thead>
-              <tr>
-                <th
-                  colSpan={7}
-                  className="border border-black bg-[#ff2ea6] px-3 py-1 text-left text-xs font-extrabold uppercase tracking-wide text-black"
-                >
-                  GRADE LEVEL: <span className="underline decoration-black/70">{currentGradeLevels}</span>
-                </th>
-                <th
-                  rowSpan={2}
-                  className="w-20 border border-black bg-white px-2 py-1 text-center text-[10.5px] font-bold leading-tight text-black"
-                >
-                  No. of<br />Minutes
-                </th>
-              </tr>
-              <tr className="bg-white font-extrabold text-black">
-                <th className="w-24 border border-black px-1.5 py-1 text-center">Time</th>
-                <th className="w-12 border border-black px-1 py-1 text-center">Min.</th>
-                {ITL_DAYS.map((d) => (
-                  <th key={d} className="border border-black px-1 py-1 text-center uppercase">
-                    {d}.
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {currentItlMins.slots.map((slot, idx) => (
-                <tr key={slot.id}>
-                  <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap">
-                    {slot.label}
-                  </td>
-                  <td className="border border-black px-1 py-1.5 text-center font-bold">
-                    {slot.minLabel}
-                  </td>
-                  {slot.fixedBanner ? (
-                    <td
-                      colSpan={5}
-                      className={`border border-black px-2 py-1.5 text-center font-extrabold tracking-wide ${
-                        slot.isPink ? 'bg-[#ff2ea6]' : 'bg-white'
-                      }`}
-                    >
-                      {slot.fixedBanner}
-                    </td>
-                  ) : (
-                    ITL_DAYS.map((day) => {
-                      const matches = teacherSchedules.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
-                      return (
-                        <td
-                          key={day}
-                          className="border border-black px-1 py-1 text-center align-middle leading-tight"
-                        >
-                          {matches.map((m) => (
-                            <div key={m.id} className="text-[10px]">
-                              <div className="font-extrabold">{getSubjectShort(m.subjectId)}</div>
-                              <div>{getSectionName(m.sectionId)}</div>
-                            </div>
-                          ))}
-                        </td>
-                      );
-                    })
-                  )}
-                  <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">
-                    {slot.isPink ? '' : typedMinutes(currentTeacherId, slot.id)}
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td colSpan={2} className="border border-black px-2 py-1.5 text-center font-extrabold">
-                  ADVISER
-                </td>
-                <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">
-                  {currentAdvisories.map((a) => getSectionName(a.sectionId)).join(', ')}
-                </td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">{currentAdvisories.length > 0 && typedMinutes(currentTeacherId, 'adviser', '300')}</td>
-              </tr>
-              {Array.from({ length: Math.max(3, teacherAdminLoads.length) }, (_, i) => i).map((i) => (
-                <tr key={`print-anc-${i}`}>
-                  <td colSpan={2} className="border border-black px-2 py-1 text-center text-[10.5px] italic">
-                    {i === 0 ? 'ANCILLARY:' : ''}
-                  </td>
-                  <td colSpan={5} className="border border-black px-2 py-1">
-                    {teacherAdminLoads[i]
-                      ? `${teacherAdminLoads[i].designation} (${teacherAdminLoads[i].syHours} hrs/SY)`
-                      : ''}
-                  </td>
-                  <td className="border border-black px-1.5 py-1 text-center font-mono">{teacherAdminLoads[i] && typedMinutes(currentTeacherId, `anc-${teacherAdminLoads[i].id}`, '300')}</td>
-                </tr>
-              ))}
-              <tr className="bg-[#ff2ea6] font-extrabold text-black">
-                <td colSpan={7} className="border border-black px-3 py-1.5 text-right text-xs uppercase tracking-wide">
-                  GRAND TOTAL
-                </td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-mono text-xs">
-                  {itlTotal(currentTeacherId)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Signature Footer (exact match to template) */}
-          <div className="space-y-6 pt-3 text-xs">
-            <div>
-              <div className="font-bold">Prepared by:</div>
-              <div className="mt-7 w-72 mx-auto text-center">
-                <div className="border-b border-black pb-0.5 font-bold uppercase">
-                  {teacher?.name}
-                </div>
-                <div className="pt-0.5 italic">Signature over printed Name of Teacher</div>
-              </div>
-            </div>
-            <div>
-              <div className="font-bold">Attested by</div>
-              <div className="mt-7 w-72 mx-auto text-center">
-                <div className="border-b border-black pb-0.5 font-bold uppercase">
-                  {principalName(state)}
-                </div>
-                <div className="pt-0.5 italic">Secondary School Principal</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="no-print flex justify-end gap-2 pt-3">
+          <div className="no-print flex justify-end gap-2 pt-3" style={{ zoom: 'calc(1 / var(--fit, 1))' }}>
             <button type="button" onClick={() => setShowItlModal(false)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">
               Close
             </button>
@@ -2077,6 +2039,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </button>
           </div>
         </div>
+        </FitWidth>
       </Modal>
     </div>
   );
