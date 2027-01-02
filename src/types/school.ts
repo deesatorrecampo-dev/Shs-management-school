@@ -94,6 +94,8 @@ export interface Subject {
   offeredTo?: string[]; // ASSH, BE, GAS, ABM, EIM, ...
   terms?: TermId[];
   schoolYear?: string; // blank = every school year
+  hours?: number; // required number of hours, shown on the prospectus
+  prerequisite?: string;
 }
 
 export interface Assignment {

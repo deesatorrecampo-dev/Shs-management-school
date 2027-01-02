@@ -15,31 +15,39 @@ const PROGRAMS = [
   { key: 'FP', track: 'TECHNICAL-VOCATIONAL-LIVELIHOOD (TVL)', strand: 'Home Economics: Food Processing', match: /\bFP\b|Food/i },
   { key: 'HK', track: 'TECHNICAL-VOCATIONAL-LIVELIHOOD (TVL)', strand: 'Home Economics: Housekeeping', match: /\bHK\b|Housekeep/i },
 ];
-const TERMS: [TermId | '', string][] = [['T1', 'Grade 12 First Term'], ['T2', 'Grade 12 Second Term'], ['T3', 'Grade 12 Third Term'], ['', 'Grade 12 (term not yet set)']];
+const G11_PROGRAMS: typeof PROGRAMS = [
+  { key: 'ASSH', track: 'ACADEMIC', strand: 'Arts, Social Sciences and Humanities (ASSH)', match: /\bASSH\b/i },
+  { key: 'BE', track: 'ACADEMIC', strand: 'Business and Entrepreneurship (BE)', match: /\bBE\b/i },
+  ...PROGRAMS.filter((p) => !['ABM', 'GAS'].includes(p.key)).map((p) => ({ ...p, track: 'TECHNICAL-PROFESSIONAL (TechPro)' })),
+];
+const termLabels = (grade: string): [TermId | '', string][] => [['T1', `${grade} First Term`], ['T2', `${grade} Second Term`], ['T3', `${grade} Third Term`], ['', `${grade} (term not yet set)`]];
 
-/** Printable Grade 12 prospectus. Lists only subjects created in the system. */
-export const G12Prospectus: React.FC = () => {
+/** Printable Grade 11 or 12 prospectus. Lists only subjects created in the system. */
+export const G12Prospectus: React.FC<{ grade?: 'Grade 11' | 'Grade 12' }> = ({ grade = 'Grade 12' }) => {
+  const programs = grade === 'Grade 11' ? G11_PROGRAMS : PROGRAMS;
   const { state } = useSchool();
   const [open, setOpen] = useState(false);
-  const [key, setKey] = useState(PROGRAMS[0].key);
-  const program = PROGRAMS.find((p) => p.key === key)!;
-  const g12Sections = state.sections.filter((s) => s.gradeLevel === 'Grade 12');
+  const [key, setKey] = useState(programs[0].key);
+  const program = programs.find((p) => p.key === key)!;
+  const g12Sections = state.sections.filter((s) => s.gradeLevel === grade);
   const textOf = (s: (typeof g12Sections)[number]) => [s.name, s.specialization, ...(s.specializations ?? [])].join(' ');
   const mySections = new Set(g12Sections.filter((s) => program.match.test(textOf(s))).map((s) => s.id));
 
   const taggedSections = (subject: Subject) =>
     state.assignments.filter((a) => a.subjectId === subject.id && a.active !== false && g12Sections.some((s) => s.id === a.sectionId)).map((a) => a.sectionId);
-  // A Grade 12 subject belongs to this program when a section of the program takes it, or when it is not limited to any section.
+  // A subject of this grade belongs to this program when a section of the program takes it, or when it is not limited to any section.
   const subjects = state.subjects.filter((s) => {
     const tags = taggedSections(s);
     if (tags.length) return tags.some((id) => mySections.has(id));
-    if (gradeLevelOf(state, s) !== 'Grade 12') return false;
+    if (gradeLevelOf(state, s) !== grade) return false;
     return !s.offeredTo?.length || s.offeredTo.some((o) => program.match.test(o));
   });
   const termsOf = (subject: Subject): (TermId | '')[] => {
     if (subject.terms?.length) return subject.terms;
     const plotted = [...new Set(state.schedules.filter((e) => e.subjectId === subject.id && mySections.has(e.sectionId) && e.termId).map((e) => e.termId!))];
-    return plotted.length ? plotted : [''];
+    if (plotted.length) return plotted;
+    // Grade 11 core subjects run the whole year.
+    return grade === 'Grade 11' && subject.category === 'Core' ? ['T1', 'T2', 'T3'] : [''];
   };
   const coordinator = state.teachers.find((t) => t.isShsCoordinator)?.name ?? '';
   const cell = 'border border-black px-1.5 py-0.5';
@@ -53,17 +61,17 @@ export const G12Prospectus: React.FC = () => {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="gp-btn-navy rounded-full px-5 py-2.5 text-xs font-extrabold">Preview Grade 12 prospectus</button>
+      <button type="button" onClick={() => setOpen(true)} className="gp-btn-navy rounded-full px-5 py-2.5 text-xs font-extrabold">Preview {grade} prospectus</button>
       {open && createPortal(
         <div className="gp-prospectus fixed inset-0 z-[80] overflow-auto bg-slate-200">
           <style>{'@media print { body > *:not(.gp-prospectus) { display: none !important; } .gp-prospectus { position: static !important; overflow: visible !important; background: #fff !important; } @page { size: A4 portrait; margin: 10mm; } }'}</style>
           <div className="no-print sticky top-0 flex flex-wrap items-center gap-2 bg-white p-3 shadow">
             <select aria-label="Strand" value={key} onChange={(e) => setKey(e.target.value)} className="rounded-lg border border-[#cfdceb] px-3 py-2 text-sm font-bold">
-              {PROGRAMS.map((p) => <option key={p.key} value={p.key}>{p.key}</option>)}
+              {programs.map((p) => <option key={p.key} value={p.key}>{p.key}</option>)}
             </select>
             <button type="button" onClick={() => window.print()} className="gp-btn-navy rounded-lg px-4 py-2 text-xs font-extrabold">Print / Save PDF</button>
             <button type="button" onClick={() => setOpen(false)} className="gp-btn-line rounded-lg px-4 py-2 text-xs font-extrabold">Close</button>
-            <span className="text-[11px] text-slate-600">Tap a blank cell or a name to type before printing. Typed text is not saved.</span>
+            <span className="text-[11px] text-slate-600">To change a subject, its hours or pre-requisite, use Edit in the Subjects list. Names below can be typed over before printing.</span>
           </div>
           <div key={key} className="mx-auto my-4 w-[760px] bg-white p-8 text-[12px] leading-tight text-black print:my-0 print:w-full print:p-0">
             <div className="flex justify-center"><SchoolSeals size="sm" /></div>
@@ -76,7 +84,7 @@ export const G12Prospectus: React.FC = () => {
               <div className="mt-2 border-t border-black pt-1 font-serif text-sm font-bold">SENIOR HIGH SCHOOL UNIT</div>
             </div>
             <div className="mt-3 grid grid-cols-[90px_1fr] gap-y-0.5 font-bold">
-              <span>Grade:</span><span>12 · S.Y. {state.meta.schoolYear}</span>
+              <span>Grade:</span><span>{grade.replace('Grade ', '')} · S.Y. {state.meta.schoolYear}</span>
               <span>Track:</span><span className="underline">{program.track}</span>
               <span>Strand:</span><span className="underline">{program.strand}</span>
             </div>
@@ -85,7 +93,7 @@ export const G12Prospectus: React.FC = () => {
                 <tr>{['Subject Code', 'Subject Name', 'Pre-requisite/s', 'Subject Group', 'Required No. of Hours'].map((h) => <th key={h} className={cell}>{h}</th>)}</tr>
               </thead>
               <tbody>
-                {TERMS.map(([term, label]) => {
+                {termLabels(grade).map(([term, label]) => {
                   const list = subjects.filter((s) => termsOf(s).includes(term)).sort((a, b) => a.title.localeCompare(b.title));
                   if (!list.length) return null;
                   return (
@@ -95,15 +103,15 @@ export const G12Prospectus: React.FC = () => {
                         <tr key={s.id}>
                           <td className={cell}>{s.code}</td>
                           <td className={cell}>{s.title}</td>
-                          <td contentEditable suppressContentEditableWarning className={`${cell} text-center`} />
+                          <td className={`${cell} text-center`}>{s.prerequisite}</td>
                           <td className={`${cell} text-center`}>{s.category}</td>
-                          <td contentEditable suppressContentEditableWarning className={`${cell} text-center`} />
+                          <td className={`${cell} text-center`}>{s.hours}</td>
                         </tr>
                       ))}
                     </React.Fragment>
                   );
                 })}
-                {!subjects.length && <tr><td colSpan={5} className={`${cell} text-center`}>No Grade 12 subjects found for this strand.</td></tr>}
+                {!subjects.length && <tr><td colSpan={5} className={`${cell} text-center`}>No {grade} subjects found for this strand.</td></tr>}
               </tbody>
             </table>
             <div className="mt-6 grid grid-cols-2 gap-8">

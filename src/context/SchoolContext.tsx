@@ -1375,12 +1375,15 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       : state.subjects.some((s) => s.id !== subject.id && s.code.toUpperCase() === code) ? 'A subject with that code already exists.'
       : '';
     if (error) { notify(error, 'warning'); return false; }
-    const weights = officialSubject(title)?.weights ?? subject.defaultWeights;
-    const before = state.subjects.find((s) => s.id === subject.id)?.defaultWeights;
+    const old = state.subjects.find((s) => s.id === subject.id);
+    const before = old?.defaultWeights;
+    // Editing only hours, term and the like must leave the weights of class records alone.
+    const regraded = !before || old.title !== title || before.WW !== WW || before.PT !== PT || before.QA !== QA;
+    const weights = regraded ? officialSubject(title)?.weights ?? subject.defaultWeights : before;
     const changed = !before || before.WW !== weights.WW || before.PT !== weights.PT || before.QA !== weights.QA;
     setState((prev) => ({
       ...prev,
-      subjects: prev.subjects.map((s) => (s.id === subject.id ? { ...subject, code, title } : s)),
+      subjects: prev.subjects.map((s) => (s.id === subject.id ? { ...subject, code, title, defaultWeights: weights } : s)),
       // Class records of this subject follow the new weights.
       assignments: changed ? prev.assignments.map((a) => (a.subjectId === subject.id && a.active ? { ...a, weights } : a)) : prev.assignments,
     }));

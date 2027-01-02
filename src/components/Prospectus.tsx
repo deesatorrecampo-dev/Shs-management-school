@@ -8,7 +8,7 @@ import type { Subject, TermId } from '../types/school';
 const field = 'mt-1 w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2748]';
 const label = 'block text-xs font-bold text-[#334b6b]';
 
-export type Offering = Pick<Subject, 'gradeLevel' | 'offeredTo' | 'terms' | 'schoolYear'>;
+export type Offering = Pick<Subject, 'gradeLevel' | 'offeredTo' | 'terms' | 'schoolYear' | 'hours' | 'prerequisite'>;
 
 const flip = <T,>(list: T[] = [], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -41,6 +41,14 @@ export const OfferingFields: React.FC<{ value: Offering; onChange: (v: Offering)
         ))}
       </div>
     </div>
+    <div className="grid grid-cols-2 gap-2">
+      <label className={label}>Required hours
+        <input type="number" min={0} inputMode="numeric" className={field} value={value.hours ?? ''} placeholder="e.g. 80" onChange={(e) => onChange({ ...value, hours: e.target.value ? Math.max(0, Number(e.target.value)) : undefined })} />
+      </label>
+      <label className={label}>Pre-requisite
+        <input className={field} value={value.prerequisite ?? ''} placeholder="e.g. None" onChange={(e) => onChange({ ...value, prerequisite: e.target.value || undefined })} />
+      </label>
+    </div>
     <label className={label}>School year (blank = every year)
       <input className={field} value={value.schoolYear ?? ''} placeholder="e.g. 2026-2027" onChange={(e) => onChange({ ...value, schoolYear: e.target.value.trim() || undefined })} />
     </label>
@@ -61,7 +69,8 @@ export const ProspectusDownload: React.FC = () => {
         onClick={() => downloadProspectus(state, year).catch(() => notify('The prospectus could not be created. Please try again.', 'warning'))}>
         <Download className="h-4 w-4" /> Download prospectus
       </button>
-      <G12Prospectus />
+      <G12Prospectus grade="Grade 11" />
+      <G12Prospectus grade="Grade 12" />
     </div>
   );
 };
