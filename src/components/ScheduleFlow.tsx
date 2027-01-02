@@ -74,7 +74,7 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
   const touch = <T,>(fn: (v: T) => void) => fn;
 
   return (
-    <div id="schedule-flow" className="no-print grid scroll-mt-24 gap-4 xl:grid-cols-3">
+    <div id="schedule-flow" className="no-print grid scroll-mt-24 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
       <Step n={1} title="Select Teacher">
         <label className="text-xs font-extrabold text-[#0a2a6b]">Term
           <select value={activeTerm} onChange={(e) => setActiveTerm(e.target.value as typeof activeTerm)} className={field}>
@@ -97,7 +97,7 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         </div>
       </Step>
 
-      <div ref={build} className="grid min-w-0 content-start gap-4 xl:col-span-2">
+      <div ref={build} className="grid min-w-0 content-start gap-4">
         <Step n={2} title="Build Schedule">
           <form onSubmit={p.onSave} className="grid gap-3 text-xs font-extrabold text-[#0a2a6b] sm:grid-cols-2">
             <label>Section<select className={field} value={p.sectionId} onChange={(e) => touch(p.onSection)(e.target.value)}>
@@ -154,8 +154,17 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         {p.below}
       </div>
 
-      <div className="grid min-w-0 xl:col-span-2">
-        <Step n={3} title={everyone ? 'All Teachers’ Schedule' : 'Teacher’s Schedule'}>
+      <Step n={3} title="Generate & Post ITL">
+        <CalendarDays className="mx-auto h-16 w-16 text-[#0b47b8]" />
+        <p className="text-center text-sm font-bold text-[#0a2a6b]">ITL status: {status}</p>
+        <button type="button" className={white} onClick={p.onPreview}><FileText className="h-4 w-4" /> Generate ITL / Print / Download</button>
+        <button type="button" className={blue} disabled={!p.state.schedules.some((s) => s.teacherId === p.teacherId)}
+          onClick={() => window.confirm(`Post and send the ITL to ${teacher?.name}?`) && p.onPost()}><Send className="h-4 w-4" /> Post &amp; Send</button>
+        {p.extras}
+      </Step>
+
+      <div className="grid min-w-0 lg:col-span-3">
+        <Step n={4} title={everyone ? 'All Teachers’ Schedule' : 'Teacher’s Schedule'}>
           <label className="flex items-center gap-2 text-xs font-bold text-[#0a2a6b]"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Show all teachers</label>
           <div className="max-h-96 overflow-auto">
             <table className="w-full min-w-[560px] border-collapse text-left text-xs">
@@ -192,15 +201,6 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
           </div>
         </Step>
       </div>
-
-      <Step n={4} title="Generate & Post ITL">
-        <CalendarDays className="mx-auto h-16 w-16 text-[#0b47b8]" />
-        <p className="text-center text-sm font-bold text-[#0a2a6b]">ITL status: {status}</p>
-        <button type="button" className={white} onClick={p.onPreview}><FileText className="h-4 w-4" /> Generate ITL / Print / Download</button>
-        <button type="button" className={blue} disabled={!p.state.schedules.some((s) => s.teacherId === p.teacherId)}
-          onClick={() => window.confirm(`Post and send the ITL to ${teacher?.name}?`) && p.onPost()}><Send className="h-4 w-4" /> Post &amp; Send</button>
-        {p.extras}
-      </Step>
     </div>
   );
 };
