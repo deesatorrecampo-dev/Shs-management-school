@@ -1353,28 +1353,15 @@ export const MonthlyEnrollmentModule: React.FC<MonthlyEnrollmentModuleProps> = (
       const saved = state.monthlyEnrollments.find(
         (m) => m.monthKey === monthKey && m.sectionId === sec.id
       );
-      const rosterLearners = state.learners.filter((l) => l.sectionId === sec.id);
-      const baseM = saved ? saved.maleEnrolled : rosterLearners.filter((l) => l.gender === 'Male').length;
-      const baseF = saved ? saved.femaleEnrolled : rosterLearners.filter((l) => l.gender === 'Female').length;
-      const tiM = saved?.maleTransferIn ?? 0;
-      const tiF = saved?.femaleTransferIn ?? 0;
-      const gone = (gender: string, status: string) => rosterLearners.filter((l) => l.gender === gender
-        && state.learnerStatuses?.[l.id]?.status === status && leftBy(state.learnerStatuses[l.id], monthKey)).length;
-      const toM = saved ? saved.maleTransferOut : gone('Male', 'transferred');
-      const toF = saved ? saved.femaleTransferOut : gone('Female', 'transferred');
-      const drM = saved ? saved.maleDropped : gone('Male', 'dropped');
-      const drF = saved ? saved.femaleDropped : gone('Female', 'dropped');
-      // Same figures as SF4: the registered learners, plus the adviser's typed totals when there are any.
+      // Same figures as SF4, always.
       const row = sf4.find((r) => r.sectionId === sec.id)!;
       const [activeM, activeF] = row.registered!;
       const total = (a: [number, number], b: [number, number], i: number) => a[i] + b[i];
-      const moves = row.manual
-        ? {
-            tiM: total(row.inPrev, row.inMonth, 0), tiF: total(row.inPrev, row.inMonth, 1),
-            toM: total(row.outPrev, row.outMonth, 0), toF: total(row.outPrev, row.outMonth, 1),
-            drM: total(row.dropPrev, row.dropMonth, 0), drF: total(row.dropPrev, row.dropMonth, 1),
-          }
-        : { tiM, tiF, toM, toF, drM, drF };
+      const moves = {
+        tiM: total(row.inPrev, row.inMonth, 0), tiF: total(row.inPrev, row.inMonth, 1),
+        toM: total(row.outPrev, row.outMonth, 0), toF: total(row.outPrev, row.outMonth, 1),
+        drM: total(row.dropPrev, row.dropMonth, 0), drF: total(row.dropPrev, row.dropMonth, 1),
+      };
       return {
         section: sec,
         track: sec.track || 'Academic',

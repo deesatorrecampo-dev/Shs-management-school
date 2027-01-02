@@ -125,19 +125,26 @@ export function buildSf4Rows(state: SchoolState, month: string): Sf4Row[] {
     } else {
       row.warning = !adviserId ? 'No adviser assigned' : data.submitted ? 'Submitted, but no daily marks' : 'Attendance not submitted';
     }
-    // No learners left in the class list: typed and carried figures no longer apply.
-    if (!state.learners.some((l) => l.sectionId === sec.id)) {
+    // Counts saved in Monthly Enrollment are the registered learners here too.
+    const enrolled = state.monthlyEnrollments?.find((m) => m.monthKey === month && m.sectionId === sec.id);
+    const byHand = month <= SF4_MANUAL_MONTH && Boolean(enrolled || state.sf4Manual?.[`${sec.id}|${month}`]);
+    // No learners left in the class list: typed and carried figures no longer apply, except in the hand-typed month.
+    if (!byHand && !state.learners.some((l) => l.sectionId === sec.id)) {
       row.daily = zero();
       row.warning = 'No learners in the class list';
       return row;
     }
-    // Counts saved in Monthly Enrollment are the registered learners here too.
-    const enrolled = state.monthlyEnrollments?.find((m) => m.monthKey === month && m.sectionId === sec.id);
     if (enrolled) {
       row.registered = [
         Math.max(0, enrolled.maleEnrolled + enrolled.maleTransferIn - enrolled.maleTransferOut - enrolled.maleDropped),
         Math.max(0, enrolled.femaleEnrolled + enrolled.femaleTransferIn - enrolled.femaleTransferOut - enrolled.femaleDropped),
       ];
+      if (month <= SF4_MANUAL_MONTH) {
+        const moved = (m: number, f: number, now: Pair): Pair => (m || f ? [m, f] : now);
+        row.inMonth = moved(enrolled.maleTransferIn, enrolled.femaleTransferIn, row.inMonth);
+        row.outMonth = moved(enrolled.maleTransferOut, enrolled.femaleTransferOut, row.outMonth);
+        row.dropMonth = moved(enrolled.maleDropped, enrolled.femaleDropped, row.dropMonth);
+      }
     }
     // In manual months, figures typed by the adviser replace the computed ones.
     const typed = month <= SF4_MANUAL_MONTH || state.meta.sf4Mode === 'manual' ? state.sf4Manual?.[`${sec.id}|${month}`] : undefined;

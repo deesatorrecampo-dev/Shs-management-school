@@ -2023,7 +2023,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             teacherName={teacher?.name} gradeLevels={currentGradeLevels} mins={currentItlMins} classes={teacherSchedules}
             minutes={(row, fallback) => typedMinutes(currentTeacherId, row, fallback)}
             ancillary={ancillaryText(currentTeacherId)} total={itlTotal(currentTeacherId)} principal={principalName(state)}
-            getSubjectShort={getSubjectShort} getSectionName={getSectionName}
+            getSubjectShort={(id) => (id === 'homeroom' ? 'Homeroom' : getSubjectById(id)?.title ?? id)} getSectionName={getSectionName}
           />
 
           <div className="no-print flex justify-end gap-2 pt-3" style={{ zoom: 'calc(1 / var(--fit, 1))' }}>

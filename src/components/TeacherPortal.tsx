@@ -545,7 +545,6 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       id: 'record',
       label: 'Class Record',
       icon: ClipboardCheck,
-      badge: termAssessments.length,
       group: 'Home',
     },
     ...(perms.canEditAttendance
@@ -595,12 +594,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       badgeTone: facultyChatCount > 0 ? 'alert' : 'default',
       group: 'My teaching',
     },
-    {
-      id: 'status',
-      label: 'Learner Status',
-      icon: UserMinus,
-      group: 'My teaching',
-    },
+    ...(advisorySection ? [{ id: 'status', label: 'Learner Status', icon: UserMinus, group: 'My teaching' }] : []),
     ...(advisorySection ? [{ id: 'parent-confirm', label: 'Parent Confirmations', icon: UserCheck, group: 'My teaching' }] : []),
     {
       id: 'dll',
@@ -1267,10 +1261,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           onReview={() => setTab('status')}
         />
       )}
-      {tab === 'status' && (
+      {tab === 'status' && advisorySection && (
         <LearnerStatusModule
           key={dueStatusMonth ?? 'status'}
-          scopeSectionIds={dueStatusMonth && advisorySection ? [advisorySection.id] : teacherSectionIds}
+          scopeSectionIds={[advisorySection.id]}
           initialMonth={dueStatusMonth}
         />
       )}

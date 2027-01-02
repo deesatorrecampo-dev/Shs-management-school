@@ -45,7 +45,7 @@ export const BulkItlPrint: React.FC<{ teacherIds: string[] }> = ({ teacherIds })
           schoolName={state.meta.name} schoolId={state.meta.schoolId} schoolYear={state.meta.schoolYear}
           teacherName={teacher?.name} gradeLevels={grades} mins={mins} classes={classes} minutes={typed}
           ancillary={ancillary} total={total} principal={principalName(state)}
-          getSubjectShort={(id) => (id === 'homeroom' ? 'Homeroom' : getSubjectById(id)?.code ?? id)} getSectionName={getSectionName}
+          getSubjectShort={(id) => (id === 'homeroom' ? 'Homeroom' : getSubjectById(id)?.title ?? id)} getSectionName={getSectionName}
         />
       </div>
     );
