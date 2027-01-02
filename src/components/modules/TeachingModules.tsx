@@ -1,3 +1,4 @@
+import { ScheduleFlow } from '../ScheduleFlow';
 import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import type { Section } from '../../types/school';
 import { officialSubject } from '../../utils/ecrWeights';
@@ -951,6 +952,24 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             </div>
           )}
         </section>
+      )}
+
+      {canUpload && currentTeacherId && (
+        <ScheduleFlow
+          state={state} teacherId={currentTeacherId} onTeacher={setSelectedTeacherId}
+          search={<TeacherSearch teachers={state.teachers} onPick={setSelectedTeacherId} className="w-full" />}
+          weeklyHours={totals.hrsPerWeek}
+          sectionId={secId} onSection={setSecId} subjectId={subId} onSubject={setSubId}
+          days={selectedDays} onDay={toggleDay}
+          start={[startH, startM, startAp]} onStart={([h, m, ap]) => { setStartH(h); setStartM(m); setStartAp(ap); }}
+          end={[endH, endM, endAp]} onEnd={([h, m, ap]) => { setEndH(h); setEndM(m); setEndAp(ap); }}
+          room={room} onRoom={setRoom} editing={Boolean(editingId)} conflicts={detectedConflicts.length}
+          override={detectedConflicts.length > 0 && (
+            <label className="flex items-center gap-2 text-rose-800"><input type="checkbox" checked={overrideConflict} onChange={(e) => setOverrideConflict(e.target.checked)} /> Override conflict and save anyway</label>
+          )}
+          onSave={handleSaveSchedule} onCancel={resetForm} onEdit={handleEditSlot} onDelete={deleteScheduleEntry}
+          posted={itlPost?.status === 'posted'} onPreview={() => setShowItlModal(true)} onPost={() => postTeacherItl(currentTeacherId)}
+        />
       )}
 
       {/* ITL Hero Strip (matches screenshot #3) */}
