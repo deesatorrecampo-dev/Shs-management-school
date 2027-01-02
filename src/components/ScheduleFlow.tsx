@@ -36,6 +36,8 @@ interface Props {
   ready: boolean; // section, subject, day and time are all filled in
   editing: boolean; override: React.ReactNode;
   conflicts: { id: string; kind: string; teacher: string; subject: string; section: string; when: string }[];
+  suggestions: { start: string; end: string }[]; // free times of the same length
+  onSuggestion: (slot: { start: string; end: string }) => void;
   onSave: (e: React.FormEvent) => void; onCancel: () => void;
   onEdit: (s: ScheduleEntry) => void; onDelete: (id: string) => void;
   posted: boolean; onPreview: () => void; onPost: () => void;
@@ -127,6 +129,16 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
                     </li>
                   ))}
                 </ul>
+              )}
+              {p.conflicts.length > 0 && (
+                <div className="mt-2 text-[#0a2a6b]">
+                  <p>{p.suggestions.length ? 'Free for both teacher and section (tap to use):' : 'No free time of this length on all the chosen days.'}</p>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {p.suggestions.map((s) => (
+                      <button key={s.start} type="button" onClick={() => p.onSuggestion(s)} className="rounded-full border border-emerald-400 bg-white px-3 py-2 font-bold text-emerald-800">{s.start}–{s.end}</button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
             <div className="sm:col-span-2">{p.override}</div>

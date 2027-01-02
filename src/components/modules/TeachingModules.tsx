@@ -1,6 +1,8 @@
 import { FitWidth } from '../FitWidth';
 import { MyTeachingLoad } from '../MyTeachingLoad';
 import { ScheduleFlow } from '../ScheduleFlow';
+import { ScheduleImport } from '../ScheduleImport';
+import { freeSlots } from '../../utils/freeSlots';
 import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import type { Section } from '../../types/school';
 import { officialSubject } from '../../utils/ecrWeights';
@@ -931,25 +933,22 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
         return;
       }
       const imported: Array<Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>> = [];
+      const unmatched: number[] = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
         if (cols.length < 7) continue;
         const [gradeLevel, secName, subCode, empId, dayVal, st, et, rm] = cols;
-        const sec =
-          state.sections.find((s) => s.name.toLowerCase() === secName.toLowerCase()) ??
-          state.sections[0];
-        const sub =
-          subCode.toLowerCase().includes('homeroom')
-            ? undefined
-            : state.subjects.find((s) => s.code.toLowerCase() === subCode.toLowerCase()) ??
-              state.subjects[0];
-        const tch =
-          state.teachers.find(
-            (t) =>
-              t.employeeId.toLowerCase() === empId.toLowerCase() ||
-              t.name.toLowerCase().includes(empId.toLowerCase())
-          ) ?? state.teachers[0];
-        if (!sec || !tch) continue;
+        const want = secName.toLowerCase();
+        const sec = state.sections.find((s) => s.name.toLowerCase() === want || `${s.gradeLevel} ${s.name}`.toLowerCase() === want);
+        const homeroom = subCode.toLowerCase().includes('homeroom');
+        const sub = homeroom ? undefined : state.subjects.find((s) => s.code.toLowerCase() === subCode.toLowerCase());
+        const who = empId.toLowerCase();
+        const matches = who ? state.teachers.filter((t) => t.employeeId.toLowerCase() === who || t.name.toLowerCase().includes(who)) : [];
+        const tch = matches.length === 1 ? matches[0] : undefined;
+        if (!sec || !tch || (!homeroom && !sub)) {
+          unmatched.push(i + 1);
+          continue;
+        }
         imported.push({
           gradeLevel: gradeLevel || sec.gradeLevel,
           sectionId: sec.id,
@@ -962,6 +961,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           room: rm || sec.room,
         });
       }
+      if (unmatched.length) window.alert(`Skipped CSV line(s) ${unmatched.join(', ')}: the section, subject code or teacher did not match.`);
       if (imported.length === 0) {
         notify('No valid rows found in CSV.', 'warning');
         return;
@@ -1167,6 +1167,13 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             section: `${c.entry.gradeLevel} ${getSectionName(c.entry.sectionId)}`,
             when: `${c.overlapDays.join(', ')} · ${c.entry.startTime}–${c.entry.endTime}`,
           }))}
+          suggestions={detectedConflicts.length > 0 ? freeSlots(state.schedules, { teacherId: currentTeacherId, sectionId: secId, days: selectedDays, start: draftStartLabel, end: draftEndLabel, skipId: editingId ?? undefined }, expandScheduleDays) : []}
+          onSuggestion={({ start, end }) => {
+            const s = splitTimeParts(start);
+            const en = splitTimeParts(end);
+            setStartH(s.h); setStartM(s.m); setStartAp(s.ap);
+            setEndH(en.h); setEndM(en.m); setEndAp(en.ap);
+          }}
           override={detectedConflicts.length > 0 && (
             <label className="flex items-center gap-2 text-rose-800"><input type="checkbox" checked={overrideConflict} onChange={(e) => setOverrideConflict(e.target.checked)} /> Override conflict and save anyway</label>
           )}
@@ -1438,6 +1445,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             <button type="button" onClick={handleDownloadTemplate} className="gp-btn-line rounded-full px-3.5 py-2">CSV Template</button>
             <button type="button" onClick={() => fileRef.current?.click()} className="gp-btn-line rounded-full px-3.5 py-2">Upload CSV</button>
             <DeleteScheduleButton teacherId={currentTeacherId} actorTeacherId={mode === 'admin' ? undefined : teacherId} />
+            <ScheduleImport leaderGrade={leaderGrade} />
           </div>}
         />
       )}
