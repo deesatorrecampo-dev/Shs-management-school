@@ -1,3 +1,4 @@
+import { MyTeachingLoad } from '../MyTeachingLoad';
 import { ScheduleFlow } from '../ScheduleFlow';
 import { DeleteScheduleButton } from '../DeleteScheduleButton';
 import type { Section } from '../../types/school';
@@ -418,6 +419,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     addAdminLoad,
     updateAdminLoad,
     deleteAdminLoad,
+    activeTerm,
     postTeacherItl,
     recordGeneratedForm,
     notify,
@@ -892,6 +894,21 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   return (
     <div className="gp-sched space-y-4">
+      {/* Teachers see the Individual Teaching Load page; leaders and admin see the builder below. */}
+      {isPersonalOnly && (
+        <MyTeachingLoad
+          state={state} teacherId={currentTeacherId} term={activeTerm} onOfficialItl={() => setShowItlModal(true)}
+          rows={ALL_DAYS.flatMap((day) => state.schedules
+            .filter((x) => x.teacherId === currentTeacherId && expandScheduleDays(x).includes(day))
+            .sort((a, b) => (parseTimeToMinutes(a.startTime) ?? 0) - (parseTimeToMinutes(b.startTime) ?? 0))
+            .map((x) => ({
+              day, time: `${x.startTime} – ${x.endTime}`, room: x.room,
+              subject: getSubjectById(x.subjectId)?.title ?? 'Daily / Homeroom',
+              section: getSectionName(x.sectionId), hours: calcHoursPerMeeting(x.startTime, x.endTime),
+            })))}
+        />
+      )}
+      <div className={isPersonalOnly ? 'hidden' : 'space-y-4'}>
       {!isPersonalOnly && scheduleConflicts(state).length > 0 && (
         <div role="alert" className="no-print rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
           <div className="font-extrabold">Schedule and Teacher Tagging do not match. The class record stays with the tagged teacher until the Admin changes the tagging.</div>
@@ -1958,6 +1975,8 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           )}
         </section>
       )}
+
+      </div>
 
       {/* Printable Exact LNHS Individual Teaching Load (ITL) Form Modal */}
       <Modal
