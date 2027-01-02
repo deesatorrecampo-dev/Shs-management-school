@@ -416,6 +416,142 @@ export const computeTeacherItlMinutes = (scheds: ScheduleEntry[]) => {
   return { slots, perSlot, teachingMin: grand, grandTotalMin: grand + fixedRoutineMin };
 };
 
+/** The official ITL form. "Generate ITL" and both bulk prints use this one template. */
+export const ItlSheet: React.FC<{
+  schoolName: string; schoolId?: string; schoolYear: string; teacherName?: string; gradeLevels: string;
+  mins: ReturnType<typeof computeTeacherItlMinutes>; classes: ScheduleEntry[];
+  minutes: (row: string, fallback: string) => string; ancillary: string; total: React.ReactNode; principal: string;
+  getSubjectShort: (id: string) => React.ReactNode; getSectionName: (id: string) => string;
+}> = ({ schoolName, schoolId, schoolYear, teacherName, gradeLevels, mins, classes, minutes, ancillary, total, principal, getSubjectShort, getSectionName }) => (
+  <>
+          {/* Official LNHS Header (exact match to template) */}
+          <div className="text-center leading-snug">
+            <div className="text-sm font-extrabold uppercase tracking-wide">
+              {schoolName.toUpperCase()}
+            </div>
+            <div className="text-[11px]">Sta. Cruz, Lapasan, Cagayan de Oro City</div>
+            <div className="text-[11px] font-bold">School ID No. {schoolId || '304118'}</div>
+            <div className="mt-2 font-serif text-sm font-bold">SY {schoolYear}</div>
+            <div className="text-sm font-extrabold uppercase tracking-wider">
+              INDIVIDUAL TEACHING LOAD
+            </div>
+          </div>
+
+          <div className="flex items-end gap-2 px-1 pt-1 text-xs font-extrabold">
+            <span>Teacher:</span>
+            <span className="flex-1 border-b-2 border-black pb-0.5 text-sm font-bold">
+              {teacherName}
+            </span>
+          </div>
+
+          {/* Exact Magenta-Header Grid */}
+          <table className="w-full border-collapse border-2 border-black text-[11px]">
+            <thead>
+              <tr>
+                <th
+                  colSpan={7}
+                  className="border border-black bg-[#ff2ea6] px-3 py-1 text-left text-xs font-extrabold uppercase tracking-wide text-black"
+                >
+                  GRADE LEVEL: <span className="underline decoration-black/70">{gradeLevels}</span>
+                </th>
+                <th
+                  rowSpan={2}
+                  className="w-20 border border-black bg-white px-2 py-1 text-center text-[10.5px] font-bold leading-tight text-black"
+                >
+                  No. of<br />Minutes
+                </th>
+              </tr>
+              <tr className="bg-white font-extrabold text-black">
+                <th className="w-24 border border-black px-1.5 py-1 text-center">Time</th>
+                <th className="w-12 border border-black px-1 py-1 text-center">Min.</th>
+                {ITL_DAYS.map((d) => (
+                  <th key={d} className="border border-black px-1 py-1 text-center uppercase">
+                    {d}.
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {mins.slots.map((slot, idx) => (
+                <tr key={slot.id}>
+                  <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap">
+                    {slot.label}
+                  </td>
+                  <td className="border border-black px-1 py-1.5 text-center font-bold">
+                    {slot.minLabel}
+                  </td>
+                  {slot.fixedBanner ? (
+                    <td
+                      colSpan={5}
+                      className={`border border-black px-2 py-1.5 text-center font-extrabold tracking-wide ${
+                        slot.isPink ? 'bg-[#ff2ea6]' : 'bg-white'
+                      }`}
+                    >
+                      {slot.fixedBanner}
+                    </td>
+                  ) : (
+                    ITL_DAYS.map((day) => {
+                      const matches = classes.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
+                      return (
+                        <td
+                          key={day}
+                          className="border border-black px-1 py-1 text-center align-middle leading-tight"
+                        >
+                          {matches.map((m) => (
+                            <div key={m.id} className="text-[10px]">
+                              <div className="font-extrabold">{getSubjectShort(m.subjectId)}</div>
+                              <div>{getSectionName(m.sectionId)}</div>
+                            </div>
+                          ))}
+                        </td>
+                      );
+                    })
+                  )}
+                  <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">
+                    {slot.isPink ? '' : minutes(slot.id, String(mins.perSlot[idx] || ''))}
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <td colSpan={2} className="border border-black px-2 py-1.5 text-center font-extrabold">ANCILLARY:</td>
+                <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">{ancillary}</td>
+                <td className="border border-black px-2 py-1.5 text-center font-mono font-bold">{ancillary && minutes('ancillary', '300')}</td>
+              </tr>
+              <tr className="bg-[#ff2ea6] font-extrabold text-black">
+                <td colSpan={7} className="border border-black px-3 py-1.5 text-right text-xs uppercase tracking-wide">
+                  GRAND TOTAL
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-center font-mono text-xs">
+                  {total}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* Signature Footer (exact match to template) */}
+          <div className="space-y-6 pt-3 text-xs">
+            <div>
+              <div className="font-bold">Prepared by:</div>
+              <div className="mt-7 w-72 mx-auto text-center">
+                <div className="border-b border-black pb-0.5 font-bold uppercase">
+                  {teacherName}
+                </div>
+                <div className="pt-0.5 italic">Signature over printed Name of Teacher</div>
+              </div>
+            </div>
+            <div>
+              <div className="font-bold">Attested by</div>
+              <div className="mt-7 w-72 mx-auto text-center">
+                <div className="border-b border-black pb-0.5 font-bold uppercase">
+                  {principal}
+                </div>
+                <div className="pt-0.5 italic">Secondary School Principal</div>
+              </div>
+            </div>
+          </div>
+  </>
+);
+
 interface ClassScheduleModuleProps {
   mode: 'admin' | 'teacher' | 'teacher-own' | 'leader';
   teacherId?: string;
@@ -1854,131 +1990,13 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
       >
         <FitWidth width={720}>
         <div ref={itlRef} className="print-surface space-y-3 bg-white p-2 text-black">
-          {/* Official LNHS Header (exact match to template) */}
-          <div className="text-center leading-snug">
-            <div className="text-sm font-extrabold uppercase tracking-wide">
-              {state.meta.name.toUpperCase()}
-            </div>
-            <div className="text-[11px]">Sta. Cruz, Lapasan, Cagayan de Oro City</div>
-            <div className="text-[11px] font-bold">School ID No. {state.meta.schoolId || '304118'}</div>
-            <div className="mt-2 font-serif text-sm font-bold">SY {state.meta.schoolYear}</div>
-            <div className="text-sm font-extrabold uppercase tracking-wider">
-              INDIVIDUAL TEACHING LOAD
-            </div>
-          </div>
-
-          <div className="flex items-end gap-2 px-1 pt-1 text-xs font-extrabold">
-            <span>Teacher:</span>
-            <span className="flex-1 border-b-2 border-black pb-0.5 text-sm font-bold">
-              {teacher?.name}
-            </span>
-          </div>
-
-          {/* Exact Magenta-Header Grid */}
-          <table className="w-full border-collapse border-2 border-black text-[11px]">
-            <thead>
-              <tr>
-                <th
-                  colSpan={7}
-                  className="border border-black bg-[#ff2ea6] px-3 py-1 text-left text-xs font-extrabold uppercase tracking-wide text-black"
-                >
-                  GRADE LEVEL: <span className="underline decoration-black/70">{currentGradeLevels}</span>
-                </th>
-                <th
-                  rowSpan={2}
-                  className="w-20 border border-black bg-white px-2 py-1 text-center text-[10.5px] font-bold leading-tight text-black"
-                >
-                  No. of<br />Minutes
-                </th>
-              </tr>
-              <tr className="bg-white font-extrabold text-black">
-                <th className="w-24 border border-black px-1.5 py-1 text-center">Time</th>
-                <th className="w-12 border border-black px-1 py-1 text-center">Min.</th>
-                {ITL_DAYS.map((d) => (
-                  <th key={d} className="border border-black px-1 py-1 text-center uppercase">
-                    {d}.
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {currentItlMins.slots.map((slot, idx) => (
-                <tr key={slot.id}>
-                  <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap">
-                    {slot.label}
-                  </td>
-                  <td className="border border-black px-1 py-1.5 text-center font-bold">
-                    {slot.minLabel}
-                  </td>
-                  {slot.fixedBanner ? (
-                    <td
-                      colSpan={5}
-                      className={`border border-black px-2 py-1.5 text-center font-extrabold tracking-wide ${
-                        slot.isPink ? 'bg-[#ff2ea6]' : 'bg-white'
-                      }`}
-                    >
-                      {slot.fixedBanner}
-                    </td>
-                  ) : (
-                    ITL_DAYS.map((day) => {
-                      const matches = teacherSchedules.filter((en) => !en.isOverride && slotMatchesEntry(slot, day, en));
-                      return (
-                        <td
-                          key={day}
-                          className="border border-black px-1 py-1 text-center align-middle leading-tight"
-                        >
-                          {matches.map((m) => (
-                            <div key={m.id} className="text-[10px]">
-                              <div className="font-extrabold">{getSubjectShort(m.subjectId)}</div>
-                              <div>{getSectionName(m.sectionId)}</div>
-                            </div>
-                          ))}
-                        </td>
-                      );
-                    })
-                  )}
-                  <td className="border border-black px-1.5 py-1.5 text-center font-mono font-bold">
-                    {slot.isPink ? '' : typedMinutes(currentTeacherId, slot.id, String(currentItlMins.perSlot[idx] || ''))}
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td colSpan={2} className="border border-black px-2 py-1.5 text-center font-extrabold">ANCILLARY:</td>
-                <td colSpan={5} className="border border-black px-2 py-1.5 font-bold">{ancillaryText(currentTeacherId)}</td>
-                <td className="border border-black px-2 py-1.5 text-center font-mono font-bold">{ancillaryText(currentTeacherId) && typedMinutes(currentTeacherId, 'ancillary', '300')}</td>
-              </tr>
-              <tr className="bg-[#ff2ea6] font-extrabold text-black">
-                <td colSpan={7} className="border border-black px-3 py-1.5 text-right text-xs uppercase tracking-wide">
-                  GRAND TOTAL
-                </td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-mono text-xs">
-                  {itlTotal(currentTeacherId)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Signature Footer (exact match to template) */}
-          <div className="space-y-6 pt-3 text-xs">
-            <div>
-              <div className="font-bold">Prepared by:</div>
-              <div className="mt-7 w-72 mx-auto text-center">
-                <div className="border-b border-black pb-0.5 font-bold uppercase">
-                  {teacher?.name}
-                </div>
-                <div className="pt-0.5 italic">Signature over printed Name of Teacher</div>
-              </div>
-            </div>
-            <div>
-              <div className="font-bold">Attested by</div>
-              <div className="mt-7 w-72 mx-auto text-center">
-                <div className="border-b border-black pb-0.5 font-bold uppercase">
-                  {principalName(state)}
-                </div>
-                <div className="pt-0.5 italic">Secondary School Principal</div>
-              </div>
-            </div>
-          </div>
+          <ItlSheet
+            schoolName={state.meta.name} schoolId={state.meta.schoolId} schoolYear={state.meta.schoolYear}
+            teacherName={teacher?.name} gradeLevels={currentGradeLevels} mins={currentItlMins} classes={teacherSchedules}
+            minutes={(row, fallback) => typedMinutes(currentTeacherId, row, fallback)}
+            ancillary={ancillaryText(currentTeacherId)} total={itlTotal(currentTeacherId)} principal={principalName(state)}
+            getSubjectShort={getSubjectShort} getSectionName={getSectionName}
+          />
 
           <div className="no-print flex justify-end gap-2 pt-3" style={{ zoom: 'calc(1 / var(--fit, 1))' }}>
             <button type="button" onClick={() => setShowItlModal(false)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">
