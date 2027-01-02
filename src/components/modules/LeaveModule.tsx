@@ -6,6 +6,8 @@ import { LeaveRequest, LeaveStatus } from '../../types/school';
 import { DETAIL_CHOICES, LEAVE_TYPES, leaveFormHtml, leaveLabel } from '../../utils/leaveForm';
 import { Modal } from '../Modal';
 import { MySubstitutions, SubstitutePanel } from '../Substitutes';
+import { LeaveCorrectionModal } from '../LeaveCorrection';
+import { useOverseenLeaves } from '../LeaveAlerts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -38,6 +40,7 @@ export function nextLeaveActions(
   r: LeaveRequest,
   me: { isAdmin: boolean; teacherId: string | null; gradeLeaderLevel?: string; isShsCoordinator?: boolean }
 ): { status: LeaveStatus; label: string }[] {
+  if (r.correction) return []; // the correction is answered first
   const own = r.teacherId === me.teacherId;
   // The SHS Coordinator is the approver, so she can also act on her own request.
   if (own && !me.isAdmin && !me.isShsCoordinator) return [];
@@ -75,6 +78,8 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
   const [otherType, setOtherType] = useState('');
   const [level, setLevel] = useState('');
   const [printing, setPrinting] = useState<LeaveRequest | null>(null);
+  const [correcting, setCorrecting] = useState<LeaveRequest | null>(null);
+  const overseen = useOverseenLeaves(teacherId);
   const gradeLevel = level || myLevel;
 
   const holidayOn = (day: string) =>
@@ -166,6 +171,32 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
     saveLeaveRequest({ ...r, forwarded: { by, at: new Date().toISOString() } });
   };
 
+  const canDecide = (r: LeaveRequest) =>
+    isAdmin || Boolean(teacher?.isShsCoordinator) || (r.teacherId !== teacherId && teacher?.gradeLeaderLevel === r.gradeLevel);
+
+  // What is wrong with the corrected dates of a request, or ''.
+  const checkDates = (r: LeaveRequest, dates: string[]) => {
+    if (dates.some((d) => [0, 6].includes(new Date(`${d}T12:00:00`).getDay()) || holidayOn(d))) return 'Weekends and holidays cannot be filed.';
+    if (all.some((x) => x.id !== r.id && x.teacherId === r.teacherId && active(x) && x.dates.some((d) => dates.includes(d))))
+      return 'There is already another leave on one of those dates.';
+    const over = r.type === 'wellness' && dates.map((d) => d.slice(0, 4)).find((y) =>
+      all.filter((x) => x.id !== r.id && x.teacherId === r.teacherId && x.type === 'wellness' && active(x))
+        .flatMap((x) => x.dates).concat(dates).filter((d) => d.startsWith(y)).length > WELLNESS_MAX);
+    return over ? `This goes over the ${WELLNESS_MAX} Wellness Leave days of ${over}.` : '';
+  };
+
+  // Corrected dates start the signatures again.
+  const applyCorrection = (r: LeaveRequest) => {
+    const c = r.correction!;
+    const problem = checkDates(r, c.dates);
+    if (problem) return window.alert(problem);
+    if (!window.confirm('Apply this correction? The leave goes back for noting and approval.')) return;
+    saveLeaveRequest({
+      ...r, dates: c.dates, status: 'pending', acknowledged: [], correction: undefined, noted: undefined, recommended: undefined,
+      approved: undefined, forwarded: undefined, substitutes: (r.substitutes ?? []).filter((s) => c.dates.includes(s.date)),
+    });
+  };
+
   const forAction = all.filter((r) => nextLeaveActions(r, me).length).sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
   const mine = all
     .filter((r) => (isAdmin ? !forAction.includes(r) : r.teacherId === teacherId))
@@ -219,7 +250,21 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         <div className="space-y-3 border-t border-dashed border-[#dce6f5] bg-[#fbfcff] px-5 py-4">
           <div className="text-xs text-[#334b6b]"><strong>{r.dates.length} day(s):</strong> {r.dates.map(nice).join(', ')}</div>
           {tracker(r)}
-          {r.status === 'approved' && (isAdmin || teacher?.isShsCoordinator || teacher?.gradeLeaderLevel === r.gradeLevel) && <SubstitutePanel request={r} />}
+          {r.correction && (
+            <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <b className="block">Correction requested</b>
+              New dates: {r.correction.dates.map(nice).join(', ')}
+              <span className="block">{r.correction.note}</span>
+              {canDecide(r) && (
+                <div className="mt-2 flex gap-2">
+                  <button type="button" onClick={() => applyCorrection(r)} className="gp-btn-navy rounded-full px-4 py-2 text-xs font-extrabold">Apply correction</button>
+                  <button type="button" onClick={() => window.confirm('Decline this correction?') && saveLeaveRequest({ ...r, correction: undefined })}
+                    className="rounded-full border border-rose-300 px-4 py-2 text-xs font-bold text-rose-700">Decline</button>
+                </div>
+              )}
+            </div>
+          )}
+          {active(r) && canDecide(r) && <SubstitutePanel request={r} />}
           <div className="flex flex-wrap gap-2">
         {nextLeaveActions(r, me).map((a) => (
           <button key={a.status} type="button" onClick={() => act(r, a.status)}
@@ -235,6 +280,11 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         {(r.teacherId === teacherId || isAdmin || (teacher?.isShsCoordinator && r.status === 'approved')) && active(r) && (
           <button type="button" onClick={() => setPrinting(r)} className="gp-btn-line inline-flex items-center gap-1 rounded-full px-4 py-2 text-xs font-bold">
             <Printer className="h-3.5 w-3.5" /> Form
+          </button>
+        )}
+        {r.teacherId === teacherId && active(r) && (
+          <button type="button" onClick={() => setCorrecting(r)} className="gp-btn-line rounded-full px-4 py-2 text-xs font-bold">
+            {r.correction ? 'Edit correction' : 'Request correction'}
           </button>
         )}
         {r.teacherId === teacherId && active(r) && r.status !== 'approved' && (
@@ -258,13 +308,13 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
   const field = 'w-full rounded-xl border border-[#cfdceb] bg-white px-3 py-2.5 text-sm font-semibold text-[#0f2748]';
 
   return (
-    <div className="gp-scheduler space-y-5">
-      <header className="gp-card flex flex-wrap items-center justify-between gap-4 border-t-4 border-t-[#14305a] bg-white p-5 sm:p-7">
+    <div className="gp-scheduler space-y-4">
+      <header className="gp-card flex items-center justify-between gap-3 border-t-4 border-t-[#14305a] bg-white px-4 py-2.5">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-extrabold text-[#0f2748] sm:text-3xl">Leave Scheduler</h1>
-          <p className="mt-1 text-sm text-[#5a6a86]">Pick dates, see who is already out, file, then print Form 6.</p>
+          <h1 className="font-display text-lg font-extrabold text-[#0f2748] sm:text-xl">Leave Scheduler</h1>
+          <p className="text-xs text-[#5a6a86]">Pick dates, see who is already out, file, then print Form 6.</p>
         </div>
-        <CalendarDays aria-hidden className="h-9 w-9 text-[#c8952c]" />
+        <CalendarDays aria-hidden className="h-6 w-6 shrink-0 text-[#c8952c]" />
       </header>
 
       {teacherId && <MySubstitutions teacherId={teacherId} />}
@@ -278,17 +328,24 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-        <section className="gp-card h-fit p-4 sm:p-6">
+      {overseen.some((r) => !forAction.includes(r)) && !isAdmin && (
+        <section className="gp-card overflow-hidden">
+          <h2 className="px-5 pt-4 text-sm font-extrabold uppercase text-[#14305f]">Teachers on leave · for substitution</h2>
+          <ul className="divide-y divide-[#eef2f8]">{overseen.filter((r) => !forAction.includes(r)).map(row)}</ul>
+        </section>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <section className="gp-card h-fit p-3 sm:p-4">
           <div className="mb-2 flex items-stretch gap-1.5 font-display font-extrabold text-white">
             <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronLeft className="h-5 w-5" /></button>
-            <div className="flex min-w-0 flex-1 items-center justify-center bg-[#d60000] py-2">
+            <div className="flex min-w-0 flex-1 items-center justify-center bg-[#d60000] py-1">
               <select aria-label="Month" value={month.getMonth()} onChange={(e) => setMonth(new Date(month.getFullYear(), Number(e.target.value), 1))}
-                className="min-w-0 cursor-pointer appearance-none bg-transparent text-center text-2xl uppercase tracking-wide text-white sm:text-4xl">
+                className="min-w-0 cursor-pointer appearance-none bg-transparent text-center text-xl uppercase tracking-wide text-white sm:text-2xl">
                 {Array.from({ length: 12 }, (_, i) => <option key={i} value={i} className="text-base text-[#0f2748]">{new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>)}
               </select>
             </div>
-            <div className="flex items-center bg-[#08348c] px-2 text-lg sm:px-4 sm:text-3xl">{month.getFullYear()}</div>
+            <div className="flex items-center bg-[#08348c] px-2 text-lg sm:px-4 sm:text-2xl">{month.getFullYear()}</div>
             <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="flex items-center bg-[#08348c] px-2 sm:px-4"><ChevronRight className="h-5 w-5" /></button>
           </div>
           <div className="grid grid-cols-7 gap-1 border-2 border-[#08348c] bg-[#08348c] p-1 text-center">
@@ -304,20 +361,20 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
               return (
                 <button key={day} type="button" onClick={() => tapDay(day)} aria-pressed={chosen}
                   title={holiday?.name ?? out.map((r) => getTeacherName(r.teacherId)).join(', ')}
-                  className={`flex aspect-square min-w-0 overflow-hidden sm:aspect-auto flex-col items-center justify-start rounded-md p-0.5 font-bold transition sm:min-h-24 ${
+                  className={`flex aspect-square min-w-0 overflow-hidden sm:aspect-auto flex-col items-center justify-start rounded-md p-0.5 font-bold transition sm:h-[clamp(2.75rem,calc((100dvh-22rem)/6),5.5rem)] ${
                     chosen ? 'bg-[#1d4fc4] text-white'
                     : out.length ? 'bg-[#fdf3d3] hover:bg-[#fbeab0]'
                     : 'bg-white hover:bg-[#e8effb]'
                   } ${day === today ? 'ring-4 ring-inset ring-[#e8b93a]' : ''}`}>
-                  <span className={`block text-lg font-black leading-tight sm:text-4xl ${chosen ? 'text-white' : sunday || holiday ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{Number(day.slice(8))}</span>
+                  <span className={`block text-lg font-black leading-tight sm:text-xl ${chosen ? 'text-white' : sunday || holiday ? 'text-[#d60000]' : 'text-[#08348c]'}`}>{Number(day.slice(8))}</span>
                   {holiday && <span className={`hidden sm:block w-full truncate text-[9px] leading-3 ${chosen ? 'text-white' : 'text-[#d60000]'}`}>{holiday.name}</span>}
-                  {out.slice(0, 2).map((r) => (
+                  {out.slice(0, 1).map((r) => (
                     <span key={r.id} className="mt-0.5 hidden sm:block w-full truncate rounded bg-[#e8b93a] px-0.5 text-[10px] font-bold leading-4 text-[#0f2748]">
                       {shortName(getTeacherName(r.teacherId))}
                     </span>
                   ))}
                   {out.length > 0 && <span className={`mt-auto rounded-full bg-[#e8b93a] px-1.5 text-[10px] font-bold leading-4 text-[#0f2748] sm:hidden`}>{out.length}</span>}
-                  {out.length > 2 && <span className={`hidden sm:inline text-[10px] leading-4 ${chosen ? 'text-white' : 'text-[#0f2748]'}`}>+{out.length - 2} more</span>}
+                  {out.length > 1 && <span className={`hidden sm:inline text-[10px] leading-4 ${chosen ? 'text-white' : 'text-[#0f2748]'}`}>+{out.length - 1} more</span>}
                 </button>
               );
             })}
@@ -430,6 +487,11 @@ export const LeaveModule: React.FC<{ teacherId: string | null }> = ({ teacherId 
         );
       })()}
 
+      {correcting && (
+        <LeaveCorrectionModal key={correcting.id} request={correcting} check={(dates) => checkDates(correcting, dates)}
+          onClose={() => setCorrecting(null)}
+          onSend={(correction) => { saveLeaveRequest({ ...correcting, correction }); setCorrecting(null); notify('Correction request sent.'); }} />
+      )}
       {printing && <LeaveFormModal key={printing.id} request={printing} onClose={() => setPrinting(null)} />}
     </div>
   );

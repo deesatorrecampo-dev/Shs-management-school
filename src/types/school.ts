@@ -644,6 +644,8 @@ export interface LeaveRequest {
   approved?: { by: string; at: string };
   forwarded?: { by: string; at: string }; // sent to the ADAS for Form 6
   substitutes?: { date: string; scheduleId: string; teacherId: string }[]; // who covers each class
+  acknowledged?: string[]; // "who|status" of those who have seen it
+  correction?: { dates: string[]; note: string; at: string }; // change the filer is asking for
 }
 
 export interface CmssEntry {

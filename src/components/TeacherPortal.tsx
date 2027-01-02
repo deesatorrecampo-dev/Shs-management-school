@@ -79,6 +79,7 @@ import {
 import { ClassRecordExcelModal } from './ClassRecordExcelModal';
 import { SpreadsheetClassRecord } from './SpreadsheetClassRecord';
 import { LeaveModule, nextLeaveActions } from './modules/LeaveModule';
+import { LeaveAlerts, useLeaveNotes } from './LeaveAlerts';
 import { MissingSubmissions } from './MissingSubmissions';
 import { useMySubstitutions } from './Substitutes';
 import { LisRequestsModule } from './modules/LisRequestsModule';
@@ -521,16 +522,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
     (r) => nextLeaveActions(r, { isAdmin: false, teacherId, gradeLeaderLevel: teacher?.gradeLeaderLevel, isShsCoordinator }).length
   ).length;
   const lisNotes = useLisNotes(teacherId, 'adv-lis', 'adv-sf4');
-  const leaveNotes: HeaderNotification[] = [];
-  if (leaveForAction > 0) {
-    leaveNotes.push({
-      id: `leave-${leaveForAction}`,
-      title: `${leaveForAction} leave request(s) waiting`,
-      detail: 'Open Leave Scheduler to note or approve.',
-      tone: 'alert',
-      targetTab: 'leave',
-    });
-  }
+  const leaveNotes = useLeaveNotes(teacherId);
 
   const baseNavItems: NavItem[] = [
     {
@@ -1132,6 +1124,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
           />
 
           <>
+          <LeaveAlerts viewerId={teacherId} onOpen={() => setTab('leave')} />
           <BirthdayBanner />
           {advisorySections.map((s) => <ReceivedGradesCard key={s.id} sectionId={s.id} onOpen={() => { selectAdvisory(s.id); setTab('adv-summary'); }} />)}
           <AnnouncementsFeed mode="teacher" teacherId={teacherId} />
