@@ -16,6 +16,7 @@ import { AttendanceRecordSheet } from '../AttendanceRecordSheet';
 import { supabase } from '../../supabase';
 import { ScanPhotos } from '../ScanPhotos';
 import { FaceAttendance } from '../FaceAttendance';
+import { flushSync } from 'react-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -831,6 +832,28 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
     if (itlRef.current) printA4(itlRef.current);
   };
 
+  /** One print job with the official ITL of every teacher plotted in the term shown. */
+  const handleBulkPrint = () => {
+    const ids = new Set(state.schedules.filter((s) => !leaderGrade || s.gradeLevel === leaderGrade).map((s) => s.teacherId));
+    const list = state.teachers.filter((t) => ids.has(t.id)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!list.length) return notify('No teaching loads plotted for this term yet.', 'warning');
+    const before = selectedTeacherId;
+    const pages = document.createElement('div');
+    flushSync(() => setShowItlModal(true));
+    list.forEach((t, i) => {
+      flushSync(() => setSelectedTeacherId(t.id));
+      if (!itlRef.current) return;
+      const page = itlRef.current.cloneNode(true) as HTMLElement;
+      if (i < list.length - 1) page.style.breakAfter = 'page';
+      pages.appendChild(page);
+    });
+    flushSync(() => {
+      setSelectedTeacherId(before);
+      setShowItlModal(false);
+    });
+    printA4(pages);
+  };
+
   const handleDownloadItl = async () => {
     if (!itlRef.current) return;
     try {
@@ -1351,6 +1374,12 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
             <Printer className="h-3.5 w-3.5" />
             Generate ITL
           </button>
+          {canUpload && (
+            <button type="button" onClick={handleBulkPrint} className="gp-btn-line inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold">
+              <Printer className="h-3.5 w-3.5" />
+              Bulk print loads
+            </button>
+          )}
         </div>
       </div>
 

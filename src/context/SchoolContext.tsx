@@ -1,5 +1,5 @@
 import { scheduleTerm } from '../utils/scheduleTerm';
-import { tagFromSchedules } from '../utils/scheduleTags';
+import { dropUnusedTags, tagFromSchedules } from '../utils/scheduleTags';
 import { untag } from '../utils/untag';
 import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
 import { gradeOf, tracksFor } from '../utils/tracks';
@@ -2704,10 +2704,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteScheduleEntry = useCallback(
     (id: string) => {
-      setState((prev) => ({
-        ...prev,
-        schedules: prev.schedules.filter((s) => s.id !== id),
-      }));
+      setState((prev) => {
+        const schedules = prev.schedules.filter((s) => s.id !== id);
+        return { ...prev, schedules, assignments: dropUnusedTags({ ...prev, schedules }) };
+      });
       notify('Schedule slot removed.', 'info');
     },
     [notify]
@@ -2721,6 +2721,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return {
         ...prev,
         schedules,
+        assignments: dropUnusedTags({ ...prev, schedules }),
         itlPosts: prev.itlPosts.filter((p) => !cleared.has(p.teacherId)),
         itlMinutes: Object.fromEntries(Object.entries(prev.itlMinutes ?? {}).filter(([k]) => !cleared.has(k.split('|')[0]))),
       };

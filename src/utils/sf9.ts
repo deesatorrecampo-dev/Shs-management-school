@@ -63,9 +63,12 @@ const line = (terms: Grades): Sf9Line => ({
 
 export function buildSf9(state: SchoolState, learner: Learner) {
   const map = sf9Mapping(state, learner.sectionId);
-  const grades = (assignmentId: string): Grades =>
-    TERMS.map((t) =>
-      state.postedGrades.find((p) => p.assignmentId === assignmentId && p.learnerId === learner.id && p.termId === t)?.finalGrade ?? null);
+  const grades = (assignmentId: string): Grades => {
+    const tag = state.assignments.find((a) => a.id === assignmentId);
+    const ids = new Set([assignmentId, ...state.assignments.filter((a) => tag && a.sectionId === tag.sectionId && a.subjectId === tag.subjectId).map((a) => a.id)]);
+    return TERMS.map((t) =>
+      state.postedGrades.find((p) => ids.has(p.assignmentId) && p.learnerId === learner.id && p.termId === t)?.finalGrade ?? null);
+  };
 
   const effcom = line(grades(map.effcom));
   const mabkom = line(grades(map.mabkom));
