@@ -1,3 +1,4 @@
+import { G12Prospectus } from './G12Prospectus';
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
@@ -60,6 +61,7 @@ export const ProspectusDownload: React.FC = () => {
         onClick={() => downloadProspectus(state, year).catch(() => notify('The prospectus could not be created. Please try again.', 'warning'))}>
         <Download className="h-4 w-4" /> Download prospectus
       </button>
+      <G12Prospectus />
     </div>
   );
 };
