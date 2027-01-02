@@ -1285,10 +1285,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({ teacherId }) => {
       )}
       {tab === 'lead-jdvp' && canViewJdvp && <JdvpMonitoringModule canApprove={canApproveJdvp} />}
       {tab === 'adv-jdvp' && <AdvisorySwitcher teacherId={teacherId} />}
-      {tab === 'adv-jdvp' && advisorySection && isG12Adviser && <JdvpMonitoringModule key={advisorySection.id} sectionIds={[advisorySection.id]} />}
+      {tab === 'adv-jdvp' && advisorySection && isG12Adviser && <JdvpMonitoringModule key={`jdvp-${advisorySection.id}`} sectionIds={[advisorySection.id]} />}
 
       {tab === 'top' && <TopPerformers sectionIds={teacherSectionIds} />}
-      {tab === 'adv-setup' && advisorySection && <BulkLearners key={advisorySection.id} sectionIds={[advisorySection.id]} />}
+      {tab === 'adv-setup' && advisorySection && <BulkLearners key={`bulk-${advisorySection.id}`} sectionIds={[advisorySection.id]} />}
       {tab === 'lead-scheduler' && isGradeLeader && (
         <div className="space-y-4">
           <CmssSubjects gradeLevel={teacher?.gradeLeaderLevel} />

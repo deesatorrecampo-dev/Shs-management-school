@@ -1,4 +1,4 @@
-import { scheduleTerm } from '../utils/scheduleTerm';
+import { itlTerm, scheduleTerm } from '../utils/scheduleTerm';
 import { dropUnusedTags, tagFromSchedules } from '../utils/scheduleTags';
 import { untag } from '../utils/untag';
 import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
@@ -93,6 +93,7 @@ interface SchoolContextValue {
   session: SessionUser | null;
   activeTerm: TermId;
   allSchedules: SchoolState['schedules']; // every term; state.schedules holds the selected term only
+  allItlPosts: SchoolState['itlPosts'];
   setActiveTerm: (term: TermId) => void;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
@@ -2718,16 +2719,17 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setState((prev) => {
       const schedules = prev.schedules.filter((s) => !(ids.has(s.teacherId) && (!gradeLevel || s.gradeLevel === gradeLevel) && scheduleTerm(prev, s) === activeTerm));
       const cleared = new Set([...ids].filter((id) => !schedules.some((s) => s.teacherId === id)));
+      const noTermClass = new Set([...ids].filter((id) => !schedules.some((s) => s.teacherId === id && scheduleTerm(prev, s) === activeTerm)));
       return {
         ...prev,
         schedules,
         assignments: dropUnusedTags({ ...prev, schedules }),
-        itlPosts: prev.itlPosts.filter((p) => !cleared.has(p.teacherId)),
+        itlPosts: prev.itlPosts.filter((p) => !(noTermClass.has(p.teacherId) && itlTerm(prev, p) === activeTerm)),
         itlMinutes: Object.fromEntries(Object.entries(prev.itlMinutes ?? {}).filter(([k]) => !cleared.has(k.split('|')[0]))),
       };
     });
     notify('Schedule deleted.', 'info');
-  }, [notify]);
+  }, [notify, activeTerm]);
 
   const setItlMinutes = useCallback((key: string, value: string) => {
     setState((prev) => ({ ...prev, itlMinutes: { ...prev.itlMinutes, [key]: value } }));
@@ -3975,6 +3977,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         teacherId,
         gradeLevel: targetTeacher?.gradeLeaderLevel || actorTeacher?.gradeLeaderLevel || 'SHS',
         status: 'posted',
+        termId: activeTerm,
         postedById: actor.actorId,
         postedByName: actor.actorName,
         postedByRole: actorRoleLabel,
@@ -3985,7 +3988,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setState((prev) => ({
         ...prev,
         itlPosts: [
-          ...prev.itlPosts.filter((p) => p.teacherId !== teacherId),
+          ...prev.itlPosts.filter((p) => p.teacherId !== teacherId || itlTerm(prev, p) !== activeTerm),
           rec,
         ],
         generatedForms: [
@@ -4007,7 +4010,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify(`ITL posted to ${tName}'s account.`, 'success');
     },
-    [state.teachers, getActorInfo, notify]
+    [state.teachers, getActorInfo, notify, activeTerm]
   );
 
   const unpostTeacherItl = useCallback(
@@ -4017,7 +4020,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setState((prev) => ({
         ...prev,
         itlPosts: prev.itlPosts.map((p) =>
-          p.teacherId === teacherId ? { ...p, status: 'draft' as const } : p
+          p.teacherId === teacherId && itlTerm(prev, p) === activeTerm ? { ...p, status: 'draft' as const } : p
         ),
         activityLogs: appendLog(prev, {
           ...actor,
@@ -4028,7 +4031,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify(`${tName}'s ITL moved back to draft.`);
     },
-    [getActorInfo, getTeacherName, notify]
+    [getActorInfo, getTeacherName, notify, activeTerm]
   );
 
   const upsertJdvpRecord = useCallback(
@@ -4465,6 +4468,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             teacherId: tid,
             gradeLevel: tt?.gradeLeaderLevel || actorTeacher?.gradeLeaderLevel || 'SHS',
             status: 'posted',
+            termId: activeTerm,
             postedById: actor.actorId,
             postedByName: actor.actorName,
             postedByRole: actorRoleLabel,
@@ -4475,7 +4479,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return {
           ...prev,
           itlPosts: [
-            ...prev.itlPosts.filter((p) => !idSet.has(p.teacherId)),
+            ...prev.itlPosts.filter((p) => !idSet.has(p.teacherId) || itlTerm(prev, p) !== activeTerm),
             ...newPosts,
           ],
           generatedForms: [
@@ -4498,7 +4502,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
       notify(`Posted ITL to ${teacherIds.length} teacher account(s).`, 'success');
     },
-    [state.teachers, getActorInfo, notify]
+    [state.teachers, getActorInfo, notify, activeTerm]
   );
 
   const syncMonthlyEnrollmentFromAttendance = useCallback(
@@ -5228,13 +5232,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Screens only see the selected term's classes, so a new term starts blank.
   const scheduleView = session?.role === 'learner' ? termOn(state.terms, new Date().toLocaleDateString('en-CA')) : activeTerm;
-  const termState = { ...state, schedules: state.schedules.filter((e) => scheduleTerm(state, e) === scheduleView) };
+  const termState = { ...state, schedules: state.schedules.filter((e) => scheduleTerm(state, e) === scheduleView), itlPosts: state.itlPosts.filter((p) => itlTerm(state, p) === scheduleView) };
 
   return (
     <SchoolContext.Provider
       value={{
         state: termState,
         allSchedules: state.schedules,
+        allItlPosts: state.itlPosts,
         session,
         activeTerm,
         setActiveTerm,

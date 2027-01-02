@@ -2171,7 +2171,7 @@ export const ComLabInventoryModule: React.FC = () => {
    5. REPORTS & EXPORT MODULE (With Generated Forms History)
    ============================================================ */
 export const ReportsExportModule: React.FC = () => {
-  const { allSchedules,
+  const { allSchedules, allItlPosts,
     state,
     activeTerm,
     getSectionName,
@@ -2257,7 +2257,7 @@ export const ReportsExportModule: React.FC = () => {
   };
 
   const exportBackupJson = () => {
-    const blob = new Blob([JSON.stringify({ ...state, schedules: allSchedules }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...state, schedules: allSchedules, itlPosts: allItlPosts }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

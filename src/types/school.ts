@@ -302,6 +302,7 @@ export interface ItlPostRecord {
   postedByRole: string;
   postedAt: string;
   remarks?: string;
+  termId?: TermId; // an ITL is posted per term
 }
 
 export type JdvpProgramType = 'JDVP' | 'OJT';
