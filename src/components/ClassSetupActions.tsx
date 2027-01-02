@@ -1,4 +1,6 @@
 import { SpecPicker } from './SpecControls';
+import { OfferingFields } from './Prospectus';
+import { gradeLevelOf } from '../utils/prospectus';
 import { sectionSpecs, specFields, trackOf, tracksFor } from '../utils/tracks';
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -34,11 +36,11 @@ const Label: React.FC<{ text: string; children: React.ReactNode }> = ({ text, ch
 );
 
 export const SubjectActions: React.FC<{ subject: Subject }> = ({ subject }) => {
-  const { updateSubject, purgeSubjects } = useSchool();
+  const { state, updateSubject, purgeSubjects } = useSchool();
   const [draft, setDraft] = useState<Subject | null>(null);
   return (
     <>
-      <Buttons name={subject.code} onEdit={() => setDraft(subject)}
+      <Buttons name={subject.code} onEdit={() => setDraft({ ...subject, gradeLevel: gradeLevelOf(state, subject) })}
         onDelete={() => window.confirm(`Delete subject ${subject.code}? Its class taggings and schedule slots are removed too.`) && purgeSubjects([subject.id])} />
       {draft && (
         <Modal title="Edit subject" onClose={() => setDraft(null)} onSave={() => updateSubject(draft) && setDraft(null)}>
@@ -49,6 +51,7 @@ export const SubjectActions: React.FC<{ subject: Subject }> = ({ subject }) => {
               <option>Core</option><option>Applied</option><option>Specialized</option>
             </select>
           </Label>
+          <OfferingFields value={draft} onChange={(v) => setDraft({ ...draft, ...v })} />
           <div className="grid grid-cols-3 gap-2">
             {(['WW', 'PT', 'QA'] as const).map((k) => (
               <Label key={k} text={`${k} %`}>

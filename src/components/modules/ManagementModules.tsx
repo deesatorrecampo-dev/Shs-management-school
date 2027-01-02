@@ -1,6 +1,8 @@
 import { SubjectRequests } from '../SubjectRequests';
 import { principalName } from '../../utils/signatories';
 import { SelectionBar, useSelection } from '../Selection';
+import { OfferingFields, Offering, ProspectusDownload } from '../Prospectus';
+import { gradeLevelOf, GRADES } from '../../utils/prospectus';
 import { TrackManager } from '../TrackManager';
 import { SpecPicker, SpecSelect } from '../SpecControls';
 import { learnerSpec, sectionSpecLabel, specChoices, specFields, tracksFor } from '../../utils/tracks';
@@ -179,6 +181,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
 
   // Add Subject modal
   const [showSubModal, setShowSubModal] = useState(false);
+  const [sOffer, setSOffer] = useState<Offering>({});
   const [sCode, setSCode] = useState('');
   const [sTitle, setSTitle] = useState('');
   const [sCat, setSCat] = useState<Subject['category']>('Core');
@@ -278,7 +281,12 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
 
   const handleSaveSubject = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sOffer.gradeLevel) {
+      setSErr('Choose the grade level of this subject.');
+      return;
+    }
     const res = addSubject({
+      ...sOffer,
       code: sCode,
       title: sTitle,
       category: sCat,
@@ -290,6 +298,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
     }
     setSCode('');
     setSTitle('');
+    setSOffer({});
     setSErr('');
     setShowSubModal(false);
   };
@@ -517,6 +526,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
       {/* SUBJECTS CREATION */}
       {subTab === 'subjects' && (
         <section className="gp-card overflow-hidden">
+          <ProspectusDownload />
           <div className="px-5 py-3">
             <SelectionBar pick={subjectPick} total={state.subjects.length} onDelete={purgeSubjects}
               confirmText={(n) => `Delete ${n} subject(s)? Their class taggings and schedule slots are removed from the teachers' accounts. This cannot be undone.`} />
@@ -536,7 +546,16 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f8]">
-                {state.subjects.map((sub) => {
+                {[...GRADES, undefined].map((level) => {
+                  const list = state.subjects.filter((s) => gradeLevelOf(state, s) === level).sort((a, b) => a.title.localeCompare(b.title));
+                  return list.length === 0 ? null : (
+                  <React.Fragment key={level ?? 'none'}>
+                  <tr className="bg-[#eef4ff]">
+                    <th colSpan={6} className="px-5 py-2 text-left text-xs font-extrabold uppercase tracking-wide text-[#14308f]">
+                      {level ?? 'No grade level yet'} ({list.length})
+                    </th>
+                  </tr>
+                {list.map((sub) => {
                   const classCount = state.assignments.filter(
                     (a) => a.subjectId === sub.id && a.active
                   ).length;
@@ -565,6 +584,9 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
                         <SubjectActions subject={sub} />
                       </td>
                     </tr>
+                  );
+                })}
+                  </React.Fragment>
                   );
                 })}
               </tbody>
@@ -1137,6 +1159,7 @@ export const ClassSetupModule: React.FC<{ initialSubTab?: SetupSubTab }> = ({ in
               className="w-full rounded-xl border border-[#cfdceb] px-3 py-2 text-sm text-[#0f2748]"
             />
           </div>
+          <OfferingFields value={sOffer} onChange={setSOffer} />
           <div>
             <label className="mb-1 block text-xs font-bold text-[#334b6b]">DepEd weight group</label>
             <select

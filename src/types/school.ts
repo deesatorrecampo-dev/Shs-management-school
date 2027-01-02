@@ -89,6 +89,11 @@ export interface Subject {
   title: string;
   category: 'Core' | 'Applied' | 'Specialized';
   defaultWeights: GradeWeights;
+  // Prospectus details
+  gradeLevel?: 'Grade 11' | 'Grade 12';
+  offeredTo?: string[]; // ASSH, BE, GAS, ABM, EIM, ...
+  terms?: TermId[];
+  schoolYear?: string; // blank = every school year
 }
 
 export interface Assignment {
