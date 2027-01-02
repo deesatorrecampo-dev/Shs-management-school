@@ -33,7 +33,8 @@ interface Props {
   start: Time; onStart: (t: Time) => void;
   end: Time; onEnd: (t: Time) => void;
   room: string; onRoom: (r: string) => void;
-  editing: boolean; conflicts: number; override: React.ReactNode;
+  editing: boolean; override: React.ReactNode;
+  conflicts: { id: string; kind: string; teacher: string; subject: string; section: string; when: string }[];
   onSave: (e: React.FormEvent) => void; onCancel: () => void;
   onEdit: (s: ScheduleEntry) => void; onDelete: (id: string) => void;
   posted: boolean; onPreview: () => void; onPost: () => void;
@@ -50,6 +51,19 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
   const subject = (id: string) => p.state.subjects.find((s) => s.id === id)?.title ?? 'Daily / Homeroom';
   const section = (id: string) => p.state.sections.find((s) => s.id === id)?.name ?? '—';
   const rows = p.state.schedules.filter((s) => everyone || s.teacherId === p.teacherId);
+  const isPosted = (id: string) => p.state.itlPosts.some((x) => x.teacherId === id && x.status === 'posted');
+  // One block per teacher, so the name is written once above that teacher's classes.
+  const order = (s: ScheduleEntry) => {
+    const [, h = '0', m = '0', ap = 'AM'] = s.startTime.match(/(\d+):(\d+)\s*(AM|PM)?/i) ?? [];
+    return DAYS.indexOf((s.days?.[0] ?? s.day).slice(0, 3)) * 10000 + ((Number(h) % 12) + (ap.toUpperCase() === 'PM' ? 12 : 0)) * 60 + Number(m);
+  };
+  const byTime = [...rows].sort((a, b) => order(a) - order(b));
+  const groups = everyone
+    ? [...p.state.teachers].sort((a, b) => a.name.localeCompare(b.name))
+      .map((t) => ({ id: t.id, name: t.name, list: byTime.filter((s) => s.teacherId === t.id) }))
+      .filter((g) => g.list.length)
+    : [{ id: p.teacherId, name: '', list: rows }];
+  const heads = ['Day', 'Time', 'Subject', 'Section', 'Room', ...(everyone ? [] : ['Status', ''])];
   const status = p.posted ? 'Posted' : 'Draft';
   const touch = <T,>(fn: (v: T) => void) => fn;
 
@@ -94,12 +108,24 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
               <label>End<input type="time" required className={field} value={to24(p.end)} onChange={(e) => e.target.value && touch(p.onEnd)(from24(e.target.value))} /></label>
             </div>
             <label>Room<input className={field} value={p.room} onChange={(e) => p.onRoom(e.target.value)} /></label>
-            {/* Conflicts are checked as you type. */}
-            {(
-              <p role="status" className={`flex items-center gap-2 rounded-lg border p-3 sm:col-span-2 ${p.conflicts ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'}`}>
-                <CheckCircle2 className="h-5 w-5 shrink-0" />{p.conflicts ? `${p.conflicts} schedule conflict(s) found.` : 'No schedule conflict. You can save this schedule.'}
+            {/* Conflicts are checked as you type and listed right under Room. */}
+            <div role="status" className={`rounded-lg border p-3 sm:col-span-2 ${p.conflicts.length ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'}`}>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />{p.conflicts.length ? `${p.conflicts.length} schedule conflict(s) found:` : 'No schedule conflict. You can save this schedule.'}
               </p>
-            )}
+              {p.conflicts.length > 0 && (
+                <ul className="mt-2 space-y-2">
+                  {p.conflicts.map((c) => (
+                    <li key={c.id} className="rounded-md bg-white p-2 font-semibold break-words">
+                      <b className="block">{c.kind}</b>
+                      <span className="block">Teacher: {c.teacher}</span>
+                      <span className="block">Subject: {c.subject} · {c.section}</span>
+                      <span className="block">Time: {c.when}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div className="sm:col-span-2">{p.override}</div>
             <div className="flex justify-end gap-2 sm:col-span-2">
               <button type="button" className={white} onClick={p.onCancel}><X className="h-4 w-4" /> Cancel</button>
@@ -115,26 +141,32 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
           <label className="flex items-center gap-2 text-xs font-bold text-[#0a2a6b]"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Show all teachers</label>
           <div className="max-h-96 overflow-auto">
             <table className="w-full min-w-[560px] border-collapse text-left text-xs">
-              <thead><tr className="bg-[#0a2a6b] text-white">{[...(everyone ? ['Teacher'] : []), 'Day', 'Time', 'Subject', 'Section', 'Room', 'Status', ''].map((h) => <th key={h} className="px-2 py-2">{h}</th>)}</tr></thead>
-              <tbody>
-                {rows.map((s) => (
+              <thead><tr className="bg-[#0a2a6b] text-white">{heads.map((h) => <th key={h} className="px-2 py-2">{h}</th>)}</tr></thead>
+              {groups.map((g) => (
+              <tbody key={g.id}>
+                {everyone && (
+                  <tr className="bg-[#dbe6fb] text-[#0a2a6b]">
+                    <th colSpan={heads.length} className="px-2 py-2 text-left font-extrabold">{g.name} · {isPosted(g.id) ? 'Posted' : 'Draft'}</th>
+                  </tr>
+                )}
+                {g.list.map((s) => (
                   <tr key={s.id} className="border-b border-[#dbe4f3] text-[#0f2748]">
-                    {everyone && <td className="px-2 py-2">{p.state.teachers.find((t) => t.id === s.teacherId)?.name}</td>}
                     <td className="px-2 py-2 font-bold">{s.days?.join(', ') ?? s.day}</td>
                     <td className="px-2 py-2">{s.startTime}–{s.endTime}</td>
                     <td className="px-2 py-2">{subject(s.subjectId)}</td>
                     <td className="px-2 py-2">{section(s.sectionId)}</td>
                     <td className="px-2 py-2">{s.room}</td>
-                    <td className="px-2 py-2">{p.state.itlPosts.some((x) => x.teacherId === s.teacherId && x.status === 'posted') ? 'Posted' : 'Draft'}</td>
+                    {!everyone && <>
+                    <td className="px-2 py-2">{status}</td>
                     <td className="whitespace-nowrap px-2 py-2">
-                      {!everyone && <>
                         <button type="button" className="mr-2 font-bold text-[#0b47b8]" onClick={() => { p.onEdit(s); setTimeout(() => build.current?.scrollIntoView({ behavior: 'smooth' }), 100); }}>Edit</button>
                         <button type="button" className="font-bold text-rose-700" onClick={() => window.confirm('Delete this class schedule?') && p.onDelete(s.id)}>Delete</button>
-                      </>}
                     </td>
+                    </>}
                   </tr>
                 ))}
               </tbody>
+              ))}
             </table>
             {!rows.length && <p className="p-4 text-center text-sm text-[#5a6a86]">No schedule yet.</p>}
           </div>

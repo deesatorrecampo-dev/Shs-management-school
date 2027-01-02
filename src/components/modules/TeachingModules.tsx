@@ -1146,7 +1146,14 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           days={selectedDays} onDay={toggleDay}
           start={[startH, startM, startAp]} onStart={([h, m, ap]) => { setStartH(h); setStartM(m); setStartAp(ap); }}
           end={[endH, endM, endAp]} onEnd={([h, m, ap]) => { setEndH(h); setEndM(m); setEndAp(ap); }}
-          room={room} onRoom={setRoom} editing={Boolean(editingId)} conflicts={detectedConflicts.length}
+          room={room} onRoom={setRoom} editing={Boolean(editingId)} conflicts={detectedConflicts.map((c) => ({
+            id: c.entry.id,
+            kind: c.kind === 'teacher' ? 'Teacher double-booked' : 'Section double-booked',
+            teacher: getTeacherName(c.entry.teacherId),
+            subject: getSubjectById(c.entry.subjectId)?.title ?? 'Daily / Homeroom',
+            section: `${c.entry.gradeLevel} ${getSectionName(c.entry.sectionId)}`,
+            when: `${c.overlapDays.join(', ')} · ${c.entry.startTime}–${c.entry.endTime}`,
+          }))}
           override={detectedConflicts.length > 0 && (
             <label className="flex items-center gap-2 text-rose-800"><input type="checkbox" checked={overrideConflict} onChange={(e) => setOverrideConflict(e.target.checked)} /> Override conflict and save anyway</label>
           )}
