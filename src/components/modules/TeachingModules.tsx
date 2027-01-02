@@ -609,16 +609,16 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   // Add / Edit class schedule inline form state
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [secId, setSecId] = useState(state.sections[0]?.id ?? '');
-  const [subId, setSubId] = useState<string>(state.subjects[0]?.id ?? 'homeroom');
-  const [startH, setStartH] = useState('08');
-  const [startM, setStartM] = useState('00');
+  const [secId, setSecId] = useState('');
+  const [subId, setSubId] = useState<string>('');
+  const [startH, setStartH] = useState('');
+  const [startM, setStartM] = useState('');
   const [startAp, setStartAp] = useState('AM');
-  const [endH, setEndH] = useState('08');
-  const [endM, setEndM] = useState('45');
+  const [endH, setEndH] = useState('');
+  const [endM, setEndM] = useState('');
   const [endAp, setEndAp] = useState('AM');
   const [room, setRoom] = useState('');
-  const [selectedDays, setSelectedDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu']);
+  const [selectedDays, setSelectedDays] = useState<string[]>([]);
   const [overrideConflict, setOverrideConflict] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
 
@@ -748,15 +748,23 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const resetForm = () => {
     setEditingId(null);
+    setSecId('');
+    setSubId('');
+    setStartH('');
+    setStartM('');
+    setStartAp('AM');
+    setEndH('');
+    setEndM('');
+    setEndAp('AM');
     setRoom('');
-    setSelectedDays(['Mon', 'Tue', 'Wed', 'Thu']);
+    setSelectedDays([]);
     setOverrideConflict(false);
     setOverrideReason('');
   };
 
   // Cross-grade conflict check (checks BOTH Grade 11 and Grade 12!)
-  const draftStartLabel = buildTimeLabel(startH, startM, startAp) || '08:00 AM';
-  const draftEndLabel = buildTimeLabel(endH, endM, endAp) || '08:45 AM';
+  const draftStartLabel = buildTimeLabel(startH, startM, startAp);
+  const draftEndLabel = buildTimeLabel(endH, endM, endAp);
   // The form keeps its values after saving, so the slot just saved must not count as a conflict with itself.
   const alreadySaved = !editingId
     ? state.schedules.find(
@@ -793,6 +801,10 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
 
   const handleSaveSchedule = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!secId || !subId) {
+      notify('Select a section and a subject.', 'warning');
+      return;
+    }
     if (selectedDays.length === 0) {
       notify('Select at least one class day.', 'warning');
       return;
@@ -1146,6 +1158,7 @@ export const ClassScheduleModule: React.FC<ClassScheduleModuleProps> = ({
           days={selectedDays} onDay={toggleDay}
           start={[startH, startM, startAp]} onStart={([h, m, ap]) => { setStartH(h); setStartM(m); setStartAp(ap); }}
           end={[endH, endM, endAp]} onEnd={([h, m, ap]) => { setEndH(h); setEndM(m); setEndAp(ap); }}
+          ready={Boolean(secId && subId && selectedDays.length && draftStartLabel && draftEndLabel)}
           room={room} onRoom={setRoom} editing={Boolean(editingId)} conflicts={detectedConflicts.map((c) => ({
             id: c.entry.id,
             kind: c.kind === 'teacher' ? 'Teacher double-booked' : 'Section double-booked',

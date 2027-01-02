@@ -5,7 +5,7 @@ import { useSchool } from '../context/SchoolContext';
 
 type Time = [string, string, string]; // hour, minute, AM/PM
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const to24 = ([h, m, ap]: Time) => `${String((Number(h) % 12) + (ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${m.padStart(2, '0')}`;
+const to24 = ([h, m, ap]: Time) => !h ? '' : `${String((Number(h) % 12) + (ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${m.padStart(2, '0')}`;
 const from24 = (v: string): Time => {
   const [h, m] = v.split(':').map(Number);
   return [String(h % 12 || 12).padStart(2, '0'), String(m).padStart(2, '0'), h < 12 ? 'AM' : 'PM'];
@@ -33,6 +33,7 @@ interface Props {
   start: Time; onStart: (t: Time) => void;
   end: Time; onEnd: (t: Time) => void;
   room: string; onRoom: (r: string) => void;
+  ready: boolean; // section, subject, day and time are all filled in
   editing: boolean; override: React.ReactNode;
   conflicts: { id: string; kind: string; teacher: string; subject: string; section: string; when: string }[];
   onSave: (e: React.FormEvent) => void; onCancel: () => void;
@@ -63,7 +64,7 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
       .map((t) => ({ id: t.id, name: t.name, list: byTime.filter((s) => s.teacherId === t.id) }))
       .filter((g) => g.list.length)
     : [{ id: p.teacherId, name: '', list: rows }];
-  const heads = ['Day', 'Time', 'Subject', 'Section', 'Room', ...(everyone ? [] : ['Status', ''])];
+  const heads = ['Day', 'Time', 'Subject', 'Section', 'Room', ...(everyone ? [] : ['Status']), ''];
   const status = p.posted ? 'Posted' : 'Draft';
   const touch = <T,>(fn: (v: T) => void) => fn;
 
@@ -95,8 +96,10 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
         <Step n={2} title="Build Schedule">
           <form onSubmit={p.onSave} className="grid gap-3 text-xs font-extrabold text-[#0a2a6b] sm:grid-cols-2">
             <label>Section<select className={field} value={p.sectionId} onChange={(e) => touch(p.onSection)(e.target.value)}>
+              <option value="" disabled>Select section</option>
               {p.state.sections.map((s) => <option key={s.id} value={s.id}>{s.gradeLevel} – {s.name}</option>)}</select></label>
             <label>Subject<select className={field} value={p.subjectId} onChange={(e) => touch(p.onSubject)(e.target.value)}>
+              <option value="" disabled>Select subject</option>
               <option value="homeroom">Daily / Homeroom</option>
               {p.state.subjects.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
             <fieldset><legend>Day</legend><div className="mt-1 flex gap-1">
@@ -109,9 +112,9 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
             </div>
             <label>Room<input className={field} value={p.room} onChange={(e) => p.onRoom(e.target.value)} /></label>
             {/* Conflicts are checked as you type and listed right under Room. */}
-            <div role="status" className={`rounded-lg border p-3 sm:col-span-2 ${p.conflicts.length ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'}`}>
+            <div role="status" className={`rounded-lg border p-3 sm:col-span-2 ${p.conflicts.length ? 'border-rose-300 bg-rose-50 text-rose-800' : p.ready ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-[#cfdceb] bg-[#f1f5fd] text-[#5a6a86]'}`}>
               <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 shrink-0" />{p.conflicts.length ? `${p.conflicts.length} schedule conflict(s) found:` : 'No schedule conflict. You can save this schedule.'}
+                <CheckCircle2 className="h-5 w-5 shrink-0" />{p.conflicts.length ? `${p.conflicts.length} schedule conflict(s) found:` : p.ready ? 'No schedule conflict. You can save this schedule.' : 'Choose section, subject, day and time.'}
               </p>
               {p.conflicts.length > 0 && (
                 <ul className="mt-2 space-y-2">
@@ -156,13 +159,11 @@ export const ScheduleFlow: React.FC<Props> = (p) => {
                     <td className="px-2 py-2">{subject(s.subjectId)}</td>
                     <td className="px-2 py-2">{section(s.sectionId)}</td>
                     <td className="px-2 py-2">{s.room}</td>
-                    {!everyone && <>
-                    <td className="px-2 py-2">{status}</td>
+                    {!everyone && <td className="px-2 py-2">{status}</td>}
                     <td className="whitespace-nowrap px-2 py-2">
-                        <button type="button" className="mr-2 font-bold text-[#0b47b8]" onClick={() => { p.onEdit(s); setTimeout(() => build.current?.scrollIntoView({ behavior: 'smooth' }), 100); }}>Edit</button>
+                        <button type="button" className="mr-2 font-bold text-[#0b47b8]" onClick={() => { p.onTeacher(s.teacherId); p.onEdit(s); setTimeout(() => build.current?.scrollIntoView({ behavior: 'smooth' }), 100); }}>Edit</button>
                         <button type="button" className="font-bold text-rose-700" onClick={() => window.confirm('Delete this class schedule?') && p.onDelete(s.id)}>Delete</button>
                     </td>
-                    </>}
                   </tr>
                 ))}
               </tbody>
