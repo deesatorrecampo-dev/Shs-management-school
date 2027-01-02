@@ -1,5 +1,4 @@
-import { itlTerm, scheduleTerm } from '../utils/scheduleTerm';
-import { dropUnusedTags, tagFromSchedules } from '../utils/scheduleTags';
+import { tagFromSchedules } from '../utils/scheduleTags';
 import { untag } from '../utils/untag';
 import { SHS_TERM3, SHS_HOLIDAYS } from '../data/shsTerm3';
 import { gradeOf, tracksFor } from '../utils/tracks';
@@ -92,8 +91,6 @@ interface SchoolContextValue {
   state: SchoolState;
   session: SessionUser | null;
   activeTerm: TermId;
-  allSchedules: SchoolState['schedules']; // every term; state.schedules holds the selected term only
-  allItlPosts: SchoolState['itlPosts'];
   setActiveTerm: (term: TermId) => void;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
@@ -163,7 +160,7 @@ interface SchoolContextValue {
   saveCmss: (entry: CmssEntry) => void;
   saveCmssSubjects: (lists: { id: string; subjects: string[]; removed?: string[] }[]) => void;
   deleteLisRequest: (id: string) => void;
-  updateMyProfile: (patch: { name: string; birthDate: string; department: string; position?: string }) => void;
+  updateMyProfile: (patch: { name: string; birthDate: string; department: string }) => void;
   updateTeacherPermissions: (teacherId: string, patch: Partial<TeacherPermissions>) => void;
   getEffectivePermissions: (teacherId: string) => TeacherPermissions;
   addTrackSpecialization: (trackId: string, specialization: string) => { ok: boolean; error?: string };
@@ -403,6 +400,7 @@ interface SchoolContextValue {
   deleteDepEdCalendarEntry: (id: string) => void;
   submitAttendanceToLis: (payload: Omit<AttendanceSubmission, 'id' | 'submittedBy' | 'submittedByName' | 'submittedAt' | 'status'>) => void;
   verifyAttendanceSubmission: (id: string, remarks?: string) => void;
+  deleteAttendanceSubmissions: (ids: string[]) => void;
   submitDll: (payload: {
     teacherId: string;
     termId: TermId;
@@ -1742,14 +1740,14 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const updateMyProfile = useCallback(
-    (patch: { name: string; birthDate: string; department: string; position?: string }) => {
+    (patch: { name: string; birthDate: string; department: string }) => {
       if (session?.role !== 'teacher' && session?.role !== 'adviser') return;
       const id = session.userId;
       setState((prev) => ({
         ...prev,
         teachers: prev.teachers.map((t) =>
           t.id === id
-            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department, position: patch.position?.trim() || undefined }
+            ? { ...t, name: patch.name.trim() || t.name, birthDate: patch.birthDate || undefined, department: patch.department.trim() || t.department }
             : t
         ),
       }));
@@ -2680,7 +2678,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (payload: Omit<ScheduleEntry, 'id' | 'uploadedBy' | 'updatedAt'>) => {
       const actor = getActorInfo();
       const entry: ScheduleEntry = {
-        termId: activeTerm,
         ...payload,
         id: `sch-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         uploadedBy: actor.actorName,
@@ -2700,36 +2697,34 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify('Plotting successful! Schedule saved and synced to the teacher account.');
     },
-    [getActorInfo, notify, activeTerm]
+    [getActorInfo, notify]
   );
 
   const deleteScheduleEntry = useCallback(
     (id: string) => {
-      setState((prev) => {
-        const schedules = prev.schedules.filter((s) => s.id !== id);
-        return { ...prev, schedules, assignments: dropUnusedTags({ ...prev, schedules }) };
-      });
+      setState((prev) => ({
+        ...prev,
+        schedules: prev.schedules.filter((s) => s.id !== id),
+      }));
       notify('Schedule slot removed.', 'info');
     },
     [notify]
   );
 
   const deleteTeacherSchedule = useCallback((teacherIds: string | string[], gradeLevel?: string) => {
-    const ids = new Set(Array.isArray(teacherIds) ? teacherIds : [teacherIds, activeTerm]);
+    const ids = new Set(Array.isArray(teacherIds) ? teacherIds : [teacherIds]);
     setState((prev) => {
-      const schedules = prev.schedules.filter((s) => !(ids.has(s.teacherId) && (!gradeLevel || s.gradeLevel === gradeLevel) && scheduleTerm(prev, s) === activeTerm));
+      const schedules = prev.schedules.filter((s) => !(ids.has(s.teacherId) && (!gradeLevel || s.gradeLevel === gradeLevel)));
       const cleared = new Set([...ids].filter((id) => !schedules.some((s) => s.teacherId === id)));
-      const noTermClass = new Set([...ids].filter((id) => !schedules.some((s) => s.teacherId === id && scheduleTerm(prev, s) === activeTerm)));
       return {
         ...prev,
         schedules,
-        assignments: dropUnusedTags({ ...prev, schedules }),
-        itlPosts: prev.itlPosts.filter((p) => !(noTermClass.has(p.teacherId) && itlTerm(prev, p) === activeTerm)),
+        itlPosts: prev.itlPosts.filter((p) => !cleared.has(p.teacherId)),
         itlMinutes: Object.fromEntries(Object.entries(prev.itlMinutes ?? {}).filter(([k]) => !cleared.has(k.split('|')[0]))),
       };
     });
     notify('Schedule deleted.', 'info');
-  }, [notify, activeTerm]);
+  }, [notify]);
 
   const setItlMinutes = useCallback((key: string, value: string) => {
     setState((prev) => ({ ...prev, itlMinutes: { ...prev.itlMinutes, [key]: value } }));
@@ -2740,7 +2735,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const actor = getActorInfo();
       const now = new Date().toISOString();
       const created: ScheduleEntry[] = entries.map((e, i) => ({
-        termId: activeTerm,
         ...e,
         id: `sch-imp-${Date.now()}-${i}`,
         uploadedBy: actor.actorName,
@@ -2759,7 +2753,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       notify(`Uploaded ${created.length} schedule entries.`);
       return created.length;
     },
-    [getActorInfo, notify, activeTerm]
+    [getActorInfo, notify]
   );
 
   const updateScheduleEntry = useCallback(
@@ -3318,6 +3312,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [getActorInfo, notify, state.assignments, getSubjectById, getSectionName]
   );
 
+  // Removes the submitted sheet only. Daily attendance marks are not touched.
+  const deleteAttendanceSubmissions = useCallback((ids: string[]) => {
+    setState((prev) => ({ ...prev, attendanceSubmissions: (prev.attendanceSubmissions ?? []).filter((s) => !ids.includes(s.id)) }));
+  }, []);
+
   const verifyAttendanceSubmission = useCallback(
     (id: string, remarks?: string) => {
       const actor = getActorInfo();
@@ -3586,6 +3585,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const monthRecords = prev.attendance.filter(
               (r) => r.assignmentId === a.id && r.date.startsWith(targetMonthKey)
             );
+            if (monthRecords.length === 0) return; // nothing to submit, so a deleted empty sheet stays deleted
             let present = 0;
             let late = 0;
             let excused = 0;
@@ -3977,7 +3977,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         teacherId,
         gradeLevel: targetTeacher?.gradeLeaderLevel || actorTeacher?.gradeLeaderLevel || 'SHS',
         status: 'posted',
-        termId: activeTerm,
         postedById: actor.actorId,
         postedByName: actor.actorName,
         postedByRole: actorRoleLabel,
@@ -3988,7 +3987,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setState((prev) => ({
         ...prev,
         itlPosts: [
-          ...prev.itlPosts.filter((p) => p.teacherId !== teacherId || itlTerm(prev, p) !== activeTerm),
+          ...prev.itlPosts.filter((p) => p.teacherId !== teacherId),
           rec,
         ],
         generatedForms: [
@@ -4010,7 +4009,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify(`ITL posted to ${tName}'s account.`, 'success');
     },
-    [state.teachers, getActorInfo, notify, activeTerm]
+    [state.teachers, getActorInfo, notify]
   );
 
   const unpostTeacherItl = useCallback(
@@ -4020,7 +4019,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setState((prev) => ({
         ...prev,
         itlPosts: prev.itlPosts.map((p) =>
-          p.teacherId === teacherId && itlTerm(prev, p) === activeTerm ? { ...p, status: 'draft' as const } : p
+          p.teacherId === teacherId ? { ...p, status: 'draft' as const } : p
         ),
         activityLogs: appendLog(prev, {
           ...actor,
@@ -4031,7 +4030,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       notify(`${tName}'s ITL moved back to draft.`);
     },
-    [getActorInfo, getTeacherName, notify, activeTerm]
+    [getActorInfo, getTeacherName, notify]
   );
 
   const upsertJdvpRecord = useCallback(
@@ -4468,7 +4467,6 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             teacherId: tid,
             gradeLevel: tt?.gradeLeaderLevel || actorTeacher?.gradeLeaderLevel || 'SHS',
             status: 'posted',
-            termId: activeTerm,
             postedById: actor.actorId,
             postedByName: actor.actorName,
             postedByRole: actorRoleLabel,
@@ -4479,7 +4477,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return {
           ...prev,
           itlPosts: [
-            ...prev.itlPosts.filter((p) => !idSet.has(p.teacherId) || itlTerm(prev, p) !== activeTerm),
+            ...prev.itlPosts.filter((p) => !idSet.has(p.teacherId)),
             ...newPosts,
           ],
           generatedForms: [
@@ -4502,7 +4500,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
       notify(`Posted ITL to ${teacherIds.length} teacher account(s).`, 'success');
     },
-    [state.teachers, getActorInfo, notify, activeTerm]
+    [state.teachers, getActorInfo, notify]
   );
 
   const syncMonthlyEnrollmentFromAttendance = useCallback(
@@ -5230,16 +5228,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [state.meta.schoolYear, state.learners.length, state.sections.length, state.teachers.length, state.postedGrades.length, getActorInfo, notify]
   );
 
-  // Screens only see the selected term's classes, so a new term starts blank.
-  const scheduleView = session?.role === 'learner' ? termOn(state.terms, new Date().toLocaleDateString('en-CA')) : activeTerm;
-  const termState = { ...state, schedules: state.schedules.filter((e) => scheduleTerm(state, e) === scheduleView), itlPosts: state.itlPosts.filter((p) => itlTerm(state, p) === scheduleView) };
-
   return (
     <SchoolContext.Provider
       value={{
-        state: termState,
-        allSchedules: state.schedules,
-        allItlPosts: state.itlPosts,
+        state,
         session,
         activeTerm,
         setActiveTerm,
@@ -5397,6 +5389,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         deleteFaceScans,
         submitAttendanceToLis,
         verifyAttendanceSubmission,
+        deleteAttendanceSubmissions,
         submitDll,
         reviewDllSubmission,
         notifyMissingDllTeachers,

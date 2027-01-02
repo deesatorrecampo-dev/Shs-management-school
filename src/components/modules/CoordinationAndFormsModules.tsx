@@ -859,10 +859,11 @@ const SCHOOL_FORM_DEFS = [
   },
 ];
 
-export const AdviserSchoolFormsModule: React.FC<{ teacherId: string }> = ({ teacherId }) => {
+export const AdviserSchoolFormsModule: React.FC<{ teacherId: string; sectionId?: string }> = ({ teacherId, sectionId }) => {
   const { state, activeTerm, recordGeneratedForm, notify } = useSchool();
   const [sf2Month, setSf2Month] = useState(() => new Date().toLocaleDateString('en-CA').slice(0, 7));
-  const { section } = useAdvisory(teacherId);
+  const advisory = useAdvisory(teacherId);
+  const section = sectionId ? state.sections.find((s) => s.id === sectionId) : advisory.section;
   const [templates, setTemplates] = useState<Record<string, string>>({});
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
